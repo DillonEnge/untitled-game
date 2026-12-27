@@ -14,8 +14,8 @@ func _ready() -> void:
 
 func _fly(delta: float) -> void:
 	age += delta
-	if age < Rules.MISSILE_ENGAGE and position.y < 3.0:
-		velocity = Vector3(0.0, 10.0, 0.0)
+	if age < Rules.MISSILE_ENGAGE and position.y < Rules.GLASS_H - 2.0:
+		velocity = Vector3(0.0, 20.0, 0.0)
 		lock_state = 1
 	else:
 		engaged = true
@@ -30,7 +30,7 @@ func _fly(delta: float) -> void:
 		if found:
 			var to := target - position
 			if to.length() > 0.01:
-				velocity = to.normalized() * 12.0
+				velocity = to.normalized() * 30.0
 	position += velocity * delta
 	if engaged:
 		for dome: Dome in Simulated.find_all(Dome):
@@ -44,7 +44,7 @@ func _fly(delta: float) -> void:
 		for heart: Heart in Simulated.find_all(Heart):
 			if heart.slot == slot:
 				continue
-			if position.distance_to(heart.position) <= 0.8:
+			if position.distance_to(heart.position) <= 1.5:
 				heart.hurt(Rules.BOW_DAMAGE)
 				queue_free()
 				return

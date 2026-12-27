@@ -51,7 +51,8 @@ func _ready() -> void:
 	_help = Label.new()
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.offset_left = 12
-	_help.offset_top = -72
+	_help.offset_top = -12
+	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help.offset_right = 980
 	_help.offset_bottom = -12
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -175,5 +176,5 @@ func _play_help() -> String:
 		return "Your soldier died. You can act again in %.1fs." % commander.spectator_left
 	if commander.mode == 1:
 		_cross.visible = true
-		return "Carrying metal %d, oil %d. WASD move, mouse look, right click frees the cursor. F gather metal or oil. R deliver at your base. C strike. Hold and release left click to fire the bow. Aim at another soldier and press Q to hop. Esc returns to the table." % [commander.carry_metal, commander.carry_oil]
-	return "Table view. Point at one of your %s soldiers and press E to possess it. A and D or the arrow keys slide the view." % ("blue" if commander.slot == 0 else "red")
+		return "Carrying metal %d, oil %d. WASD move, mouse look, right click frees the cursor. F gather metal or oil. R deliver at your base. C strike. Hold and release left click to fire the bow. Aim at another soldier and press Q to hop. Look up to see the players over the table. Esc returns to the table." % [commander.carry_metal, commander.carry_oil]
+	return "Table view. Point at one of your %s soldiers and press E to possess it. WASD, the arrow keys or a right mouse drag turn your head. Look up to see your opponent." % ("blue" if commander.slot == 0 else "red")

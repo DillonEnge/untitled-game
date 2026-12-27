@@ -1,9 +1,19 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://player/head.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/head.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/sculta/head_eyes.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/sculta/head_pupils.glb" id="4"]
+[ext_resource type="Script" path="res://player/head_view.gd" id="5"]
 
 [node name="FocusHead" type="Node3D"]
 script = ExtResource("1")
 
-[node name="Model" parent="." instance=ExtResource("2")]
+[node name="View" type="Node3D" parent="."]
+script = ExtResource("5")
+
+[node name="Model" parent="View" instance=ExtResource("2")]
+
+[node name="Eyes" parent="View" instance=ExtResource("3")]
+
+[node name="Pupils" parent="View" instance=ExtResource("4")]

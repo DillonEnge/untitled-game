@@ -10,7 +10,7 @@ func _paint(node: Node) -> void:
 		var mat := StandardMaterial3D.new()
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.albedo_color = Color(0.75, 0.85, 0.95, 0.18)
-		mat.roughness = 0.1
+		mat.metallic_specular = 0.0
 		(node as MeshInstance3D).material_override = mat
 	for child in node.get_children():
 		_paint(child)

@@ -35,17 +35,35 @@ func _run() -> void:
 		return
 	soldier = me.possessed
 	_check((soldier.get_node("Glow") as Node3D).visible, "the possessed soldier shows its glow")
+	await _check_player_overhead(me)
 	var start := soldier.position
 	_key(KEY_W, true)
 	await _ticks(20)
 	_key(KEY_W, false)
 	await _ticks(4)
 	_check(soldier.position.x < start.x - 0.3, "W walks toward the enemy base")
+	await process_frame
+	var locked: Node3D = null
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot == me.slot:
+			locked = head.get_node("View")
+	_check(locked.visible and locked.global_position.distance_to(FocusHead.seat(me.slot)) < 0.05, "the head stays visible at its seat after the soldier moves")
+	_check((-locked.global_basis.z).dot(locked.global_position.direction_to(soldier.global_position)) > 0.99, "the head stays locked on the possessed soldier")
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(0.0, 0.05, 5.0)])
 	await _ticks(6)
 	await _tap(KEY_F)
 	_check(me.carry_oil == 1, "F scoops oil anywhere along the river")
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-9.5, 0.05, 0.9)])
+	var other: Soldier = null
+	for s: Soldier in Simulated.find_all(Soldier):
+		if s.team_slot == me.slot and s != soldier:
+			other = s
+	_look_at(other.global_position + Vector3(0.0, 0.6, 0.0))
+	await _ticks(4)
+	await _tap(KEY_Q)
+	_check(me.possessed == other, "aiming at a soldier across the field and pressing Q hops to it")
+	soldier = me.possessed
+	_look_at(Vector3(-Rules.TABLE_HX, 1.2, soldier.position.z))
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X, 0.05, 1.5)])
 	await _ticks(6)
 	var heart := _enemy_heart()
 	var before := heart.hp
@@ -54,12 +72,12 @@ func _run() -> void:
 	_key(KEY_C, false)
 	await _ticks(4)
 	_check(before - heart.hp == Rules.SHOT_DAMAGE, "one press of C lands one strike")
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-11.5, 0.05, 5.0)])
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.TABLE_HX + 0.5, 0.05, 12.0)])
 	await _ticks(6)
 	_key(KEY_W, true)
 	await _ticks(60)
 	_key(KEY_W, false)
-	_check(soldier.position.x >= -12.0 and soldier.position.y > -0.1, "a soldier cannot walk off the table")
+	_check(soldier.position.x >= -Rules.TABLE_HX and soldier.position.y > -0.1, "a soldier cannot walk off the table")
 	await _tap(KEY_ESCAPE)
 	_check(me.mode == 0, "Esc returns to the table")
 	_check(me.carry_oil == 0, "leaving the soldier drops carried oil")
@@ -78,6 +96,36 @@ func _run() -> void:
 	if not failed:
 		print("CONTROLS PASS")
 	quit(1 if failed else 0)
+
+
+# The possessing player's own head stays over the table and faces the soldier.
+func _check_player_overhead(me: Commander) -> void:
+	var rig := current_scene.get_node("MacroRig")
+	var yaw: float = rig.get("_yaw")
+	var view: Node3D = null
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot == me.slot:
+			view = head.get_node("View")
+	_look_at(view.global_position)
+	await process_frame
+	await process_frame
+	var cam := root.get_camera_3d()
+	_check(view.visible, "your own head is over the table while you possess a soldier")
+	_check((-cam.global_basis.z).dot(cam.global_position.direction_to(view.global_position)) > 0.99, "you can look up at it")
+	_check((-view.global_basis.z).dot(view.global_position.direction_to(cam.global_position)) > 0.99, "it looks at your soldier")
+	var eyes := view.get_node("Eyes").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var face := eyes.global_transform * eyes.get_aabb().get_center()
+	_check(face.distance_to(cam.global_position) < view.global_position.distance_to(cam.global_position), "its face is on the side you see")
+	_check(view.global_position.distance_to(FocusHead.seat(me.slot)) < 0.05, "the head stays at its seat")
+	rig.set("_yaw", yaw)
+	rig.set("_pitch", -0.1)
+
+
+func _look_at(at: Vector3) -> void:
+	var rig := current_scene.get_node("MacroRig")
+	var dir := root.get_camera_3d().global_position.direction_to(at)
+	rig.set("_yaw", atan2(-dir.x, -dir.z))
+	rig.set("_pitch", clampf(asin(dir.y), -1.2, 1.4))
 
 
 func _enemy_heart() -> Heart:

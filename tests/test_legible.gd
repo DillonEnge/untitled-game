@@ -23,7 +23,7 @@ func _run() -> void:
 	await _ticks(20)
 	root.size = Vector2i(1280, 720)
 	await process_frame
-	_check_view()
+	await _check_view()
 	_check(_has_tag("YOUR BASE") or _has_tag("ENEMY BASE"), "bases are labeled")
 	_check(_has_tag_prefix("HEART"), "hearts are labeled")
 	_check(_has_tag_prefix("SOLDIER"), "soldiers are labeled")
@@ -41,7 +41,7 @@ func _run() -> void:
 func _check_view() -> void:
 	var table := _box_of("Table")
 	var glass := _box_of("Glass")
-	_check(table.size.y < 1.0 and table.size.x > 20.0 and table.size.z > 10.0, "table lies flat")
+	_check(table.size.y < 2.0 and table.size.x > 20.0 and table.size.z > 10.0, "table lies flat")
 	_check(absf(table.end.y) < 0.01, "table top is at y 0")
 	_check(absf(glass.position.y) < 0.01 and glass.end.y > 4.0, "glass stands on the table")
 	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, OilRiver]:
@@ -50,13 +50,24 @@ func _check_view() -> void:
 			_check(box.position.y > -0.1 and box.end.y > 0.05, "%s stands on the table" % node.name)
 	var cam := root.get_camera_3d()
 	var down := -cam.global_basis.z
-	_check(cam.global_position.y > glass.end.y and down.y < -0.7, "camera looks down from above the glass")
+	_check(cam.global_position.y > glass.end.y and down.y < -0.6, "camera looks down from above the glass")
 	var lid := _hits_lid(cam.global_position, down, glass.end.y)
 	_check(lid, "the view passes through the glass lid")
 	var screen := root.get_visible_rect()
-	for corner: Vector3 in [Vector3(-12, 0, -7), Vector3(12, 0, -7), Vector3(-12, 0, 7), Vector3(12, 0, 7)]:
-		_check(screen.has_point(cam.unproject_position(corner)), "table corner %s is on screen" % corner)
-	_check(cam.unproject_position(Vector3(9.5, 0, 0)).x < cam.unproject_position(Vector3(-9.5, 0, 0)).x, "own base is on the left")
+	var mine := Vector3(Rules.BASE_X, 0, 0)
+	_check(screen.has_point(cam.unproject_position(mine)), "own base is on screen at rest")
+	_check(cam.unproject_position(mine).x < cam.unproject_position(-mine).x, "own base is on the left")
+	_check(table.size.x > 80.0 * 1.2, "the table is a battlefield: over 80 soldiers long")
+	var rig := current_scene.get_node("MacroRig")
+	rig.call("_turn_head", -0.35, 0.0)
+	await process_frame
+	await process_frame
+	_check(screen.has_point(cam.unproject_position(-mine)), "a small head turn shows the enemy base")
+	rig.call("_turn_head", 0.35, 1.0)
+	await process_frame
+	await process_frame
+	var opponent := FocusHead.seat(1)
+	_check(not cam.is_position_behind(opponent) and screen.has_point(cam.unproject_position(opponent)), "looking up shows the opponent's seat")
 
 
 func _hits_lid(from: Vector3, dir: Vector3, height: float) -> bool:

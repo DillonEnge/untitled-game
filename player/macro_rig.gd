@@ -1,5 +1,15 @@
 extends Node3D
 
+# How far the head turns from the table center, in radians.
+const TURN := 0.6
+const TILT_UP := 0.7
+const TILT_DOWN := 0.3
+const TURN_SPEED := 0.9
+# Rest slightly toward your own base.
+const REST := 0.12
+
+var _turn := REST
+var _tilt := 0.0
 var _input := PlayInput.new()
 var _yaw := 0.0
 var _pitch := 0.0
@@ -9,7 +19,6 @@ var _cam: Camera3D
 
 func _ready() -> void:
 	_cam = Camera3D.new()
-	_cam.fov = Rules.CAM_FOV
 	_cam.current = true
 	add_child(_cam)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -19,7 +28,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		_yaw -= motion.relative.x * 0.005
-		_pitch = clampf(_pitch - motion.relative.y * 0.005, -1.2, 0.6)
+		_pitch = clampf(_pitch - motion.relative.y * 0.005, -1.2, 1.4)
+	elif event is InputEventMouseMotion and not _possessed and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		var drag := event as InputEventMouseMotion
+		_turn_head(-drag.relative.x * 0.002, -drag.relative.y * 0.002)
 	if event is InputEventMouseButton and event.pressed:
 		get_viewport().gui_release_focus()
 		if event.button_index == MOUSE_BUTTON_RIGHT and _possessed:
@@ -45,17 +57,22 @@ func _process(delta: float) -> void:
 
 
 func _place_macro(slot: int, delta: float) -> void:
-	# Slot 0's base is at +X, so it looks from -Z to have that base on the left.
-	var side := -1.0 if slot == 0 else 1.0
-	position.x = clampf(position.x + _move().x * side * 6.0 * delta, -Rules.CAM_PAN, Rules.CAM_PAN)
-	position.y = Rules.CAM_H
-	position.z = side * Rules.CAM_OUT
-	_cam.global_position = global_position
-	_cam.look_at(Vector3(position.x, 0.0, 0.0), Vector3.UP)
+	var turn := _move() * TURN_SPEED * delta
+	_turn_head(-turn.x, -turn.y)
+	position = FocusHead.seat(slot)
+	_cam.fov = Rules.CAM_FOV
+	_cam.global_position = position
+	_cam.rotation = Vector3(-atan2(Rules.CAM_H, Rules.CAM_OUT) + _tilt, (PI if slot == 0 else 0.0) + _turn, 0.0)
+
+
+func _turn_head(turn: float, tilt: float) -> void:
+	_turn = clampf(_turn + turn, -TURN, TURN)
+	_tilt = clampf(_tilt + tilt, -TILT_DOWN, TILT_UP)
 
 
 func _place_possessed(commander: Commander) -> void:
-	_cam.global_position = commander.possessed.global_position + Vector3(0.0, 1.15, 0.0)
+	_cam.fov = Rules.SOLDIER_FOV
+	_cam.global_position = commander.possessed.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
 	_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 
@@ -93,7 +110,7 @@ func _aim_on_table() -> Vector3:
 	var dir := _cam.project_ray_normal(at)
 	# Level or upward looks never meet the table: aim far ahead instead.
 	if dir.y > -0.02:
-		return Vector3(from.x + dir.x * 50.0, 0.0, from.z + dir.z * 50.0)
+		return Vector3(from.x + dir.x * 100.0, 0.0, from.z + dir.z * 100.0)
 	return from + dir * (-from.y / dir.y)
 
 

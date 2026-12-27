@@ -1,2 +1,2 @@
 # Iron dome battery. Z-up meters.
-dome = cyl(1.0, 0.45, z0=0)
+dome = cyl(1.4, 1.0, z0=0)

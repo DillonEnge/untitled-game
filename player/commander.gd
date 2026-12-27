@@ -63,7 +63,7 @@ func _tick(delta: float, input: PlayInput) -> void:
 	if input.possess and mode == 0:
 		try_possess_near_focus()
 	if input.hop and mode == 1:
-		try_possess_near_focus()
+		try_hop(input)
 	if mode == 1:
 		if input.gather:
 			do_mine()
@@ -227,13 +227,30 @@ func begin_spectator() -> void:
 
 func try_possess_near_focus() -> void:
 	var best: Soldier = null
-	var best_d := 1.8
+	var best_d := Rules.PICK_RANGE
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot != slot or soldier == possessed:
 			continue
 		var d := Vector2(soldier.position.x, soldier.position.z).distance_to(Vector2(focus.x, focus.z))
 		if d < best_d:
 			best_d = d
+			best = soldier
+	if best != null:
+		take_soldier(best)
+
+
+# From inside a body the aim runs almost level, so pick by angle from the crosshair.
+func try_hop(input: PlayInput) -> void:
+	var look := Quaternion(Vector3.UP, input.yaw) * Quaternion(Vector3.RIGHT, input.pitch) * Vector3(0.0, 0.0, -1.0)
+	var best: Soldier = null
+	var best_a := Rules.HOP_ANGLE
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot != slot or soldier == possessed:
+			continue
+		var to := soldier.position + Vector3(0.0, 0.6 - Rules.EYE_H, 0.0) - possessed.position
+		var a := look.angle_to(to)
+		if a < best_a:
+			best_a = a
 			best = soldier
 	if best != null:
 		take_soldier(best)
@@ -251,14 +268,11 @@ func sync_head() -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot != slot:
 			continue
-		head.aim = focus
-		head.stowed = mode == 1
-		if mode == 1 and possessed != null:
-			head.position = possessed.position + Vector3(0.0, 1.6, 0.0)
-		else:
-			head.position = Vector3(focus.x, 2.4, focus.z)
+		head.stowed = mode == 1 and possessed != null
+		# The head stays at its seat and locks onto the soldier being possessed.
+		head.aim = possessed.position if head.stowed else focus
 
 
 func base_position() -> Vector3:
-	var x := 9.5 if slot == 0 else -9.5
+	var x := Rules.BASE_X if slot == 0 else -Rules.BASE_X
 	return Vector3(x, 0.0, 0.0)

@@ -1,2 +1,2 @@
 # Rain streak primitive. Z-up meters.
-rain = box(0.04, 0.04, 0.35, at=(0, 0, 0))
+rain = box(0.05, 0.05, 0.9, at=(0, 0, 0))

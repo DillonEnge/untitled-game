@@ -1,2 +1,2 @@
 # Oil river strip down the table middle. Z-up meters.
-river = box(2.2, 12.0, 0.08, at=(0, 0, 0.04))
+river = box(4.0, 60.0, 0.08, at=(0, 0, 0.04))

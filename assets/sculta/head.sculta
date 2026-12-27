@@ -1,2 +1,4 @@
-# Floating focus head. Z-up meters.
-head = box(0.35, 0.28, 0.35, at=(0, 0, 0))
+# Giant player head at its seat beside the table. The face looks along +Y. Z-up meters.
+_skull = box(20, 16, 24, at=(0, 0, 0))
+_nose = box(3, 4, 6, at=(0, 9, -2))
+head = _skull | add(_nose)

@@ -34,6 +34,10 @@ func _run() -> void:
 			enemy_dome = dome
 	_check(enemy_dome != null, "enemy dome exists")
 	if enemy_dome:
+		var shot_deadline := Time.get_ticks_msec() + 10000
+		while int(enemy_dome.get("intercepts")) == 0 and Time.get_ticks_msec() < shot_deadline:
+			await process_frame
+		_check(int(enemy_dome.get("intercepts")) == 1, "a bow shot crosses the field to the enemy dome")
 		var before_intercepts := int(enemy_dome.get("intercepts"))
 		Simulated.send_command(director.debug_spawn_missile, [int(commander.get("slot")), enemy_dome.position + Vector3(0.0, 2.0, 0.0)])
 		await _ticks(50)

@@ -8,7 +8,7 @@ func _ready() -> void:
 	_rain = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = 80
+	mm.instance_count = 700
 	var rain_scene := load("res://assets/sculta/rain.glb") as PackedScene
 	var rain_node := rain_scene.instantiate()
 	var rain_mesh: Mesh = null
@@ -50,7 +50,8 @@ func _process(_delta: float) -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	for i in _rain.multimesh.instance_count:
-		var x := fmod(float(i) * 1.7, Rules.TABLE_HX * 2.0) - Rules.TABLE_HX
-		var z := fmod(float(i) * 2.3, Rules.TABLE_HZ * 2.0) - Rules.TABLE_HZ
-		var y := fposmod(Rules.GLASS_H - t * 3.0 - float(i) * 0.13, Rules.GLASS_H - 0.2) + 0.1
+		# Irrational steps spread the drops evenly over the table.
+		var x := (fmod(float(i) * 0.7549, 1.0) * 2.0 - 1.0) * Rules.TABLE_HX
+		var z := (fmod(float(i) * 0.5698, 1.0) * 2.0 - 1.0) * Rules.TABLE_HZ
+		var y := fposmod(-t * 14.0 - float(i) * 3.7, Rules.GLASS_H - 1.0) + 0.5
 		_rain.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(x, y, z)))

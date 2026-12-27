@@ -49,12 +49,12 @@ func _join(player: int) -> void:
 			slot = 1
 	var commander := commander_scene.instantiate() as Commander
 	commander.slot = slot
-	commander.position = Vector3(9.5 if slot == 0 else -9.5, 0.0, 0.0)
+	commander.position = Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, 0.0, 0.0)
 	commander.give_ownership(player)
 	add_sibling(commander)
 	var head := head_scene.instantiate() as FocusHead
 	head.slot = slot
-	head.position = Vector3(0.0, 2.4, 0.0)
+	head.position = FocusHead.seat(slot)
 	add_sibling(head)
 	if gen_left.get(slot, 0.0) == 0.0:
 		metal_bank[slot] = 0
@@ -93,18 +93,18 @@ func ensure_board() -> void:
 
 
 func spawn_side(slot: int) -> void:
-	var x := 9.5 if slot == 0 else -9.5
+	var x := Rules.BASE_X if slot == 0 else -Rules.BASE_X
 	var forge := machine_scene.instantiate() as Machine
 	forge.slot = slot
 	forge.kind = 0
 	forge.hp = Rules.MACHINE_HP
-	forge.position = Vector3(x, 0.0, -1.6)
+	forge.position = Vector3(x, 0.0, -5.0)
 	add_sibling(forge)
 	var still := machine_scene.instantiate() as Machine
 	still.slot = slot
 	still.kind = 1
 	still.hp = Rules.MACHINE_HP
-	still.position = Vector3(x, 0.0, 1.6)
+	still.position = Vector3(x, 0.0, 5.0)
 	add_sibling(still)
 	var heart := heart_scene.instantiate() as Heart
 	heart.slot = slot
@@ -114,7 +114,7 @@ func spawn_side(slot: int) -> void:
 	var dome := dome_scene.instantiate() as Dome
 	dome.slot = slot
 	dome.ammo = Rules.DOME_AMMO
-	dome.position = Vector3(x + (-2.2 if slot == 0 else 2.2), 0.0, 0.0)
+	dome.position = Vector3(x + (-5.0 if slot == 0 else 5.0), 0.0, 0.0)
 	add_sibling(dome)
 
 
@@ -122,27 +122,29 @@ func spawn_deposits() -> void:
 	# A quarter favors each side and half lines the middle, on both banks of the river.
 	# Each deposit has its own lane, so none overlap each other, the river or a base.
 	for i in Rules.DEPOSIT_COUNT:
-		var x := randf_range(1.8, 3.2)
+		var x := randf_range(6.0, 14.0)
 		var lane := i - 2
-		var width := 2.5
+		var width := 13.0
 		if i < 2 or i >= 6:
-			x = randf_range(4.4, 5.8)
+			x = randf_range(20.0, 32.0)
 			lane = i % 2
-			width = 5.0
+			width = 26.0
 		if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
 			x = -x
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
 		deposit.remaining = 3
-		deposit.position = Vector3(x, 0.0, -5.0 + width * (float(lane) + randf_range(0.2, 0.8)))
+		deposit.position = Vector3(x, 0.0, -26.0 + width * (float(lane) + randf_range(0.2, 0.8)))
 		add_sibling(deposit)
 
 
 func spawn_soldier(slot: int, index: int) -> void:
 	var soldier := soldier_scene.instantiate() as Soldier
 	# In front of the base, alternating sides of the dome, always on the table.
-	var x := 7.0 if slot == 0 else -7.0
-	var z := 2.8 + 1.4 * float((index / 2) % 3)
+	var x := Rules.BASE_X - 10.0
+	if slot == 1:
+		x = -x
+	var z := 5.0 + 4.0 * float((index / 2) % 5)
 	if index % 2 == 0:
 		z = -z
 	soldier.position = Vector3(x, 0.05, z)
