@@ -1,0 +1,2 @@
+# Bridge deck across the oil river, a step of bank at each end. Z-up meters.
+bridge = box(10.0, 4.0, 0.12, at=(0, 0, 0.06))

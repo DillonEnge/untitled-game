@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — commander modes</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Commander modes</h1>
+      <p class="date">2026-12-27 · player/commander.gd</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Change</h2>
+        <p><span class="path">change_mode</span> is the only mode write. Leaving POSSESSED drops ownership and carried metal and oil.</p>
+        <h2>Flight</h2>
+        <p>POSSESSING and LEAVING last 0.8 s. The soldier obeys only after POSSESSED gives it ownership.</p>
+        <h2>Pick</h2>
+        <p>From the table, a soldier within 6 m of the focus can be possessed.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Commander mode flowchart">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <rect x="40" y="180" width="130" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="105" y="214" text-anchor="middle" font-size="16">TABLE</text>
+          <rect x="230" y="180" width="150" height="56" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="305" y="214" text-anchor="middle" font-size="16">POSSESSING</text>
+          <rect x="440" y="180" width="150" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="515" y="214" text-anchor="middle" font-size="16">POSSESSED</text>
+          <rect x="440" y="40" width="150" height="56" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="515" y="74" text-anchor="middle" font-size="16">LEAVING</text>
+          <rect x="440" y="330" width="150" height="56" fill="#f0d2cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="515" y="364" text-anchor="middle" font-size="16">SPECTATING</text>
+          <path d="M170 208 H230" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="200" y="198" text-anchor="middle" font-size="12">possess</text>
+          <path d="M380 208 H440" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="410" y="198" text-anchor="middle" font-size="12">0.8 s</text>
+          <path d="M515 180 V96" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="528" y="140" font-size="12">hop at head</text>
+          <path d="M440 68 H105 V180" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="250" y="58" text-anchor="middle" font-size="12">0.8 s</text>
+          <path d="M470 180 V156 H305 V180" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="388" y="150" text-anchor="middle" font-size="12">hop</text>
+          <path d="M250 236 V268 H105 V236" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="178" y="286" text-anchor="middle" font-size="12">cancel flight</text>
+          <path d="M515 236 V330" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="528" y="290" font-size="12">body dies</text>
+          <path d="M440 358 H105 V236" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="250" y="390" text-anchor="middle" font-size="12">5 s</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Leave</h2>
+        <p>A hop aimed at your own head leaves, if weather is not fog and the line to the seat is clear. A blocked leave shows for 2 s.</p>
+        <h2>Hop</h2>
+        <p>A hop keeps the new soldier's facing. The head stays at the seat and locks onto the body.</p>
+        <h2>Death</h2>
+        <p>A death during the flight returns to the table. A death while possessed starts the 5 s spectate.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html" aria-current="page">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

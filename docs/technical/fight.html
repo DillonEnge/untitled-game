@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — gun and shell</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Gun and shell</h1>
+      <p class="date">2026-12-27 · soldier.gd and shell.gd</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Gun</h2>
+        <p><span class="path">shoot</span> casts from the soldier's own script. Mask 3. Range 40 m. The query excludes only the shooter.</p>
+        <h2>Rewind</h2>
+        <p>The cast uses <span class="path">Simulated.rewind_3d</span>. Soldiers record rewind. max_rewind is 0.3 s.</p>
+        <h2>Hit</h2>
+        <p>The first collider stops the shot. An enemy soldier, worker, machine, or heart takes damage. A bridge, pipe, or mortar does too.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and mortar shell flight on the right">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <text x="190" y="36" text-anchor="middle" font-size="16">gun</text>
+          <circle cx="70" cy="160" r="16" fill="#2a5f9a"/>
+          <path d="M90 160 H300" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="300" y="140" width="36" height="40" fill="#a33a32"/>
+          <text x="190" y="140" text-anchor="middle" font-size="13">eye height 1.15</text>
+          <text x="190" y="220" text-anchor="middle" font-size="13">damage 1</text>
+          <text x="190" y="250" text-anchor="middle" font-size="13">layer 1 and layer 2 both stop it</text>
+          <text x="190" y="280" text-anchor="middle" font-size="13">tracer is local only</text>
+          <text x="540" y="36" text-anchor="middle" font-size="16">shell</text>
+          <rect x="430" y="250" width="28" height="22" fill="#6f4e16"/>
+          <path d="M444 250 C 500 80, 620 80, 680 250" fill="none" stroke="#1d1914" stroke-width="2"/>
+          <circle cx="680" cy="258" r="28" fill="none" stroke="#a33a32" stroke-width="2"/>
+          <text x="540" y="70" text-anchor="middle" font-size="13">arc 10 m · speed 28</text>
+          <text x="680" y="310" text-anchor="middle" font-size="13">radius 6 m</text>
+          <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 12</text>
+          <text x="540" y="376" text-anchor="middle" font-size="13">scatter ±10 m unless a debug shot is exact</text>
+          <text x="540" y="402" text-anchor="middle" font-size="13">reload 8 s · crew must stand within 3.5 m</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Mortar</h2>
+        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. Fire needs a built mortar and a nearby crew.</p>
+        <h2>Dome</h2>
+        <p>An enemy dome within 16 m spends 1 of 8 ammo and frees the shell before it lands.</p>
+        <h2>Blast</h2>
+        <p>A shell can free a building, tree, or trench near the landing point. Soldiers on either side take 2.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html" aria-current="page">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

@@ -1,0 +1,104 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://battlefield/building.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/sculta/building.glb" id="2"]
+
+[sub_resource type="BoxShape3D" id="DoorL"]
+size = Vector3(3.1, 4.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="DoorR"]
+size = Vector3(3.1, 4.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="DoorTop"]
+size = Vector3(1.8, 2.1, 0.4)
+
+[sub_resource type="BoxShape3D" id="BackL"]
+size = Vector3(3.3, 4.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="BackR"]
+size = Vector3(3.3, 4.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="BackSill"]
+size = Vector3(1.4, 1.05, 0.4)
+
+[sub_resource type="BoxShape3D" id="BackTop"]
+size = Vector3(1.4, 2.55, 0.4)
+
+[sub_resource type="BoxShape3D" id="SideA"]
+size = Vector3(0.4, 4.5, 2.3)
+
+[sub_resource type="BoxShape3D" id="SideB"]
+size = Vector3(0.4, 4.5, 2.3)
+
+[sub_resource type="BoxShape3D" id="SideSill"]
+size = Vector3(0.4, 1.05, 1.4)
+
+[sub_resource type="BoxShape3D" id="SideTop"]
+size = Vector3(0.4, 2.55, 1.4)
+
+[node name="Building" type="AnimatableBody3D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1")
+
+[node name="DoorL" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.45, 2.25, 2.8)
+shape = SubResource("DoorL")
+
+[node name="DoorR" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.45, 2.25, 2.8)
+shape = SubResource("DoorR")
+
+[node name="DoorTop" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 2.8)
+shape = SubResource("DoorTop")
+
+[node name="BackL" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 2.25, -2.8)
+shape = SubResource("BackL")
+
+[node name="BackR" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 2.25, -2.8)
+shape = SubResource("BackR")
+
+[node name="BackSill" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.525, -2.8)
+shape = SubResource("BackSill")
+
+[node name="BackTop" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.225, -2.8)
+shape = SubResource("BackTop")
+
+[node name="RightA" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 2.25, -1.85)
+shape = SubResource("SideA")
+
+[node name="RightB" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 2.25, 1.85)
+shape = SubResource("SideB")
+
+[node name="RightSill" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0.525, 0)
+shape = SubResource("SideSill")
+
+[node name="RightTop" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 3.225, 0)
+shape = SubResource("SideTop")
+
+[node name="LeftA" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 2.25, -1.85)
+shape = SubResource("SideA")
+
+[node name="LeftB" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 2.25, 1.85)
+shape = SubResource("SideB")
+
+[node name="LeftSill" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.525, 0)
+shape = SubResource("SideSill")
+
+[node name="LeftTop" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 3.225, 0)
+shape = SubResource("SideTop")
+
+[node name="Model" parent="." instance=ExtResource("2")]

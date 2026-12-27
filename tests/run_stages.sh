@@ -14,6 +14,17 @@ for stage in 0 1 2 3 4 5 6 7; do
 done
 godot --headless --path . --fixed-fps 120 --script res://tests/test_legible.gd
 godot --headless --path . --fixed-fps 120 --script res://tests/test_controls.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_touch.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_bridge.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_bridge_worker.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_pipe.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_settings.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_possess.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_sight.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_arms.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_mortar.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_forge.gd
+godot --headless --path . --fixed-fps 120 --script res://tests/test_ai.gd
 godot --headless --path . --script res://tests/host_leave.gd
 godot --headless --path . --fixed-fps 120 --script res://tests/test_auth_off.gd
 godot --headless --path . --fixed-fps 120 --script res://tests/test_stage8.gd -- --auth

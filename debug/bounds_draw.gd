@@ -51,5 +51,18 @@ func _process(_delta: float) -> void:
 		im.surface_set_color(Color(0.9, 0.8, 0.2))
 		im.surface_add_vertex(head.position)
 		im.surface_add_vertex(head.aim)
+	var cam := get_viewport().get_camera_3d()
+	var rules: Rules = null
+	for r: Rules in Simulated.find_all(Rules):
+		rules = r
+	if cam != null and rules != null:
+		for soldier: Soldier in Simulated.find_all(Soldier):
+			var to := soldier.global_position + Vector3(0.0, 0.6, 0.0)
+			var blocked := rules.blocker(cam.global_position, to)
+			if rules.weather == Rules.Weather.FOG and cam.global_position.distance_to(soldier.global_position) > Rules.FOG_SIGHT:
+				blocked = "fog"
+			im.surface_set_color(Color(0.2, 0.9, 0.3) if blocked == "" else Color(0.95, 0.25, 0.2))
+			im.surface_add_vertex(cam.global_position)
+			im.surface_add_vertex(to)
 	im.surface_end()
 	_mesh.mesh = im

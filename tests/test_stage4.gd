@@ -29,6 +29,7 @@ func _run() -> void:
 	var deposit: Node3D = deposits[0]
 	Simulated.send_command(commander.possess, [soldier])
 	await _ticks(6)
+	await _land(commander)
 	var director_early: Node = Simulated.find_all(load("res://battlefield/match_director.gd"))[0]
 	Simulated.send_command(director_early.debug_teleport, [soldier, deposit.position])
 	await _ticks(4)
@@ -53,6 +54,7 @@ func _run() -> void:
 	Simulated.send_command(commander.hop, [other])
 	await _ticks(6)
 	_check(int(commander.get("carry_metal")) == 0 and int(commander.get("carry_oil")) == 0, "hop drops carried metal and oil")
+	await _land(commander)
 	soldier = other
 	Simulated.send_command(director_early.debug_teleport, [soldier, deposit.position])
 	await _ticks(4)
@@ -71,20 +73,27 @@ func _run() -> void:
 	var slot := int(commander.get("slot"))
 	_check(int(director.get("metal_bank").get(slot, 0)) >= 1, "deliver stores metal at base")
 	var spawned_before := int(director.get("spawned_soldiers"))
+	await _ticks(120)
+	_check(int(director.get("spawned_soldiers")) == spawned_before, "the forge waits for an order")
+	Simulated.send_command(director.debug_order, [slot, "S"])
+	await _ticks(4)
 	var waited := 0
 	while int(director.get("spawned_soldiers")) <= spawned_before and waited < 20:
 		await _ticks(60)
 		waited += 1
-	_check(int(director.get("spawned_soldiers")) > spawned_before, "generation makes a soldier after delivery")
+	_check(int(director.get("spawned_soldiers")) > spawned_before, "a queued soldier is made after delivery")
 	var machine: Node = Simulated.find_all(load("res://economy/machine.gd"))[0]
 	Simulated.send_command(director.debug_break_machine, [machine])
 	await _ticks(4)
 	_check(int(machine.get("hp")) == 0, "machine can be destroyed")
+	Simulated.send_command(director.debug_store, [slot, 1, 0])
+	Simulated.send_command(director.debug_order, [slot, "S"])
 	var after_break := int(director.get("spawned_soldiers"))
 	await _ticks(120)
 	_check(int(director.get("spawned_soldiers")) == after_break, "destroyed machine stops that generation path")
 	Simulated.send_command(commander.possess, [soldier])
 	await _ticks(6)
+	await _land(commander)
 	Simulated.send_command(director.debug_teleport, [soldier, deposit.position])
 	await _ticks(4)
 	Simulated.send_command(commander.mine, [])
@@ -118,6 +127,13 @@ func _owner_commander() -> Node:
 				return c
 	_check(false, "a commander was made for the host")
 	return null
+
+
+func _land(commander: Commander) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while commander.mode == Commander.Mode.POSSESSING and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
 
 
 func _ticks(count: int) -> void:

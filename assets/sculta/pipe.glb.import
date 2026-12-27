@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cv2x5mxrn44lm"
-path="res://.godot/imported/missile.glb-3beace8db8fb38df807706b82ede5221.scn"
+uid="uid://yif5mtkpb4e0"
+path="res://.godot/imported/pipe.glb-1f8a2f08f143efea15342ab60a324af3.scn"
 
 [deps]
 
-source_file="res://assets/sculta/missile.glb"
-dest_files=["res://.godot/imported/missile.glb-3beace8db8fb38df807706b82ede5221.scn"]
+source_file="res://assets/sculta/pipe.glb"
+dest_files=["res://.godot/imported/pipe.glb-1f8a2f08f143efea15342ab60a324af3.scn"]
 
 [params]
 

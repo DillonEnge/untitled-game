@@ -7,14 +7,36 @@ const TILT_DOWN := 0.3
 const TURN_SPEED := 0.9
 # Rest slightly toward your own base.
 const REST := 0.12
+# Where the flight into a soldier has finished turning toward it, and where it starts turning to the soldier's own view.
+const FLIGHT_TURNED := 0.45
+const FLIGHT_LEVELS := 0.5
 
 var _turn := REST
 var _tilt := 0.0
 var _input := PlayInput.new()
 var _yaw := 0.0
 var _pitch := 0.0
-var _possessed := false
+# The local commander's mode as last drawn. Only _change_view() sets it.
+var _mode := Commander.Mode.TABLE
+# The view the flight started from.
+var _from := Vector3.ZERO
+var _from_yaw := 0.0
+var _from_pitch := 0.0
+var _from_fov := Rules.CAM_FOV
 var _cam: Camera3D
+var _touch: CanvasLayer
+# Where a finger tapped, kept until the next tap so a short tap still reaches a tick.
+var _tap := Vector2.INF
+var _tap_frames := 0
+# This tap places a bridge plan instead of possessing.
+var _tap_plans := false
+# This tap places a pipe plan instead of possessing.
+var _tap_pipe := false
+# This tap fires the mortar instead of possessing.
+var _tap_mortar := false
+# This tap orders the selected soldier instead of possessing.
+var _tap_order := false
+var _click_held := false
 
 
 func _ready() -> void:
@@ -22,38 +44,106 @@ func _ready() -> void:
 	_cam.current = true
 	add_child(_cam)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_touch = get_parent().get_node_or_null("TouchPad") as CanvasLayer
+	if _touch:
+		_touch.visible = DisplayServer.is_touchscreen_available()
+		_touch.tapped.connect(_on_tap)
+
+
+# A tap is held for a few frames: a press shorter than a tick can otherwise be missed.
+func _on_tap(at: Vector2) -> void:
+	_tap = at
+	_tap_frames = 6
+	_tap_plans = _touching("bridge")
+	_tap_pipe = _touching("pipe")
+	_tap_mortar = _touching("mortar")
+	_tap_order = _touching("order")
+	_touch.held["bridge"] = false
+	_touch.held["pipe"] = false
+	_touch.held["mortar"] = false
+	_touch.held["order"] = false
+
+
+func look(relative: Vector2) -> void:
+	# The aim is fixed during the flight, so the camera has one place to land.
+	if _menu_open() or _mode == Commander.Mode.POSSESSING or _mode == Commander.Mode.LEAVING:
+		return
+	var rise := -relative.y if not Prefs.invert else relative.y
+	_yaw -= relative.x * 0.005 * Prefs.look
+	_pitch = clampf(_pitch + rise * 0.005 * Prefs.look, -1.2, 1.4)
+
+
+func turn_table(relative: Vector2) -> void:
+	if _menu_open() or _mode == Commander.Mode.LEAVING:
+		return
+	_turn_head(-relative.x * 0.002 * Prefs.look, -relative.y * 0.002 * Prefs.look)
+
+
+func _menu_open() -> bool:
+	var menu := get_parent().get_node_or_null("Menu")
+	return menu != null and bool(menu.get("settings_open"))
+
+
+func _touching(action: String) -> bool:
+	return _touch != null and _touch.visible and bool(_touch.held.get(action, false))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var motion := event as InputEventMouseMotion
-		_yaw -= motion.relative.x * 0.005
-		_pitch = clampf(_pitch - motion.relative.y * 0.005, -1.2, 1.4)
-	elif event is InputEventMouseMotion and not _possessed and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		var drag := event as InputEventMouseMotion
-		_turn_head(-drag.relative.x * 0.002, -drag.relative.y * 0.002)
+		look((event as InputEventMouseMotion).relative)
+	elif event is InputEventMouseMotion and _mode == Commander.Mode.TABLE and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		turn_table((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		get_viewport().gui_release_focus()
-		if event.button_index == MOUSE_BUTTON_RIGHT and _possessed:
+		if event.button_index == MOUSE_BUTTON_RIGHT and _mode == Commander.Mode.POSSESSED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
 
 
 func _process(delta: float) -> void:
 	var commander := _local_commander()
 	var slot := 0 if commander == null else commander.slot
-	var possessed := commander != null and commander.mode == 1 and commander.possessed != null
-	if possessed != _possessed:
-		_possessed = possessed
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if possessed else Input.MOUSE_MODE_VISIBLE
+	var mode := Commander.Mode.TABLE if commander == null else commander.mode
+	if mode != _mode:
+		_change_view(mode, commander)
+	match _mode:
+		Commander.Mode.TABLE, Commander.Mode.SPECTATING:
+			_place_macro(slot, delta)
+		Commander.Mode.POSSESSING:
+			_place_flight(commander)
+		Commander.Mode.LEAVING:
+			_place_return(commander)
+		Commander.Mode.POSSESSED:
+			_place_possessed(commander)
+	_fill_input()
+	Purr.set_input(_input)
+
+
+func _change_view(next: Commander.Mode, commander: Commander) -> void:
+	var slot := 0 if commander == null else commander.slot
+	var was_inside := _is_inside(_mode)
+	var hopped := _mode == Commander.Mode.POSSESSED and next == Commander.Mode.POSSESSING
+	_mode = next
+	if _is_inside(next) != was_inside:
+		# A touch screen has no pointer to capture: a finger drag looks around instead.
+		var touching := _touch != null and _touch.visible
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if was_inside or touching else Input.MOUSE_MODE_CAPTURED
 		# Step into the body facing the enemy base.
 		_yaw = PI * 0.5 if slot == 0 else -PI * 0.5
 		_pitch = -0.1
-	if possessed:
-		_place_possessed(commander)
-	else:
-		_place_macro(slot, delta)
-	_fill_input()
-	Purr.set_input(_input)
+	if hopped and commander != null and is_instance_valid(commander.possessed):
+		# The new soldier keeps its own facing, so the camera lands looking that way.
+		var forward := commander.possessed.quaternion * Vector3(0.0, 0.0, -1.0)
+		_yaw = atan2(-forward.x, -forward.z)
+		_pitch = -0.1
+	if next == Commander.Mode.POSSESSING or next == Commander.Mode.LEAVING:
+		_from = _cam.global_position
+		_from_yaw = _cam.rotation.y
+		_from_pitch = _cam.rotation.x
+		_from_fov = _cam.fov
+
+
+func _is_inside(mode: Commander.Mode) -> bool:
+	return mode == Commander.Mode.POSSESSING or mode == Commander.Mode.POSSESSED
 
 
 func _place_macro(slot: int, delta: float) -> void:
@@ -71,33 +161,92 @@ func _turn_head(turn: float, tilt: float) -> void:
 
 
 func _place_possessed(commander: Commander) -> void:
+	# A dead soldier can be gone a frame before the mode says so. Hold the view until then.
+	if not is_instance_valid(commander.possessed):
+		return
 	_cam.fov = Rules.SOLDIER_FOV
-	_cam.global_position = commander.possessed.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
+	_cam.global_position = _eye(commander.possessed)
 	_cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 
+# The zoom into a soldier: turn toward it, fly at it, then level out into its own view.
+# It ends exactly on _place_possessed(), so the last step is not a cut.
+func _place_flight(commander: Commander) -> void:
+	if not is_instance_valid(commander.possessed):
+		return
+	var t := clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0)
+	var eye := _eye(commander.possessed)
+	var way := _from.direction_to(eye)
+	var turned := _ease(t / FLIGHT_TURNED)
+	var levelled := _ease((t - FLIGHT_LEVELS) / (1.0 - FLIGHT_LEVELS))
+	var yaw := lerp_angle(lerp_angle(_from_yaw, atan2(-way.x, -way.z), turned), _yaw, levelled)
+	var pitch := lerpf(lerpf(_from_pitch, asin(clampf(way.y, -1.0, 1.0)), turned), _pitch, levelled)
+	_cam.global_position = _from.lerp(eye, _ease(t))
+	_cam.rotation = Vector3(pitch, yaw, 0.0)
+	_cam.fov = lerpf(_from_fov, Rules.SOLDIER_FOV, _ease(t))
+
+
+# The zoom back out: fly from the soldier's eyes to the seat and settle on the table view.
+func _place_return(commander: Commander) -> void:
+	var seat := FocusHead.seat(commander.slot)
+	var table_pitch := -atan2(Rules.CAM_H, Rules.CAM_OUT) + _tilt
+	var table_yaw := (PI if commander.slot == 0 else 0.0) + _turn
+	var eased := _ease(clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0))
+	_cam.global_position = _from.lerp(seat, eased)
+	_cam.rotation = Vector3(lerpf(_from_pitch, table_pitch, eased), lerp_angle(_from_yaw, table_yaw, eased), 0.0)
+	_cam.fov = lerpf(_from_fov, Rules.CAM_FOV, eased)
+
+
+func _eye(soldier: Soldier) -> Vector3:
+	return soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
+
+
+# Starts and stops with no speed and no jolt.
+func _ease(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
 func _fill_input() -> void:
-	var play := not _typing()
+	var play := not _typing() and not _menu_open()
+	var table := play and _mode == Commander.Mode.TABLE
+	var inside := play and _mode == Commander.Mode.POSSESSED
 	_input.yaw = _yaw
 	_input.pitch = _pitch
-	_input.move = _move() if _possessed else Vector2.ZERO
+	_input.move = _move() if inside else Vector2.ZERO
 	_input.focus = _aim_on_table()
-	_input.possess = play and Input.is_physical_key_pressed(KEY_E)
-	_input.hop = play and Input.is_physical_key_pressed(KEY_Q)
-	_input.leave = play and Input.is_physical_key_pressed(KEY_ESCAPE)
-	_input.gather = play and Input.is_physical_key_pressed(KEY_F)
-	_input.deliver = play and Input.is_physical_key_pressed(KEY_R)
-	_input.strike = play and Input.is_physical_key_pressed(KEY_C)
-	_input.fire = play and _possessed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	# A tap on the table stands in for the E key.
+	_input.possess = table and (Input.is_physical_key_pressed(KEY_E) or (_tap_frames > 0 and not _tap_plans and not _tap_pipe and not _tap_mortar and not _tap_order))
+	_input.plan = table and (Input.is_physical_key_pressed(KEY_B) or (_tap_frames > 0 and _tap_plans))
+	_input.pipe = table and (Input.is_physical_key_pressed(KEY_P) or (_tap_frames > 0 and _tap_pipe))
+	_input.mortar = table and (Input.is_physical_key_pressed(KEY_M) or (_tap_frames > 0 and _tap_mortar))
+	var menu := get_parent().get_node_or_null("Menu")
+	var over_menu := menu != null and bool(menu.call("covers", get_viewport().get_mouse_position()))
+	var click := table and not over_menu and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_input.order = table and ((click and not _click_held) or (_tap_frames > 0 and _tap_order))
+	_click_held = click
+	_input.hop = inside and (Input.is_physical_key_pressed(KEY_Q) or _touching("hop"))
+	# Esc only cancels the flight in. Leaving a soldier is a hop aimed at your own head.
+	_input.leave = play and _mode == Commander.Mode.POSSESSING and (Input.is_physical_key_pressed(KEY_ESCAPE) or _touching("back"))
+	_input.gather = inside and (Input.is_physical_key_pressed(KEY_F) or _touching("gather"))
+	_input.deliver = inside and (Input.is_physical_key_pressed(KEY_R) or _touching("deliver"))
+	# Godot reports a finger as a left click too, so with touch controls up only a captured mouse may fire.
+	var mouse_fires := _touch == null or not _touch.visible or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_input.fire = inside and ((mouse_fires and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or _touching("fire"))
+	if _tap_frames > 0:
+		_tap_frames -= 1
+		if _tap_frames == 0:
+			_tap = Vector2.INF
 
 
 func _move() -> Vector2:
-	if _typing():
+	if _typing() or _menu_open():
 		return Vector2.ZERO
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
-	return (keys + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length(1.0)
+	var stick := _touch.stick as Vector2 if _touch != null and _touch.visible else Vector2.ZERO
+	return (keys + stick + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length(1.0)
 
 
 func _typing() -> bool:
@@ -105,7 +254,9 @@ func _typing() -> bool:
 
 
 func _aim_on_table() -> Vector3:
-	var at := get_viewport().get_visible_rect().size * 0.5 if _possessed else get_viewport().get_mouse_position()
+	var at := get_viewport().get_visible_rect().size * 0.5 if _is_inside(_mode) else get_viewport().get_mouse_position()
+	if _tap != Vector2.INF and not _is_inside(_mode):
+		at = _tap
 	var from := _cam.project_ray_origin(at)
 	var dir := _cam.project_ray_normal(at)
 	# Level or upward looks never meet the table: aim far ahead instead.

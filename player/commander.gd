@@ -1,18 +1,30 @@
 class_name Commander
 extends SimulatedIdentity
 
+# TABLE to POSSESSING to POSSESSED. Leaving flies out through LEAVING, then TABLE.
+# A death under control goes to SPECTATING. A hop goes from POSSESSED through POSSESSING again.
+enum Mode { TABLE, POSSESSING, POSSESSED, SPECTATING, LEAVING }
+
 var slot := 0
-var mode := 0
+var mode: Mode = Mode.TABLE
 var focus := Vector3.ZERO
 var spectator_left := 0.0
+# Counts up while POSSESSING. The camera flies in over this time.
+var possess_time := 0.0
 var possessed: Soldier
 var carry_metal := 0
 var carry_oil := 0
-var bow_charge := 0.0
 var want_deliver := false
-var want_fire := false
-var fire_from := Vector3.ZERO
-var strike_held := false
+var want_plan := false
+var want_pipe := false
+# A hop leaves the new soldier facing the way it already was.
+var keep_facing := false
+# Set when a hop at your head fails for lack of a clear line. The menu reads it.
+var leave_blocked := 0.0
+var want_mortar := false
+var mortar_held := false
+var selected: Soldier
+var order_held := false
 
 
 func _ready() -> void:
@@ -24,14 +36,17 @@ func _ready() -> void:
 	Simulated.command(mine).with_sender()
 	Simulated.command(scoop_oil).with_sender()
 	Simulated.command(deliver).with_sender()
-	Simulated.command(fire_bow).with_sender()
-	Simulated.command(strike).with_sender()
+	Simulated.command(order_worker).with_sender()
+	Simulated.command(order_soldier).with_sender()
+	Simulated.command(order_move).with_sender()
+	Simulated.command(order_attack).with_sender()
+	Simulated.command(order_crew).with_sender()
 
 
 func _left(player: int) -> void:
 	if owner_id != player:
 		return
-	drop_body()
+	change_mode(Mode.TABLE)
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot == slot:
 			head.queue_free()
@@ -39,45 +54,75 @@ func _left(player: int) -> void:
 
 
 func _tick(delta: float, input: PlayInput) -> void:
-	# One strike per press: holding the key would land one every tick.
-	var strike_now := input.strike and not strike_held
-	strike_held = input.strike
 	focus = input.focus
 	focus.x = clampf(focus.x, -Rules.TABLE_HX, Rules.TABLE_HX)
 	focus.z = clampf(focus.z, -Rules.TABLE_HZ, Rules.TABLE_HZ)
 	focus.y = 0.0
 	sync_head()
-	if mode == 2:
-		spectator_left = maxf(0.0, spectator_left - delta)
-		if spectator_left <= 0.0:
-			mode = 0
+	leave_blocked = maxf(0.0, leave_blocked - delta)
+	if possessed != null and (not is_instance_valid(possessed) or possessed.hp <= 0):
+		lose_body()
 		return
-	if possessed != null and not is_instance_valid(possessed):
-		begin_spectator()
-		return
-	if possessed != null and possessed.hp <= 0:
-		begin_spectator()
-		return
-	if input.leave and mode == 1:
-		drop_body()
-	if input.possess and mode == 0:
-		try_possess_near_focus()
-	if input.hop and mode == 1:
-		try_hop(input)
-	if mode == 1:
-		if input.gather:
-			do_mine()
-			do_scoop()
-		if input.deliver:
-			do_deliver()
-		if strike_now:
-			do_strike()
-	if mode == 1 and input.fire:
-		bow_charge += delta
-	elif bow_charge > 0.0 and mode == 1:
-		if bow_charge >= Rules.BOW_CHARGE:
-			launch_bow()
-		bow_charge = 0.0
+	match mode:
+		Mode.TABLE:
+			if input.plan:
+				want_plan = true
+			if input.pipe:
+				want_pipe = true
+			if input.mortar and not mortar_held:
+				want_mortar = true
+			mortar_held = input.mortar
+			if input.possess:
+				try_possess_near_focus()
+			if input.order and not order_held:
+				try_order()
+			order_held = input.order
+		Mode.POSSESSING:
+			order_held = false
+			# A first possession turns the soldier to where the camera will land. A hop leaves its facing alone.
+			if not keep_facing:
+				possessed.quaternion = Quaternion(Vector3.UP, input.yaw)
+			possess_time += delta
+			if input.leave:
+				change_mode(Mode.TABLE)
+			elif possess_time >= Rules.POSSESS_SEC:
+				change_mode(Mode.POSSESSED)
+		Mode.LEAVING:
+			possess_time += delta
+			if possess_time >= Rules.POSSESS_SEC:
+				change_mode(Mode.TABLE)
+		Mode.POSSESSED:
+			if input.gather:
+				do_mine()
+				do_scoop()
+			if input.deliver:
+				do_deliver()
+			if input.hop:
+				try_hop(input)
+		Mode.SPECTATING:
+			spectator_left = maxf(0.0, spectator_left - delta)
+			if spectator_left <= 0.0:
+				change_mode(Mode.TABLE)
+
+
+# The only place the mode changes. Leaving a mode undoes it, entering one sets it up.
+func change_mode(next: Mode) -> void:
+	if mode == Mode.POSSESSED:
+		if possessed != null and is_instance_valid(possessed):
+			possessed.remove_ownership()
+		carry_metal = 0
+		carry_oil = 0
+	mode = next
+	possess_time = 0.0
+	match mode:
+		Mode.TABLE:
+			release_body()
+		Mode.POSSESSED:
+			# Only now does the soldier obey the player.
+			possessed.give_ownership(owner_id)
+		Mode.SPECTATING:
+			release_body()
+			spectator_left = Rules.RESPAWN
 
 
 func possess(sender: int, soldier: Soldier) -> void:
@@ -87,15 +132,16 @@ func possess(sender: int, soldier: Soldier) -> void:
 
 
 func hop(sender: int, soldier: Soldier) -> void:
-	if sender != owner_id or mode != 1:
+	if sender != owner_id or mode != Mode.POSSESSED:
 		return
 	take_soldier(soldier)
 
 
 func leave_body(sender: int) -> void:
-	if sender != owner_id:
+	# Leaving a soldier you already control is a hop aimed at your own head.
+	if sender != owner_id or mode != Mode.POSSESSING:
 		return
-	drop_body()
+	change_mode(Mode.TABLE)
 
 
 func mine(sender: int) -> void:
@@ -110,6 +156,108 @@ func scoop_oil(sender: int) -> void:
 	do_scoop()
 
 
+func order_worker(sender: int) -> void:
+	order_unit(sender, "W")
+
+
+func order_soldier(sender: int) -> void:
+	order_unit(sender, "S")
+
+
+func order_unit(sender: int, kind: String) -> void:
+	if sender != owner_id or mode != Mode.TABLE:
+		return
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		director.enqueue(slot, kind)
+
+
+func order_move(sender: int, soldier: Soldier, at: Vector3) -> void:
+	if sender != owner_id or mode != Mode.TABLE or soldier == null:
+		return
+	if soldier.team_slot != slot or soldier.possessed_by != 0:
+		return
+	selected = soldier
+	soldier.order_move(at)
+
+
+func order_attack(sender: int, soldier: Soldier, foe: Soldier) -> void:
+	if sender != owner_id or mode != Mode.TABLE or soldier == null or foe == null:
+		return
+	if soldier.team_slot != slot or soldier.possessed_by != 0 or foe.team_slot == slot:
+		return
+	selected = soldier
+	soldier.order_attack_soldier(foe)
+
+
+func order_crew(sender: int, soldier: Soldier, mortar: Mortar) -> void:
+	if sender != owner_id or mode != Mode.TABLE:
+		return
+	assign_crew(soldier, mortar)
+
+
+func assign_crew(soldier: Soldier, mortar: Mortar) -> void:
+	if soldier == null or mortar == null:
+		return
+	if soldier.team_slot != slot or soldier.possessed_by != 0:
+		return
+	if mortar.slot != slot or not mortar.built():
+		return
+	selected = soldier
+	mortar.crew = soldier
+	soldier.order_move(mortar.position)
+
+
+func try_order() -> void:
+	if selected != null and (not is_instance_valid(selected) or selected.hp <= 0):
+		selected = null
+	var mine: Soldier = null
+	var mine_d := Rules.PICK_RANGE
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot != slot or soldier.hp <= 0:
+			continue
+		var d := Vector2(soldier.position.x, soldier.position.z).distance_to(Vector2(focus.x, focus.z))
+		if d < mine_d:
+			mine_d = d
+			mine = soldier
+	if mine != null:
+		selected = mine
+		return
+	if selected == null:
+		return
+	var foe: Soldier = null
+	var foe_d := Rules.PICK_RANGE
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == slot or soldier.hp <= 0:
+			continue
+		var d := Vector2(soldier.position.x, soldier.position.z).distance_to(Vector2(focus.x, focus.z))
+		if d < foe_d:
+			foe_d = d
+			foe = soldier
+	if foe != null:
+		selected.order_attack_soldier(foe)
+		return
+	var worker: Worker = null
+	var worker_d := Rules.PICK_RANGE
+	for other: Worker in Simulated.find_all(Worker):
+		if other.team_slot == slot or other.hp <= 0:
+			continue
+		var d := Vector2(other.position.x, other.position.z).distance_to(Vector2(focus.x, focus.z))
+		if d < worker_d:
+			worker_d = d
+			worker = other
+	if worker != null:
+		selected.order_attack_worker(worker)
+		return
+	for mortar: Mortar in Simulated.find_all(Mortar):
+		if mortar.slot != slot or not mortar.built():
+			continue
+		var d := Vector2(mortar.position.x, mortar.position.z).distance_to(Vector2(focus.x, focus.z))
+		if d <= Rules.PICK_RANGE:
+			assign_crew(selected, mortar)
+			return
+	selected.order_move(focus)
+
+
 func deliver(sender: int) -> void:
 	if sender != owner_id:
 		return
@@ -117,7 +265,7 @@ func deliver(sender: int) -> void:
 
 
 func do_mine() -> void:
-	if not can_act() or possessed == null:
+	if not can_act():
 		return
 	if carry_metal >= Rules.CARRY_CAP:
 		return
@@ -132,97 +280,64 @@ func do_mine() -> void:
 
 
 func do_scoop() -> void:
-	if not can_act() or possessed == null:
+	if not can_act():
 		return
 	if carry_oil >= Rules.CARRY_CAP:
 		return
 	for river: OilRiver in Simulated.find_all(OilRiver):
-		var bank := Vector3(river.position.x, 0.0, clampf(possessed.position.z, -Rules.RIVER_HZ, Rules.RIVER_HZ))
-		if possessed.position.distance_to(bank) > Rules.MINE_RANGE + 1.0:
+		if absf(possessed.position.x - river.position.x) > Rules.RIVER_HX + Rules.MINE_RANGE:
 			continue
 		carry_oil += 1
 		return
 
 
 func do_deliver() -> void:
-	if not can_act() or possessed == null:
+	if not can_act():
 		return
-	if possessed.position.distance_to(base_position()) > Rules.BASE_RANGE:
+	if possessed.position.distance_to(base_position()) <= Rules.BASE_RANGE:
+		want_deliver = true
 		return
-	want_deliver = true
-
-
-func fire_bow(sender: int) -> void:
-	if sender != owner_id:
+	if carry_metal <= 0 or absf(possessed.position.x) > Rules.RIVER_HX + Rules.MINE_RANGE:
 		return
-	launch_bow()
-
-
-func strike(sender: int) -> void:
-	if sender != owner_id:
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.slot != slot or bridge.built():
+			continue
+		if absf(possessed.position.z - bridge.position.z) > Rules.BRIDGE_HZ + Rules.MINE_RANGE:
+			continue
+		bridge.add_metal(carry_metal)
+		carry_metal = 0
 		return
-	do_strike()
-
-
-func do_strike() -> void:
-	if not can_act() or possessed == null:
-		return
-	for soldier: Soldier in Simulated.find_all(Soldier):
-		if soldier.team_slot == slot:
-			continue
-		if possessed.position.distance_to(soldier.position) > Rules.REACH:
-			continue
-		soldier.apply_hurt(Rules.SHOT_DAMAGE)
-	for machine: Machine in Simulated.find_all(Machine):
-		if machine.slot == slot:
-			continue
-		if possessed.position.distance_to(machine.position) > Rules.REACH:
-			continue
-		machine.hurt(Rules.SHOT_DAMAGE)
-	for heart: Heart in Simulated.find_all(Heart):
-		if heart.slot == slot:
-			continue
-		if possessed.position.distance_to(heart.position) > Rules.REACH:
-			continue
-		heart.hurt(Rules.SHOT_DAMAGE)
 
 
 func can_act() -> bool:
-	return mode != 2 and spectator_left <= 0.0
+	return mode == Mode.POSSESSED and possessed != null
 
 
 func take_soldier(soldier: Soldier) -> void:
-	if not can_act() or soldier == null:
+	if soldier == null or mode == Mode.POSSESSING or mode == Mode.LEAVING or mode == Mode.SPECTATING:
 		return
 	if soldier.team_slot != slot:
 		return
 	if soldier.possessed_by != 0 and soldier.possessed_by != owner_id:
 		return
-	drop_body()
+	# A hop lets go of the old body first, and the new soldier keeps its facing.
+	keep_facing = mode == Mode.POSSESSED
+	if keep_facing:
+		change_mode(Mode.TABLE)
 	possessed = soldier
-	soldier.glowing = true
 	soldier.possessed_by = owner_id
-	soldier.give_ownership(owner_id)
-	mode = 1
+	change_mode(Mode.POSSESSING)
 
 
-func drop_body() -> void:
+func release_body() -> void:
 	if possessed != null and is_instance_valid(possessed):
-		possessed.glowing = false
 		possessed.possessed_by = 0
-		possessed.remove_ownership()
 	possessed = null
-	if mode == 1:
-		mode = 0
-	carry_metal = 0
-	carry_oil = 0
-	bow_charge = 0.0
 
 
-func begin_spectator() -> void:
-	drop_body()
-	mode = 2
-	spectator_left = Rules.RESPAWN
+# The lockout is for losing a soldier under control. One that dies before the camera lands only sends the player back.
+func lose_body() -> void:
+	change_mode(Mode.SPECTATING if mode == Mode.POSSESSED else Mode.TABLE)
 
 
 func try_possess_near_focus() -> void:
@@ -240,8 +355,10 @@ func try_possess_near_focus() -> void:
 
 
 # From inside a body the aim runs almost level, so pick by angle from the crosshair.
+# Aiming at your own head, the player watching from the seat, hops you back to the table.
 func try_hop(input: PlayInput) -> void:
 	var look := Quaternion(Vector3.UP, input.yaw) * Quaternion(Vector3.RIGHT, input.pitch) * Vector3(0.0, 0.0, -1.0)
+	var eye := possessed.position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var best: Soldier = null
 	var best_a := Rules.HOP_ANGLE
 	for soldier: Soldier in Simulated.find_all(Soldier):
@@ -252,25 +369,29 @@ func try_hop(input: PlayInput) -> void:
 		if a < best_a:
 			best_a = a
 			best = soldier
+	var to_head := FocusHead.seat(slot) - eye
+	var head_a := look.angle_to(to_head)
+	var head_limit := maxf(Rules.HOP_ANGLE, atan(Rules.HEAD_HALF / maxf(to_head.length(), 1.0)))
+	if head_a < head_limit and (best == null or head_a <= best_a):
+		# Fog sits on the ground, so the way out stays shut until it lifts.
+		var open := false
+		for rules: Rules in Simulated.find_all(Rules):
+			open = rules.weather != Rules.Weather.FOG and rules.clear_line(eye, FocusHead.seat(slot))
+		if open:
+			change_mode(Mode.LEAVING)
+		else:
+			leave_blocked = 2.0
+		return
 	if best != null:
 		take_soldier(best)
-
-
-func launch_bow() -> void:
-	if not can_act() or possessed == null:
-		return
-	want_fire = true
-	fire_from = possessed.position + Vector3(0.0, 1.4, 0.0)
-	bow_charge = 0.0
 
 
 func sync_head() -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot != slot:
 			continue
-		head.stowed = mode == 1 and possessed != null
 		# The head stays at its seat and locks onto the soldier being possessed.
-		head.aim = possessed.position if head.stowed else focus
+		head.aim = possessed.position if possessed != null else focus
 
 
 func base_position() -> Vector3:

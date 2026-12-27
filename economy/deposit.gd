@@ -1,5 +1,5 @@
 class_name Deposit
-extends SimulatedIdentity
+extends SimulatedAnimatableBody3D
 
 var deposit_id := 0
-var remaining := 3
+var remaining := 6

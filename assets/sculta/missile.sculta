@@ -1,2 +1,0 @@
-# Bow precision missile. Z-up meters.
-missile = box(0.25, 0.25, 0.8, at=(0, 0, 0))

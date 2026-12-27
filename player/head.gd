@@ -3,7 +3,6 @@ extends SimulatedIdentity
 
 var slot := 0
 var aim := Vector3.ZERO
-var stowed := false
 
 
 # Slot 0's base is at +X, so it sits at -Z to have that base on the left.

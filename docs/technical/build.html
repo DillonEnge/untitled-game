@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — build, test, serve</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Build, test, serve</h1>
+      <p class="date">2026-12-27 · from a script change to the live page</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Rebuild</h2>
+        <p>After a simulated script change, run <span class="path">godot --headless --path . --script res://tests/build_game.gd</span>.</p>
+        <h2>Suite</h2>
+        <p><span class="path">./tests/run_stages.sh</span> imports, rebuilds, then runs the headless checks. A pass ends with ALL STAGES PASS.</p>
+        <h2>Export</h2>
+        <p>Web export writes <span class="path">builds/web/index.html</span>. Docs stay in <span class="path">docs/</span>, outside that folder.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Build path from scripts to the served game and docs">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <rect x="40" y="40" width="200" height="64" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="140" y="78" text-anchor="middle" font-size="16">simulated scripts</text>
+          <rect x="280" y="40" width="200" height="64" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="380" y="78" text-anchor="middle" font-size="16">build_game.gd</text>
+          <rect x="520" y="40" width="200" height="64" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="620" y="78" text-anchor="middle" font-size="16">.godot/purr</text>
+          <path d="M240 72 H280" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M480 72 H520" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="40" y="180" width="200" height="64" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="140" y="210" text-anchor="middle" font-size="16">run_stages.sh</text>
+          <text x="140" y="230" text-anchor="middle" font-size="13">rebuild, then checks</text>
+          <rect x="280" y="180" width="200" height="64" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="380" y="218" text-anchor="middle" font-size="16">Web export</text>
+          <rect x="520" y="180" width="200" height="64" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="620" y="210" text-anchor="middle" font-size="16">builds/web</text>
+          <text x="620" y="230" text-anchor="middle" font-size="13">play at /</text>
+          <path d="M480 212 H520" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="160" y="320" width="200" height="64" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="260" y="358" text-anchor="middle" font-size="16">docs/</text>
+          <rect x="420" y="320" width="220" height="64" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="530" y="348" text-anchor="middle" font-size="16">serve_web.py 7464</text>
+          <text x="530" y="368" text-anchor="middle" font-size="13">/docs and /docs/technical</text>
+          <path d="M360 352 H420" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="380" y="420" text-anchor="middle" font-size="14">Caddy sends oil.engehost.net to this port</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Serve</h2>
+        <p><span class="path">python3 tools/serve_web.py 7464</span> serves the game and the docs. It sends COOP, COEP, and no-cache.</p>
+        <h2>Docs</h2>
+        <p>Design posters live at <span class="path">/docs/</span>. Architecture posters live at <span class="path">/docs/technical/</span>. A poster edit needs no export.</p>
+        <h2>Auth</h2>
+        <p>Auth stays off unless the game starts with <span class="path">--auth</span>. The web build has no auth flag.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html" aria-current="page">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

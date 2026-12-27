@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — match tick</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Match tick</h1>
+      <p class="date">2026-12-27 · MatchDirector._tick</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Once</h2>
+        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, clouds, smoke, deposits, the river, and both bases.</p>
+        <h2>Join</h2>
+        <p>A joining player gets the free slot, a commander, a head, empty banks, and two soldiers.</p>
+        <h2>Weather</h2>
+        <p>Clear 45 s, rain 30 s, fog 15 s. <span class="path">change_weather</span> is the only weather write.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 720 460" role="img" aria-label="Order of the match director tick">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <rect x="230" y="16" width="260" height="40" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="42" text-anchor="middle" font-size="16">ensure_board</text>
+          <path d="M360 56 V78" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="80" width="260" height="40" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="106" text-anchor="middle" font-size="16">tick_weather</text>
+          <path d="M360 120 V142" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="144" width="260" height="40" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="170" text-anchor="middle" font-size="16">tick_mortars</text>
+          <path d="M360 184 V206" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="208" width="260" height="40" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="234" text-anchor="middle" font-size="16">tick_deaths</text>
+          <path d="M360 248 V270" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="272" width="260" height="40" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="298" text-anchor="middle" font-size="16">tick_bridges · tick_pipes</text>
+          <path d="M360 312 V334" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="336" width="260" height="40" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="362" text-anchor="middle" font-size="16">tick_requests</text>
+          <path d="M360 376 V398" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="230" y="400" width="260" height="40" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="360" y="426" text-anchor="middle" font-size="16">tick_generation · tick_hearts</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Requests</h2>
+        <p>Commander flags become store, bridge plan, pipe plan, or mortar plan or fire.</p>
+        <h2>Deaths</h2>
+        <p>A soldier at 0 frees. If a commander held that body, the commander loses it.</p>
+        <h2>End</h2>
+        <p>A heart at 0 sets the winner and finishes the match.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html" aria-current="page">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

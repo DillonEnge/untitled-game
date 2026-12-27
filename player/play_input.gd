@@ -10,8 +10,11 @@ var hop := false
 var leave := false
 var gather := false
 var deliver := false
-var strike := false
 var fire := false
+var plan := false
+var pipe := false
+var mortar := false
+var order := false
 
 
 func _init() -> void:

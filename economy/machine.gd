@@ -1,5 +1,5 @@
 class_name Machine
-extends SimulatedIdentity
+extends SimulatedAnimatableBody3D
 
 var slot := 0
 var kind := 0

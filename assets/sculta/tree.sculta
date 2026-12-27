@@ -1,0 +1,4 @@
+# Trunk and canopy. Soldiers walk around it. Z-up meters.
+_trunk = cyl(0.35, 2.2, at=(0, 0, 1.1))
+_canopy = sphere(1.6, at=(0, 0, 3.0))
+tree = _trunk | add(_canopy)

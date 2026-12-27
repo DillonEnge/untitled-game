@@ -1,0 +1,2 @@
+# Gun shot streak, one meter long, stretched to the shot. Z-up meters.
+tracer = box(0.08, 1.0, 0.08, at=(0, 0, 0))

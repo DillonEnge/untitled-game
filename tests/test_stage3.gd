@@ -28,20 +28,27 @@ func _run() -> void:
 	var second: Node = soldiers[1]
 	Simulated.send_command(commander.possess, [first])
 	await _ticks(8)
-	_check(int(commander.get("mode")) == 1, "possess enters soldier view")
-	_check(bool(first.get("glowing")), "possessed soldier glows")
+	_check(commander.mode == Commander.Mode.POSSESSING, "possess starts the flight into the soldier")
+	_check(_glows(first), "possessed soldier glows")
+	await _land(commander)
+	_check(commander.mode == Commander.Mode.POSSESSED, "possess enters soldier view")
 	Simulated.send_command(commander.hop, [second])
 	await _ticks(8)
-	_check(bool(second.get("glowing")), "hop moves the glow")
-	_check(not bool(first.get("glowing")), "previous soldier loses glow")
+	_check(_glows(second), "hop moves the glow")
+	_check(not _glows(first), "previous soldier loses glow")
+	await _land(commander)
 	var director: Node = Simulated.find_all(load("res://battlefield/match_director.gd"))[0]
 	Simulated.send_command(director.debug_kill, [second])
 	await _ticks(8)
-	_check(int(commander.get("mode")) == 2, "death starts spectator lockout")
+	_check(commander.mode == Commander.Mode.SPECTATING, "death starts spectator lockout")
 	_check(float(commander.get("spectator_left")) > 0.0, "spectator timer is running")
 	if not failed:
 		print("STAGE3 PASS")
 	quit(1 if failed else 0)
+
+
+func _glows(soldier: Node) -> bool:
+	return (soldier.get_node("Glow") as Node3D).visible
 
 
 func _boot() -> bool:
@@ -64,6 +71,13 @@ func _owner_commander() -> Node:
 				return c
 	_check(false, "a commander was made for the host")
 	return null
+
+
+func _land(commander: Commander) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while commander.mode == Commander.Mode.POSSESSING and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
 
 
 func _ticks(count: int) -> void:

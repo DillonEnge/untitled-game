@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — possession loop</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Possession loop</h1>
+      <p class="date">2026-12-27 · table, body, hop, leave</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Enter</h2>
+        <p>From the table, point at your soldier and press E, or tap it. The camera flies in over 0.8 s. Esc or Back cancels the flight.</p>
+        <h2>In the body</h2>
+        <p>The soldier obeys only after the flight lands. A yellow glow marks the possessed soldier. Your head stays locked on it.</p>
+        <h2>Workers</h2>
+        <p>Workers cannot be possessed. They haul metal on their own.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 720 440" role="img" aria-label="Possession state flowchart">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+            <marker id="hop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#a67c32"/>
+            </marker>
+          </defs>
+          <rect x="40" y="180" width="140" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="110" y="210" text-anchor="middle" font-size="16">TABLE</text>
+          <text x="110" y="232" text-anchor="middle" font-size="12">plan and order</text>
+          <rect x="250" y="180" width="160" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="330" y="210" text-anchor="middle" font-size="16">POSSESSING</text>
+          <text x="330" y="232" text-anchor="middle" font-size="12">0.8 s flight</text>
+          <rect x="480" y="180" width="160" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="560" y="210" text-anchor="middle" font-size="16">POSSESSED</text>
+          <text x="560" y="232" text-anchor="middle" font-size="12">soldier obeys</text>
+          <rect x="480" y="40" width="160" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="560" y="70" text-anchor="middle" font-size="16">LEAVING</text>
+          <text x="560" y="92" text-anchor="middle" font-size="12">flight to the seat</text>
+          <rect x="250" y="320" width="160" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="330" y="350" text-anchor="middle" font-size="16">SPECTATING</text>
+          <text x="330" y="372" text-anchor="middle" font-size="12">5 s, no orders</text>
+          <path d="M180 215 H242" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M410 215 H472" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M560 180 V118" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M480 75 H110 V172" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <path d="M560 250 V300 H418" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <path d="M250 355 H110 V258" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <path d="M560 180 V150 H330 V172" stroke="#a67c32" stroke-width="2" fill="none" marker-end="url(#hop)"/>
+          <text x="214" y="206" font-size="12">E</text>
+          <text x="430" y="206" font-size="12">lands</text>
+          <text x="572" y="150" font-size="12">look at head + Q</text>
+          <text x="300" y="68" font-size="12">lands</text>
+          <text x="470" y="292" font-size="12">body dies</text>
+          <text x="150" y="348" font-size="12">timer ends</text>
+          <text x="430" y="144" font-size="12">hop</text>
+          <text x="330" y="28" text-anchor="middle" font-size="13">leave needs a clear line from the soldier to your head</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Hop</h2>
+        <p>Q hops to another of your soldiers. The new body keeps the facing it already had. The glow moves with you.</p>
+        <h2>Leave</h2>
+        <p>Look up at your own head and hop. Esc and a Leave button do not leave a soldier you already control. Fog keeps the line shut.</p>
+        <h2>Death</h2>
+        <p>If the body dies under your control, you spectate for 5 s. Carried metal and oil drop on hop, leave, or death.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/">Overview</a>
+        <a href="/docs/table.html">Table</a>
+        <a href="/docs/loop.html" aria-current="page">Loop</a>
+        <a href="/docs/economy.html">Economy</a>
+        <a href="/docs/orders.html">Orders</a>
+        <a href="/docs/sight.html">Sight</a>
+        <a href="/docs/fight.html">Fight</a>
+      </nav>
+      <span>PLAN.md and the current match</span>
+    </footer>
+  </article>
+</body>
+</html>

@@ -26,11 +26,12 @@ func _run() -> void:
 	_point_at(soldier.global_position)
 	code.grab_focus()
 	await _tap(KEY_E)
-	_check(me.mode == 0, "typing E in the room code does not possess")
+	_check(me.mode == Commander.Mode.TABLE, "typing E in the room code does not possess")
 	code.release_focus()
 	await _tap(KEY_E)
-	_check(me.mode == 1, "pointing at a soldier and pressing E possesses it")
-	if me.mode != 1:
+	await _land(me)
+	_check(me.mode == Commander.Mode.POSSESSED, "pointing at a soldier and pressing E possesses it")
+	if me.mode != Commander.Mode.POSSESSED:
 		quit(1)
 		return
 	soldier = me.possessed
@@ -57,29 +58,38 @@ func _run() -> void:
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s.team_slot == me.slot and s != soldier:
 			other = s
+	# Face the other soldier away from the aim, so a hop that copied the old look would show.
+	other.quaternion = Quaternion(Vector3.UP, -PI * 0.5)
+	var kept := other.quaternion
 	_look_at(other.global_position + Vector3(0.0, 0.6, 0.0))
 	await _ticks(4)
 	await _tap(KEY_Q)
+	await _land(me)
 	_check(me.possessed == other, "aiming at a soldier across the field and pressing Q hops to it")
+	_check(other.quaternion.is_equal_approx(kept), "a hop leaves the new soldier facing the way it was")
 	soldier = me.possessed
-	_look_at(Vector3(-Rules.TABLE_HX, 1.2, soldier.position.z))
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X, 0.05, 1.5)])
-	await _ticks(6)
-	var heart := _enemy_heart()
-	var before := heart.hp
-	_key(KEY_C, true)
-	await _ticks(30)
-	_key(KEY_C, false)
-	await _ticks(4)
-	_check(before - heart.hp == Rules.SHOT_DAMAGE, "one press of C lands one strike")
+	await _check_gun(me, director)
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.TABLE_HX + 0.5, 0.05, 12.0)])
 	await _ticks(6)
 	_key(KEY_W, true)
 	await _ticks(60)
 	_key(KEY_W, false)
 	_check(soldier.position.x >= -Rules.TABLE_HX and soldier.position.y > -0.1, "a soldier cannot walk off the table")
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(0.0, 0.05, 5.0)])
+	await _ticks(6)
+	await _tap(KEY_F)
+	_check(me.carry_oil == 1, "F scoops oil before leaving")
 	await _tap(KEY_ESCAPE)
-	_check(me.mode == 0, "Esc returns to the table")
+	_check(me.mode == Commander.Mode.POSSESSED, "Esc does not leave a soldier")
+	_look_at(other.global_position + Vector3(0.0, 0.6, 0.0))
+	await _ticks(4)
+	await _tap(KEY_Q)
+	_check(me.mode == Commander.Mode.POSSESSED, "hopping while facing away from your head stays in the soldier")
+	_look_at(FocusHead.seat(me.slot))
+	await _ticks(4)
+	await _tap(KEY_Q)
+	await _land_table(me)
+	_check(me.mode == Commander.Mode.TABLE, "hopping while facing your head returns to the table")
 	_check(me.carry_oil == 0, "leaving the soldier drops carried oil")
 	Simulated.send_command(director.debug_hurt_heart, [_enemy_heart(), 100])
 	var menu := current_scene.get_node("Menu")
@@ -121,6 +131,77 @@ func _check_player_overhead(me: Commander) -> void:
 	rig.set("_pitch", -0.1)
 
 
+func _check_gun(me: Commander, director: MatchDirector) -> void:
+	var soldier := me.possessed
+	var heart := _enemy_heart()
+	var chest := Vector3(0.0, 1.6, 0.0)
+	# Beside the enemy base, clear of its dome.
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 12.0, 0.05, 12.0)])
+	await _ticks(6)
+	_look_at(heart.position + chest)
+	var before := heart.hp
+	await _shoot(4)
+	_check(before - heart.hp == Rules.GUN_DAMAGE, "a click shoots the enemy heart once")
+	before = heart.hp
+	var started := Match.tick
+	await _shoot(60)
+	var most := ceili((Match.tick - started) / float(Engine.physics_ticks_per_second) / Rules.GUN_RELOAD) + 1
+	_check(before - heart.hp >= 2 and before - heart.hp <= most, "holding fires again after each reload")
+	Simulated.send_command(director.debug_spawn_soldier, [1])
+	await _ticks(6)
+	var enemy: Soldier = null
+	for s: Soldier in Simulated.find_all(Soldier):
+		if s.team_slot == 1:
+			enemy = s
+	_check(enemy != null, "an enemy soldier can be spawned for debugging")
+	if enemy == null:
+		return
+	# Halfway along the shot, the enemy takes the bullet meant for the heart.
+	var between := soldier.position.lerp(heart.position, 0.5)
+	Simulated.send_command(director.debug_teleport, [enemy, Vector3(between.x, 0.05, between.z)])
+	await _ticks(30)
+	_look_at(enemy.position + Vector3(0.0, 0.6, 0.0))
+	before = heart.hp
+	var hp := enemy.hp
+	await _shoot(4)
+	_check(hp - enemy.hp == Rules.GUN_DAMAGE, "a shot hurts the enemy soldier it meets")
+	_check(heart.hp == before, "the soldier it meets stops the shot")
+	var friend: Soldier = null
+	for s: Soldier in Simulated.find_all(Soldier):
+		if s.team_slot == me.slot and s != soldier:
+			friend = s
+	between = soldier.position.lerp(enemy.position, 0.5)
+	Simulated.send_command(director.debug_teleport, [friend, Vector3(between.x, 0.05, between.z)])
+	await _ticks(30)
+	hp = friend.hp
+	var enemy_hp := enemy.hp
+	await _shoot(4)
+	_check(friend.hp == hp and enemy.hp == enemy_hp, "your own soldier blocks the shot unhurt")
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + Rules.GUN_RANGE + 5.0, 0.05, 14.0)])
+	await _ticks(30)
+	_look_at(heart.position + chest)
+	before = heart.hp
+	await _shoot(4)
+	_check(heart.hp == before, "a shot stops at the gun's range")
+	Simulated.send_command(director.debug_teleport, [friend, Vector3(40.0, 0.05, 20.0)])
+
+
+func _shoot(ticks: int) -> void:
+	await _ticks(30)
+	_mouse(true)
+	await _ticks(ticks)
+	_mouse(false)
+	await _ticks(6)
+
+
+func _mouse(pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _look_at(at: Vector3) -> void:
 	var rig := current_scene.get_node("MacroRig")
 	var dir := root.get_camera_3d().global_position.direction_to(at)
@@ -157,6 +238,20 @@ func _key(key: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func _land(commander: Commander) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while commander.mode == Commander.Mode.POSSESSING and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
+
+
+func _land_table(commander: Commander) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while commander.mode == Commander.Mode.LEAVING and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
 
 
 func _ticks(count: int) -> void:

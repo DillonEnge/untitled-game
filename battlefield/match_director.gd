@@ -9,7 +9,15 @@ extends SimulatedIdentity
 @export var machine_scene: PackedScene
 @export var heart_scene: PackedScene
 @export var dome_scene: PackedScene
-@export var missile_scene: PackedScene
+@export var bridge_scene: PackedScene
+@export var pipe_scene: PackedScene
+@export var building_scene: PackedScene
+@export var tree_scene: PackedScene
+@export var cloud_scene: PackedScene
+@export var trench_scene: PackedScene
+@export var mortar_scene: PackedScene
+@export var shell_scene: PackedScene
+@export var worker_scene: PackedScene
 
 var host_player := 0
 var has_host := false
@@ -18,8 +26,11 @@ var oil_bank: Dictionary[int, int] = {}
 var fuel_bank: Dictionary[int, int] = {}
 var gen_left: Dictionary[int, float] = {}
 var solid_only: Dictionary[int, bool] = {}
+# Front of the string is the unit now building. W worker, S soldier.
+var forge_queue: Dictionary[int, String] = {}
 static var winner := 0
 var spawned_soldiers := 0
+var spawned_workers := 0
 
 
 func _ready() -> void:
@@ -29,9 +40,15 @@ func _ready() -> void:
 	Simulated.command(debug_kill).with_sender()
 	Simulated.command(debug_hurt_heart).with_sender()
 	Simulated.command(debug_set_weather).with_sender()
+	Simulated.command(debug_place_cloud).with_sender()
 	Simulated.command(debug_teleport).with_sender()
 	Simulated.command(debug_break_machine).with_sender()
-	Simulated.command(debug_spawn_missile).with_sender()
+	Simulated.command(debug_spawn_soldier).with_sender()
+	Simulated.command(debug_plant_mortar).with_sender()
+	Simulated.command(debug_fire_mortar).with_sender()
+	Simulated.command(debug_store).with_sender()
+	Simulated.command(debug_order).with_sender()
+	Simulated.command(debug_fill_ore).with_sender()
 
 
 func _join(player: int) -> void:
@@ -62,6 +79,7 @@ func _join(player: int) -> void:
 		fuel_bank[slot] = 0
 		gen_left[slot] = Rules.GEN_BOTH
 		solid_only[slot] = false
+		forge_queue[slot] = ""
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == slot:
 			return
@@ -72,7 +90,10 @@ func _join(player: int) -> void:
 func _tick(delta: float) -> void:
 	ensure_board()
 	tick_weather(delta)
+	tick_mortars(delta)
 	tick_deaths()
+	tick_bridges()
+	tick_pipes(delta)
 	tick_requests()
 	tick_generation(delta)
 	tick_hearts()
@@ -83,7 +104,12 @@ func ensure_board() -> void:
 		if rules.setup_done:
 			return
 		rules.setup_done = true
-		rules.weather_left = Rules.WEATHER_SEC
+		rules.weather_left = Rules.CLEAR_SEC
+	spawn_buildings()
+	spawn_trees()
+	spawn_trenches()
+	spawn_clouds()
+	spawn_smoke()
 	spawn_deposits()
 	var river := river_scene.instantiate() as OilRiver
 	river.position = Vector3(0.0, 0.0, 0.0)
@@ -118,24 +144,119 @@ func spawn_side(slot: int) -> void:
 	add_sibling(dome)
 
 
+# Three on each bank, mirrored through the middle so neither side gets better cover.
+func spawn_buildings() -> void:
+	var spots: Array[Vector3] = [
+		Vector3(28.0, 0.0, 40.0), Vector3(28.0, 0.0, -40.0), Vector3(52.0, 0.0, 34.0),
+		Vector3(-28.0, 0.0, -40.0), Vector3(-28.0, 0.0, 40.0), Vector3(-52.0, 0.0, -34.0),
+	]
+	for spot in spots:
+		var building := building_scene.instantiate() as Building
+		building.position = spot
+		add_sibling(building)
+
+
+# Four trees a side, mirrored, clear of the river, buildings, trenches and bases.
+func spawn_trees() -> void:
+	var spots: Array[Vector3] = [
+		Vector3(22.0, 0.0, 26.0), Vector3(22.0, 0.0, -26.0), Vector3(64.0, 0.0, 28.0), Vector3(64.0, 0.0, -28.0),
+		Vector3(-22.0, 0.0, -26.0), Vector3(-22.0, 0.0, 26.0), Vector3(-64.0, 0.0, -28.0), Vector3(-64.0, 0.0, 28.0),
+	]
+	for spot in spots:
+		var tree := tree_scene.instantiate() as BoardTree
+		tree.position = spot
+		add_sibling(tree)
+
+
+# Two low banks on each side, mirrored, clear of the river and the buildings.
+func spawn_trenches() -> void:
+	var spots: Array[Vector3] = [
+		Vector3(40.0, 0.0, 18.0), Vector3(40.0, 0.0, -18.0),
+		Vector3(-40.0, 0.0, -18.0), Vector3(-40.0, 0.0, 18.0),
+	]
+	for spot in spots:
+		var trench := trench_scene.instantiate() as Trench
+		trench.position = spot
+		add_sibling(trench)
+
+
+func spawn_clouds() -> void:
+	for i in Rules.RAIN_CLOUDS:
+		var cloud := cloud_scene.instantiate() as Cloud
+		cloud.half = Vector3(16.0, 1.4, 12.0)
+		cloud.drift = 2.4
+		cloud.position = Vector3(-70.0 + 20.0 * float(i), 11.0, -28.0 + 16.0 * float(i % 4))
+		add_sibling(cloud)
+	for i in Rules.FOG_CLOUDS:
+		var cloud := cloud_scene.instantiate() as Cloud
+		cloud.half = Vector3(22.0, 2.2, 18.0)
+		cloud.drift = 0.0
+		cloud.low = true
+		cloud.position = Vector3(-60.0 + 24.0 * float(i), 2.2, 18.0 if i % 2 == 0 else -18.0)
+		add_sibling(cloud)
+
+
+func spawn_smoke() -> void:
+	for slot in [0, 1]:
+		var cloud := cloud_scene.instantiate() as Cloud
+		cloud.smoke = true
+		cloud.slot = slot
+		cloud.drift = 0.0
+		# Narrower than the spawn line, so a soldier in front of the base can still see its head.
+		cloud.half = Vector3(9.0, 3.5, 12.0)
+		cloud.position = Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, 4.0, 0.0)
+		add_sibling(cloud)
+
+
 func spawn_deposits() -> void:
 	# A quarter favors each side and half lines the middle, on both banks of the river.
 	# Each deposit has its own lane, so none overlap each other, the river or a base.
+	var span := Rules.TABLE_HZ * 0.8
 	for i in Rules.DEPOSIT_COUNT:
-		var x := randf_range(6.0, 14.0)
+		var x := randf_range(9.0, 21.0)
 		var lane := i - 2
-		var width := 13.0
+		var width := span * 0.5
 		if i < 2 or i >= 6:
-			x = randf_range(20.0, 32.0)
+			x = randf_range(30.0, 48.0)
 			lane = i % 2
-			width = 26.0
+			width = span
 		if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
 			x = -x
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
-		deposit.remaining = 3
-		deposit.position = Vector3(x, 0.0, -26.0 + width * (float(lane) + randf_range(0.2, 0.8)))
+		deposit.remaining = Rules.DEPOSIT_METAL
+		var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
+		# A deposit inside a building could not be mined. Slide it out along the table.
+		for building: Building in Simulated.find_all(Building):
+			if absf(x - building.position.x) < 5.0 and absf(z - building.position.z) < 4.0:
+				z = building.position.z + (5.0 if z >= building.position.z else -5.0)
+		for tree: BoardTree in Simulated.find_all(BoardTree):
+			if absf(x - tree.position.x) < 3.0 and absf(z - tree.position.z) < 3.0:
+				z = tree.position.z + (4.0 if z >= tree.position.z else -4.0)
+		deposit.position = Vector3(x, 0.0, z)
 		add_sibling(deposit)
+
+
+func enqueue(slot: int, kind: String) -> void:
+	if kind != "W" and kind != "S":
+		return
+	forge_queue[slot] = str(forge_queue.get(slot, "")) + kind
+
+
+func spawn_worker(slot: int, index: int) -> void:
+	var worker := worker_scene.instantiate() as Worker
+	# Soldiers already stand on the BASE_X - 10 rank. A worker spawned there can jam against one.
+	var x := Rules.BASE_X - 14.0
+	if slot == 1:
+		x = -x
+	var z := 5.0 + 4.0 * float((index / 2) % 5)
+	if index % 2 == 0:
+		z = -z
+	worker.position = Vector3(x, 0.05, z)
+	worker.team_slot = slot
+	worker.hp = Rules.SOLDIER_HP
+	add_sibling(worker)
+	spawned_workers += 1
 
 
 func spawn_soldier(slot: int, index: int) -> void:
@@ -154,13 +275,6 @@ func spawn_soldier(slot: int, index: int) -> void:
 	spawned_soldiers += 1
 
 
-func spawn_missile(slot: int, at: Vector3) -> void:
-	var missile := missile_scene.instantiate() as Missile
-	missile.slot = slot
-	missile.position = at
-	add_sibling(missile)
-
-
 func store(slot: int, metal: int, oil: int) -> void:
 	metal_bank[slot] = metal_bank.get(slot, 0) + metal
 	oil_bank[slot] = oil_bank.get(slot, 0) + oil
@@ -173,9 +287,165 @@ func tick_requests() -> void:
 			commander.carry_metal = 0
 			commander.carry_oil = 0
 			commander.want_deliver = false
-		if commander.want_fire:
-			spawn_missile(commander.slot, commander.fire_from)
-			commander.want_fire = false
+		if commander.want_plan:
+			commander.want_plan = false
+			plan_bridge(commander.slot, commander.focus.z)
+		if commander.want_pipe:
+			commander.want_pipe = false
+			plan_pipe(commander.slot, commander.focus)
+		if commander.want_mortar:
+			commander.want_mortar = false
+			if built_mortar(commander.slot) != null:
+				fire_mortar(commander.slot, commander.focus)
+			else:
+				plan_mortar(commander.slot, commander.focus)
+
+
+# One plan a side. It can be moved until the first metal goes in.
+func plan_bridge(slot: int, z: float) -> void:
+	z = clampf(z, -Rules.TABLE_HZ + Rules.BRIDGE_HZ, Rules.TABLE_HZ - Rules.BRIDGE_HZ)
+	for building: Building in Simulated.find_all(Building):
+		if absf(building.position.x) < Rules.RIVER_HX + 4.0 and absf(building.position.z - z) < Rules.BRIDGE_HZ + 3.0:
+			return
+	var plan: Bridge = null
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.metal > 0 and absf(bridge.position.z - z) < Rules.BRIDGE_HZ * 2.0:
+			return
+		if bridge.slot == slot and not bridge.built():
+			plan = bridge
+	if plan != null:
+		if plan.metal == 0:
+			plan.position = Vector3(0.0, 0.0, z)
+		return
+	var bridge := bridge_scene.instantiate() as Bridge
+	bridge.slot = slot
+	bridge.hp = Rules.BRIDGE_HP
+	bridge.position = Vector3(0.0, 0.0, z)
+	add_sibling(bridge)
+
+
+# One surface pipe a side, from this bank of the river to the base. Movable until the first metal.
+func plan_pipe(slot: int, at: Vector3) -> void:
+	var bank := Rules.RIVER_HX + 1.0
+	if slot == 0 and at.x < bank:
+		return
+	if slot == 1 and at.x > -bank:
+		return
+	var z := clampf(at.z, -Rules.TABLE_HZ + 1.0, Rules.TABLE_HZ - 1.0)
+	if pipe_blocked(slot, z):
+		return
+	var plan: Pipe = null
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot == slot:
+			plan = pipe
+	if plan != null:
+		if plan.metal == 0:
+			plan.position = Vector3(pipe_mid(slot), 0.0, z)
+		return
+	var pipe := pipe_scene.instantiate() as Pipe
+	pipe.slot = slot
+	pipe.hp = Rules.PIPE_HP
+	pipe.flow_left = Rules.PIPE_FLOW
+	pipe.position = Vector3(pipe_mid(slot), 0.0, z)
+	add_sibling(pipe)
+
+
+func pipe_mid(slot: int) -> float:
+	var mid := (Rules.RIVER_HX + Rules.BASE_X) * 0.5
+	return mid if slot == 0 else -mid
+
+
+func pipe_blocked(slot: int, z: float) -> bool:
+	var inner := Rules.RIVER_HX if slot == 0 else -Rules.BASE_X
+	var outer := Rules.BASE_X if slot == 0 else -Rules.RIVER_HX
+	for building: Building in Simulated.find_all(Building):
+		if building.position.x >= inner - 4.0 and building.position.x <= outer + 4.0 and absf(building.position.z - z) < 3.0 + Rules.PIPE_HZ:
+			return true
+	for tree: BoardTree in Simulated.find_all(BoardTree):
+		if tree.position.x >= inner - 1.6 and tree.position.x <= outer + 1.6 and absf(tree.position.z - z) < 1.6 + Rules.PIPE_HZ:
+			return true
+	return false
+
+
+# One mortar a side, on this bank. Movable until the first metal.
+func plan_mortar(slot: int, at: Vector3) -> void:
+	var bank := Rules.RIVER_HX + 1.0
+	if slot == 0 and at.x < bank:
+		return
+	if slot == 1 and at.x > -bank:
+		return
+	var x := clampf(at.x, -Rules.TABLE_HX + 2.0, Rules.TABLE_HX - 2.0)
+	var z := clampf(at.z, -Rules.TABLE_HZ + 2.0, Rules.TABLE_HZ - 2.0)
+	if mortar_blocked(Vector3(x, 0.0, z)):
+		return
+	var plan: Mortar = null
+	for mortar: Mortar in Simulated.find_all(Mortar):
+		if mortar.slot == slot:
+			plan = mortar
+	if plan != null:
+		if plan.metal == 0:
+			plan.position = Vector3(x, 0.0, z)
+		return
+	var mortar := mortar_scene.instantiate() as Mortar
+	mortar.slot = slot
+	mortar.hp = Rules.MORTAR_HP
+	mortar.position = Vector3(x, 0.0, z)
+	add_sibling(mortar)
+
+
+func mortar_blocked(at: Vector3) -> bool:
+	for building: Building in Simulated.find_all(Building):
+		if absf(at.x - building.position.x) < 5.0 and absf(at.z - building.position.z) < 4.0:
+			return true
+	for tree: BoardTree in Simulated.find_all(BoardTree):
+		if absf(at.x - tree.position.x) < 2.4 and absf(at.z - tree.position.z) < 2.4:
+			return true
+	return false
+
+
+func built_mortar(slot: int) -> Mortar:
+	for mortar: Mortar in Simulated.find_all(Mortar):
+		if mortar.slot == slot and mortar.built():
+			return mortar
+	return null
+
+
+func fire_mortar(slot: int, at: Vector3) -> void:
+	launch_shell(slot, at, false)
+
+
+func launch_shell(slot: int, at: Vector3, exact: bool) -> void:
+	var mortar := built_mortar(slot)
+	if mortar == null:
+		return
+	launch_from(mortar, at, exact)
+
+
+func launch_from(mortar: Mortar, at: Vector3, exact: bool) -> void:
+	if mortar.wait > 0.0:
+		return
+	if not exact and not mortar.crewed():
+		return
+	mortar.wait = Rules.MORTAR_RELOAD
+	var land := Vector3(at.x, 0.4, at.z)
+	if not exact:
+		land.x = clampf(land.x + randf_range(-Rules.MORTAR_SCATTER, Rules.MORTAR_SCATTER), -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5)
+		land.z = clampf(land.z + randf_range(-Rules.MORTAR_SCATTER, Rules.MORTAR_SCATTER), -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5)
+	var shell := shell_scene.instantiate() as Shell
+	shell.slot = mortar.slot
+	shell.start = mortar.position + Vector3(0.0, 2.2, 0.0)
+	shell.target = land
+	shell.flight = maxf(0.4, shell.start.distance_to(shell.target) / Rules.SHELL_SPEED)
+	shell.position = shell.start
+	add_sibling(shell)
+
+
+func tick_mortars(delta: float) -> void:
+	for mortar: Mortar in Simulated.find_all(Mortar):
+		if mortar.hp <= 0:
+			mortar.queue_free()
+			continue
+		mortar.wait = maxf(0.0, mortar.wait - delta)
 
 
 func tick_weather(delta: float) -> void:
@@ -183,9 +453,13 @@ func tick_weather(delta: float) -> void:
 		rules.weather_left -= delta
 		if rules.weather_left > 0.0:
 			continue
-		rules.weather = (rules.weather + 1) % 3
-		rules.weather_left = Rules.WEATHER_SEC
-		rules.weather_changes += 1
+		match rules.weather:
+			Rules.Weather.CLEAR:
+				rules.change_weather(Rules.Weather.RAIN)
+			Rules.Weather.RAIN:
+				rules.change_weather(Rules.Weather.FOG)
+			Rules.Weather.FOG:
+				rules.change_weather(Rules.Weather.CLEAR)
 
 
 func tick_deaths() -> void:
@@ -194,8 +468,31 @@ func tick_deaths() -> void:
 			continue
 		for commander: Commander in Simulated.find_all(Commander):
 			if commander.possessed == soldier:
-				commander.begin_spectator()
+				commander.lose_body()
 		soldier.queue_free()
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.hp <= 0:
+			worker.queue_free()
+
+
+func tick_bridges() -> void:
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.hp <= 0:
+			bridge.queue_free()
+
+
+func tick_pipes(delta: float) -> void:
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.hp <= 0:
+			pipe.queue_free()
+			continue
+		if not pipe.flowing():
+			continue
+		pipe.flow_left -= delta
+		if pipe.flow_left > 0.0:
+			continue
+		store(pipe.slot, 0, 1)
+		pipe.flow_left = Rules.PIPE_FLOW
 
 
 func machines_up(slot: int) -> bool:
@@ -213,10 +510,13 @@ func machines_up(slot: int) -> bool:
 
 func tick_generation(delta: float) -> void:
 	for slot in gen_left.keys():
+		var queued: String = str(forge_queue.get(slot, ""))
+		if queued == "":
+			continue
 		if not machines_up(slot):
 			continue
 		var metal: int = metal_bank.get(slot, 0)
-		if metal <= 0:
+		if metal < Rules.UNIT_METAL:
 			continue
 		var oil: int = oil_bank.get(slot, 0)
 		var fuel: int = fuel_bank.get(slot, 0)
@@ -231,10 +531,14 @@ func tick_generation(delta: float) -> void:
 		gen_left[slot] = left - delta
 		if gen_left[slot] > 0.0:
 			continue
-		metal_bank[slot] = metal - 1
+		metal_bank[slot] = metal - Rules.UNIT_METAL
 		if both:
 			fuel_bank[slot] = fuel - 1
-		spawn_soldier(slot, spawned_soldiers)
+		if queued.substr(0, 1) == "W":
+			spawn_worker(slot, spawned_workers)
+		else:
+			spawn_soldier(slot, spawned_soldiers)
+		forge_queue[slot] = queued.substr(1)
 		gen_left[slot] = need
 
 
@@ -284,16 +588,65 @@ func debug_break_machine(sender: int, machine: Machine) -> void:
 	machine.hp = 0
 
 
-func debug_spawn_missile(sender: int, slot: int, at: Vector3) -> void:
+func debug_spawn_soldier(sender: int, slot: int) -> void:
 	if sender != host_player:
 		return
-	spawn_missile(slot, at)
+	spawn_soldier(slot, spawned_soldiers)
 
 
-func debug_set_weather(sender: int, weather: int) -> void:
+# Pipe tests can empty the own bank before a patch. Put metal back on one deposit of that side.
+func debug_fill_ore(sender: int, slot: int) -> void:
+	if sender != host_player:
+		return
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		var own := deposit.position.x >= 0.0 if slot == 0 else deposit.position.x < 0.0
+		if own:
+			deposit.remaining = Rules.DEPOSIT_METAL
+			return
+
+
+func debug_plant_mortar(sender: int, slot: int) -> void:
+	if sender != host_player:
+		return
+	if built_mortar(slot) != null:
+		return
+	var mortar := mortar_scene.instantiate() as Mortar
+	mortar.slot = slot
+	mortar.hp = Rules.MORTAR_HP
+	mortar.metal = Rules.MORTAR_COST
+	var x := Rules.BASE_X - 8.0
+	mortar.position = Vector3(x if slot == 0 else -x, 0.0, -12.0)
+	add_sibling(mortar)
+
+
+func debug_fire_mortar(sender: int, slot: int, at: Vector3) -> void:
+	if sender != host_player:
+		return
+	launch_shell(slot, at, true)
+
+
+func debug_store(sender: int, slot: int, metal: int, oil: int) -> void:
+	if sender != host_player:
+		return
+	store(slot, metal, oil)
+
+
+func debug_order(sender: int, slot: int, kind: String) -> void:
+	if sender != host_player:
+		return
+	enqueue(slot, kind)
+
+
+func debug_set_weather(sender: int, weather: Rules.Weather) -> void:
 	if sender != host_player:
 		return
 	for rules: Rules in Simulated.find_all(Rules):
-		rules.weather = clampi(weather, 0, 2)
-		rules.weather_left = Rules.WEATHER_SEC
-		rules.weather_changes += 1
+		rules.change_weather(weather)
+
+
+func debug_place_cloud(sender: int, cloud: Cloud, at: Vector3) -> void:
+	if sender != host_player or cloud == null:
+		return
+	cloud.drift = 0.0
+	cloud.position = at
+	Simulated.snap(cloud)

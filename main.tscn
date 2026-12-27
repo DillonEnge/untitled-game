@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/sculta/table.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/glass.glb" id="2"]
@@ -14,13 +14,22 @@
 [ext_resource type="PackedScene" path="res://economy/machine.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://combat/heart.tscn" id="13"]
 [ext_resource type="PackedScene" path="res://combat/dome.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://combat/missile.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://economy/bridge.tscn" id="15"]
+[ext_resource type="PackedScene" path="res://economy/pipe.tscn" id="30"]
+[ext_resource type="PackedScene" path="res://battlefield/building.tscn" id="23"]
+[ext_resource type="PackedScene" path="res://battlefield/board_tree.tscn" id="29"]
+[ext_resource type="PackedScene" path="res://battlefield/cloud.tscn" id="24"]
+[ext_resource type="PackedScene" path="res://battlefield/trench.tscn" id="25"]
+[ext_resource type="PackedScene" path="res://combat/mortar.tscn" id="26"]
+[ext_resource type="PackedScene" path="res://combat/shell.tscn" id="27"]
+[ext_resource type="PackedScene" path="res://units/worker.tscn" id="28"]
 [ext_resource type="Script" path="res://player/macro_rig.gd" id="16"]
 [ext_resource type="Script" path="res://menu.gd" id="17"]
 [ext_resource type="Script" path="res://debug/overlay.gd" id="18"]
 [ext_resource type="Script" path="res://debug/bounds_draw.gd" id="19"]
 [ext_resource type="Script" path="res://battlefield/weather_view.gd" id="20"]
 [ext_resource type="Script" path="res://battlefield/board_view.gd" id="21"]
+[ext_resource type="Script" path="res://player/touch_pad.gd" id="22"]
 
 [sub_resource type="Environment" id="Environment_board"]
 background_mode = 1
@@ -30,7 +39,7 @@ ambient_light_color = Color(0.75, 0.76, 0.78, 1)
 ambient_light_energy = 0.7
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_table"]
-size = Vector3(120, 1, 64)
+size = Vector3(180, 1, 96)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("21")
@@ -53,10 +62,10 @@ shape = SubResource("BoxShape3D_table")
 script = ExtResource("4")
 
 [node name="BaseSlot0" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 0, 0)
 
 [node name="BaseSlot1" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -78, 0, 0)
 
 [node name="Rules" type="Node3D" parent="."]
 script = ExtResource("5")
@@ -71,7 +80,15 @@ river_scene = ExtResource("11")
 machine_scene = ExtResource("12")
 heart_scene = ExtResource("13")
 dome_scene = ExtResource("14")
-missile_scene = ExtResource("15")
+bridge_scene = ExtResource("15")
+pipe_scene = ExtResource("30")
+building_scene = ExtResource("23")
+tree_scene = ExtResource("29")
+cloud_scene = ExtResource("24")
+trench_scene = ExtResource("25")
+mortar_scene = ExtResource("26")
+shell_scene = ExtResource("27")
+worker_scene = ExtResource("28")
 
 [node name="MacroRig" type="Node3D" parent="."]
 script = ExtResource("16")
@@ -84,6 +101,10 @@ script = ExtResource("19")
 
 [node name="Menu" type="CanvasLayer" parent="."]
 script = ExtResource("17")
+
+[node name="TouchPad" type="CanvasLayer" parent="."]
+visible = false
+script = ExtResource("22")
 
 [node name="DebugOverlay" type="CanvasLayer" parent="."]
 script = ExtResource("18")

@@ -1,0 +1,2 @@
+# Low bank. Soldiers hide behind it. The table still looks over it. Z-up meters.
+trench = box(10, 2, 1.5, at=(0, 0, 0.75))

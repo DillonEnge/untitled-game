@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — orders</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Orders and duties</h1>
+      <p class="date">2026-12-27 · light AI</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Table</h2>
+        <p>Click a soldier, then click ground to move, an enemy to attack, or a built mortar to crew it. Touch uses Order, then a tap.</p>
+        <h2>Possessed</h2>
+        <p>A soldier you control skips AI. You walk, aim, and fire. The gun does not auto-fire while possessed.</p>
+        <h2>Start</h2>
+        <p>Each side begins with 2 soldiers. Workers appear only from the forge queue.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Worker job loop and soldier duty loop">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <text x="190" y="28" text-anchor="middle" font-size="16">WORKER JOB</text>
+          <rect x="40" y="50" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="100" y="80" text-anchor="middle" font-size="14">IDLE</text>
+          <rect x="220" y="50" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="280" y="80" text-anchor="middle" font-size="14">TO_ORE</text>
+          <rect x="220" y="140" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="280" y="170" text-anchor="middle" font-size="14">MINING</text>
+          <rect x="40" y="140" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="100" y="170" text-anchor="middle" font-size="14">TO_BANK</text>
+          <rect x="130" y="210" width="120" height="44" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="190" y="230" text-anchor="middle" font-size="14">HAUL</text>
+          <text x="190" y="246" text-anchor="middle" font-size="11">then IDLE</text>
+          <path d="M160 75 H212" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M280 100 V132" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M220 165 H168" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M100 140 V108" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M280 190 V232 H258" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <text x="190" y="272" text-anchor="middle" font-size="12">nearest metal · carry 1 · haul to bridge, pipe, or mortar first</text>
+          <text x="560" y="28" text-anchor="middle" font-size="16">SOLDIER DUTY</text>
+          <rect x="430" y="50" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="490" y="80" text-anchor="middle" font-size="14">HOLD</text>
+          <rect x="610" y="50" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="670" y="80" text-anchor="middle" font-size="14">MOVE</text>
+          <rect x="520" y="150" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="580" y="180" text-anchor="middle" font-size="14">ATTACK</text>
+          <path d="M550 75 H602" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="580" y="68" text-anchor="middle" font-size="11">move</text>
+          <path d="M490 100 V175 H512" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <text x="430" y="140" font-size="11">attack</text>
+          <path d="M670 100 V175 H648" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <text x="676" y="140" font-size="11">arrive</text>
+          <path d="M580 200 V214 H490 V108" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <text x="580" y="230" text-anchor="middle" font-size="12">arrive or prey dies, then HOLD</text>
+          <rect x="80" y="290" width="600" height="120" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="380" y="318" text-anchor="middle" font-size="15">UNORDERED SHOT</text>
+          <text x="380" y="344" text-anchor="middle" font-size="13">HOLD looks 16 · ATTACK closes inside 18 · wind 0.45 s · reload 1.2 s</text>
+          <text x="380" y="368" text-anchor="middle" font-size="13">possessed gun: range 40 · reload 0.4 s · damage 1 · soldier hp 3</text>
+          <text x="380" y="392" text-anchor="middle" font-size="13">fog: a soldier sees 16 · rain slows walk to 0.8</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Hold</h2>
+        <p>An unordered soldier stands and shoots a near enemy soldier or worker it can see. It does not chase.</p>
+        <h2>Attack</h2>
+        <p>An ordered soldier walks toward the prey, then shoots. When the prey dies, it holds again.</p>
+        <h2>Move</h2>
+        <p>A move order walks to the point, still shooting if a foe is in hold sight, then holds.</p>
+        <h2>Haul</h2>
+        <p>A worker with metal walks to the nearer unfinished bridge, pipe, or mortar. A damaged pipe is patched the same way. Ties go to the bridge, then the pipe.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/">Overview</a>
+        <a href="/docs/table.html">Table</a>
+        <a href="/docs/loop.html">Loop</a>
+        <a href="/docs/economy.html">Economy</a>
+        <a href="/docs/orders.html" aria-current="page">Orders</a>
+        <a href="/docs/sight.html">Sight</a>
+        <a href="/docs/fight.html">Fight</a>
+      </nav>
+      <span>PLAN.md and the current match</span>
+    </footer>
+  </article>
+</body>
+</html>

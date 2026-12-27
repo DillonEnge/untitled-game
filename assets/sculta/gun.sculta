@@ -1,0 +1,2 @@
+# Soldier's gun, held at the right side and pointing forward. Z-up meters.
+gun = box(0.07, 0.6, 0.09, at=(0.26, 0.5, 0.88))

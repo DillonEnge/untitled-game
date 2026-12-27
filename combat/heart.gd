@@ -1,5 +1,5 @@
 class_name Heart
-extends SimulatedIdentity
+extends SimulatedAnimatableBody3D
 
 var slot := 0
 var hp := 100

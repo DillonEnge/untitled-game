@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — sight lines and layers</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Sight lines and layers</h1>
+      <p class="date">2026-12-27 · rules.gd blocker</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Test</h2>
+        <p>Sight is a box test, not a physics ray. <span class="path">clear_line</span> is true when <span class="path">blocker</span> returns empty.</p>
+        <h2>Order</h2>
+        <p>Buildings, then trees, then trenches, then smoke. Weather clouds come after that.</p>
+        <h2>Fog</h2>
+        <p>A line that starts at or below the fog cloud top skips fog clouds. A table camera above them does not.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Sight blocker order and collision layers">
+          <rect x="40" y="30" width="320" height="380" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="200" y="64" text-anchor="middle" font-size="18">blocker</text>
+          <text x="200" y="110" text-anchor="middle" font-size="15">1 building walls</text>
+          <text x="200" y="142" text-anchor="middle" font-size="15">2 tree box</text>
+          <text x="200" y="174" text-anchor="middle" font-size="15">3 trench box</text>
+          <text x="200" y="206" text-anchor="middle" font-size="15">4 smoke, if up</text>
+          <text x="200" y="238" text-anchor="middle" font-size="15">5 rain or fog cloud</text>
+          <text x="200" y="290" text-anchor="middle" font-size="14">clear weather stops after smoke</text>
+          <text x="200" y="318" text-anchor="middle" font-size="14">door and viewports do not block</text>
+          <text x="200" y="346" text-anchor="middle" font-size="14">soldier fog sight 16 m</text>
+          <rect x="400" y="30" width="320" height="380" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="560" y="64" text-anchor="middle" font-size="18">collision</text>
+          <text x="560" y="110" text-anchor="middle" font-size="15">layer 1 blocks walking</text>
+          <text x="560" y="142" text-anchor="middle" font-size="14">buildings, trees, trenches</text>
+          <text x="560" y="170" text-anchor="middle" font-size="14">built mortar</text>
+          <text x="560" y="214" text-anchor="middle" font-size="15">layer 2 stops shots</text>
+          <text x="560" y="246" text-anchor="middle" font-size="14">heart, machine, deposit</text>
+          <text x="560" y="274" text-anchor="middle" font-size="14">dome, bridge, pipe</text>
+          <text x="560" y="318" text-anchor="middle" font-size="15">shot mask 3</text>
+          <text x="560" y="346" text-anchor="middle" font-size="14">units walk through layer 2</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Table</h2>
+        <p>Board view hides an enemy soldier when the camera line is blocked. Own soldiers stay marked.</p>
+        <h2>Leave</h2>
+        <p>Leaving needs a clear line from the soldier eye to the seat, and weather other than fog.</p>
+        <h2>Debug</h2>
+        <p>F3 draws a green line when the camera can see a soldier, and a red line when something blocks it.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html" aria-current="page">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

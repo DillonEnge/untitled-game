@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — banks and forge</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Banks and forge</h1>
+      <p class="date">2026-12-27 · MatchDirector stores</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Banks</h2>
+        <p>Each slot has metal, oil, and fuel. A join starts them at 0. Eight deposits hold 6 metal each.</p>
+        <h2>Queue</h2>
+        <p>The forge queue is a string of W and S. A unit costs 1 metal. The forge and the still must both be up.</p>
+        <h2>Pace</h2>
+        <p>Metal and fuel take 8 s. Metal alone takes 14 s. A queued unit turns 1 oil into fuel when the bank has oil and no fuel is waiting.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Metal and oil flowing into banks, then the forge queue">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <rect x="30" y="40" width="140" height="56" fill="#8a8478" stroke="#1d1914" stroke-width="2"/>
+          <text x="100" y="74" text-anchor="middle" fill="#f4ead6" font-size="15">deposit</text>
+          <rect x="30" y="150" width="140" height="56" fill="#2a2118" stroke="#1d1914" stroke-width="2"/>
+          <text x="100" y="184" text-anchor="middle" fill="#f4ead6" font-size="15">pipe · river</text>
+          <rect x="250" y="90" width="160" height="70" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="330" y="120" text-anchor="middle" font-size="15">metal bank</text>
+          <text x="330" y="142" text-anchor="middle" font-size="13">oil bank · fuel</text>
+          <rect x="490" y="90" width="150" height="70" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
+          <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
+          <rect x="250" y="250" width="160" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · mortar</text>
+          <path d="M170 68 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M170 178 H210 V125 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M410 125 H490" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M330 160 V250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
+          <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 1 oil every 4 s</text>
+          <text x="380" y="388" text-anchor="middle" font-size="14">mortar 4 metal, 16 hp · machine 50 hp · heart 100 hp</text>
+          <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Plans</h2>
+        <p>Bridge, pipe, and mortar are one a side. A pipe or mortar must sit on the own bank. A bridge plan that hits a building is refused.</p>
+        <h2>Pipe</h2>
+        <p>A finished pipe stores 1 oil every 4 s. Damage stops the flow. Enough damage frees it.</p>
+        <h2>Deliver</h2>
+        <p>A possessed soldier can carry and deliver. Leaving the body drops the carry.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html" aria-current="page">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

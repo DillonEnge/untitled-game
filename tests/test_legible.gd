@@ -44,7 +44,7 @@ func _check_view() -> void:
 	_check(table.size.y < 2.0 and table.size.x > 20.0 and table.size.z > 10.0, "table lies flat")
 	_check(absf(table.end.y) < 0.01, "table top is at y 0")
 	_check(absf(glass.position.y) < 0.01 and glass.end.y > 4.0, "glass stands on the table")
-	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, OilRiver]:
+	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, OilRiver, Building, BoardTree, Trench, Mortar]:
 		for node: Node3D in Simulated.find_all(piece):
 			var box := _box(node)
 			_check(box.position.y > -0.1 and box.end.y > 0.05, "%s stands on the table" % node.name)

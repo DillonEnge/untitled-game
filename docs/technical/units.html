@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — unit state machines</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Unit state machines</h1>
+      <p class="date">2026-12-27 · worker job and soldier duty</p>
+    </header>
+    <div class="board wide">
+      <aside class="call">
+        <h2>Worker</h2>
+        <p><span class="path">change_job</span> is the only job write. Carry cap is 1. Mine range is 2.5 m. Bank range is 8 m.</p>
+        <h2>Haul</h2>
+        <p>A carried load goes to the nearer unfinished bridge, pipe, or mortar. Ties go to the bridge, then the pipe.</p>
+        <h2>Soldier</h2>
+        <p><span class="path">change_duty</span> is the only duty write. Speed is 7. Rain multiplies it by 0.8. Hp is 3.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 860 460" role="img" aria-label="Worker job chart above soldier duty chart">
+          <text x="430" y="28" text-anchor="middle" font-size="16">Worker.Job</text>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <rect x="24" y="48" width="100" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="74" y="76" text-anchor="middle" font-size="14">IDLE</text>
+          <path d="M124 70 H148" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="148" y="48" width="110" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="203" y="76" text-anchor="middle" font-size="14">TO_ORE</text>
+          <path d="M258 70 H282" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="282" y="48" width="110" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="337" y="76" text-anchor="middle" font-size="14">MINING</text>
+          <path d="M392 70 H416" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="416" y="48" width="110" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="471" y="76" text-anchor="middle" font-size="14">TO_BANK</text>
+          <rect x="550" y="48" width="100" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="600" y="76" text-anchor="middle" font-size="14">TO_PIPE</text>
+          <rect x="670" y="48" width="120" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="730" y="76" text-anchor="middle" font-size="14">TO_BRIDGE</text>
+          <path d="M337 92 V112 H430" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="370" y="112" width="120" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="430" y="140" text-anchor="middle" font-size="14">TO_MORTAR</text>
+          <text x="430" y="186" text-anchor="middle" font-size="13">IDLE picks ore · MINING takes one metal · a finished haul returns to IDLE</text>
+          <text x="430" y="230" text-anchor="middle" font-size="16">Soldier.Duty, only while owner_id is 0</text>
+          <rect x="150" y="256" width="140" height="52" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="220" y="288" text-anchor="middle" font-size="16">HOLD</text>
+          <rect x="360" y="256" width="140" height="52" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="430" y="288" text-anchor="middle" font-size="16">MOVE</text>
+          <rect x="570" y="256" width="140" height="52" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="640" y="288" text-anchor="middle" font-size="16">ATTACK</text>
+          <text x="220" y="340" text-anchor="middle" font-size="13">shoot within 16 m</text>
+          <text x="430" y="340" text-anchor="middle" font-size="13">arrive within 1.2 m</text>
+          <text x="640" y="340" text-anchor="middle" font-size="13">chase, then shoot</text>
+          <text x="430" y="384" text-anchor="middle" font-size="14">AI shot: wind 0.45 s, reload 1.2 s, range 18 m</text>
+          <text x="430" y="412" text-anchor="middle" font-size="14">possessed shot: reload 0.4 s, range 40 m, damage 1</text>
+          <text x="430" y="440" text-anchor="middle" font-size="14">cross_goal sends a walk to a built bridge, or stops it on this bank</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Orders</h2>
+        <p>From the table, a move or attack order needs your soldier, and that soldier must not be possessed.</p>
+        <h2>Sight</h2>
+        <p>An unordered soldier shoots only a foe it can see. Fog cuts that sight at 16 m.</p>
+        <h2>River</h2>
+        <p><span class="path">stay_dry</span> runs before move_and_slide, so a soldier stays on the bridge deck.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/technical/">Overview</a>
+        <a href="/docs/technical/split.html">Split</a>
+        <a href="/docs/technical/files.html">Files</a>
+        <a href="/docs/technical/tick.html">Tick</a>
+        <a href="/docs/technical/possess.html">Possess</a>
+        <a href="/docs/technical/units.html" aria-current="page">Units</a>
+        <a href="/docs/technical/fight.html">Fight</a>
+        <a href="/docs/technical/sight.html">Sight</a>
+        <a href="/docs/technical/economy.html">Economy</a>
+        <a href="/docs/technical/build.html">Build</a>
+      </nav>
+      <span>current match code · <a href="/docs/">design</a></span>
+    </footer>
+  </article>
+</body>
+</html>

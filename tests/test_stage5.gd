@@ -20,28 +20,7 @@ func _run() -> void:
 	if commander == null or hearts.size() < 2:
 		quit(1)
 		return
-	var soldiers := Simulated.find_all(load("res://units/soldier.gd"))
-	Simulated.send_command(commander.possess, [soldiers[0]])
-	await _ticks(6)
-	Simulated.send_command(commander.fire_bow, [])
-	await _ticks(10)
-	_check(Simulated.find_all(load("res://combat/missile.gd")).size() >= 1, "bow can launch a missile")
 	var director: Node = Simulated.find_all(load("res://battlefield/match_director.gd"))[0]
-	var enemy_slot := 1 if int(commander.get("slot")) == 0 else 0
-	var enemy_dome: Node3D = null
-	for dome: Node3D in Simulated.find_all(load("res://combat/dome.gd")):
-		if int(dome.get("slot")) == enemy_slot:
-			enemy_dome = dome
-	_check(enemy_dome != null, "enemy dome exists")
-	if enemy_dome:
-		var shot_deadline := Time.get_ticks_msec() + 10000
-		while int(enemy_dome.get("intercepts")) == 0 and Time.get_ticks_msec() < shot_deadline:
-			await process_frame
-		_check(int(enemy_dome.get("intercepts")) == 1, "a bow shot crosses the field to the enemy dome")
-		var before_intercepts := int(enemy_dome.get("intercepts"))
-		Simulated.send_command(director.debug_spawn_missile, [int(commander.get("slot")), enemy_dome.position + Vector3(0.0, 2.0, 0.0)])
-		await _ticks(50)
-		_check(int(enemy_dome.get("intercepts")) > before_intercepts, "dome intercepts a qualifying aerial attack")
 	var enemy: Node = hearts[1] if int(hearts[0].get("slot")) == int(commander.get("slot")) else hearts[0]
 	Simulated.send_command(director.debug_hurt_heart, [enemy, 100])
 	var deadline := Time.get_ticks_msec() + 5000
