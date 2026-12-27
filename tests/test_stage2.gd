@@ -18,7 +18,7 @@ func _run() -> void:
 	_check(rig != null, "macro camera rig exists")
 	if rig:
 		_check(absf(rig.position.z) >= 9.0, "camera stays outside the glass")
-		_check(rig.position.y >= 5.0, "camera stays above the casing")
+		_check(rig.position.y >= 12.0, "camera stays high enough to read the table")
 	var head: Node3D = null
 	for h: Node3D in Simulated.find_all(load("res://player/head.gd")):
 		head = h

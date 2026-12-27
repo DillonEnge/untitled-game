@@ -36,7 +36,7 @@ func _process(delta: float) -> void:
 
 
 func _place_macro(slot: int, delta: float) -> void:
-	var side := -1.0 if slot == 0 else 1.0
+	var side := 1.0 if slot == 0 else -1.0
 	var pan := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	position.x = clampf(position.x + pan.x * 6.0 * delta, -Rules.CAM_PAN, Rules.CAM_PAN)
 	position.y = Rules.CAM_H

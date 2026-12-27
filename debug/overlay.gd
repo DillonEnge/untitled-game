@@ -7,7 +7,7 @@ var _draw: Node3D
 
 func _ready() -> void:
 	_label = Label.new()
-	_label.position = Vector2(12, 80)
+	_label.position = Vector2(12, 280)
 	_label.visible = false
 	add_child(_label)
 	_draw = get_parent().get_node_or_null("DebugDraw") as Node3D
