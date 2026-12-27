@@ -20,6 +20,10 @@ func _run() -> void:
 	await process_frame
 	var rig := current_scene.get_node_or_null("MacroRig") as Node3D
 	_check(rig != null and rig.position.y >= 12.0, "camera is high enough to read the board")
+	await _ticks(20)
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	_check_view()
 	_check(_has_tag("YOUR BASE") or _has_tag("ENEMY BASE"), "bases are labeled")
 	_check(_has_tag_prefix("HEART"), "hearts are labeled")
 	_check(_has_tag_prefix("SOLDIER"), "soldiers are labeled")
@@ -32,6 +36,56 @@ func _run() -> void:
 	if not failed:
 		print("LEGIBLE PASS")
 	quit(1 if failed else 0)
+
+
+func _check_view() -> void:
+	var table := _box_of("Table")
+	var glass := _box_of("Glass")
+	_check(table.size.y < 1.0 and table.size.x > 20.0 and table.size.z > 10.0, "table lies flat")
+	_check(absf(table.end.y) < 0.01, "table top is at y 0")
+	_check(absf(glass.position.y) < 0.01 and glass.end.y > 4.0, "glass stands on the table")
+	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, OilRiver]:
+		for node: Node3D in Simulated.find_all(piece):
+			var box := _box(node)
+			_check(box.position.y > -0.1 and box.end.y > 0.05, "%s stands on the table" % node.name)
+	var cam := root.get_camera_3d()
+	var down := -cam.global_basis.z
+	_check(cam.global_position.y > glass.end.y and down.y < -0.7, "camera looks down from above the glass")
+	var lid := _hits_lid(cam.global_position, down, glass.end.y)
+	_check(lid, "the view passes through the glass lid")
+	var screen := root.get_visible_rect()
+	for corner: Vector3 in [Vector3(-12, 0, -7), Vector3(12, 0, -7), Vector3(-12, 0, 7), Vector3(12, 0, 7)]:
+		_check(screen.has_point(cam.unproject_position(corner)), "table corner %s is on screen" % corner)
+	_check(cam.unproject_position(Vector3(9.5, 0, 0)).x < cam.unproject_position(Vector3(-9.5, 0, 0)).x, "own base is on the left")
+
+
+func _hits_lid(from: Vector3, dir: Vector3, height: float) -> bool:
+	var at := from + dir * ((height - from.y) / dir.y)
+	for mesh: MeshInstance3D in current_scene.get_node("Glass").find_children("*", "MeshInstance3D", true, false):
+		var faces := mesh.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			if absf(faces[i].y - height) < 0.01 and Geometry3D.ray_intersects_triangle(at + Vector3.UP, Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2]) != null:
+				return true
+	return false
+
+
+func _box_of(path: String) -> AABB:
+	return _box(current_scene.get_node(path) as Node3D)
+
+
+func _box(node: Node3D) -> AABB:
+	var out := AABB()
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var box := mesh.global_transform * mesh.get_aabb()
+		out = box if out.size == Vector3.ZERO else out.merge(box)
+	return out
+
+
+func _ticks(count: int) -> void:
+	var until := Match.tick + count
+	var deadline := Time.get_ticks_msec() + 10000
+	while Match.tick < until and Time.get_ticks_msec() < deadline:
+		await process_frame
 
 
 func _has_tag(text: String) -> bool:

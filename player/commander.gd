@@ -12,10 +12,12 @@ var bow_charge := 0.0
 var want_deliver := false
 var want_fire := false
 var fire_from := Vector3.ZERO
+var strike_held := false
 
 
 func _ready() -> void:
 	Simulated.on(tick, _tick)
+	Simulated.on(Simulated.player_left, _left)
 	Simulated.command(possess).with_sender()
 	Simulated.command(hop).with_sender()
 	Simulated.command(leave_body).with_sender()
@@ -26,7 +28,20 @@ func _ready() -> void:
 	Simulated.command(strike).with_sender()
 
 
+func _left(player: int) -> void:
+	if owner_id != player:
+		return
+	drop_body()
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot == slot:
+			head.queue_free()
+	queue_free()
+
+
 func _tick(delta: float, input: PlayInput) -> void:
+	# One strike per press: holding the key would land one every tick.
+	var strike_now := input.strike and not strike_held
+	strike_held = input.strike
 	focus = input.focus
 	focus.x = clampf(focus.x, -Rules.TABLE_HX, Rules.TABLE_HX)
 	focus.z = clampf(focus.z, -Rules.TABLE_HZ, Rules.TABLE_HZ)
@@ -43,21 +58,21 @@ func _tick(delta: float, input: PlayInput) -> void:
 	if possessed != null and possessed.hp <= 0:
 		begin_spectator()
 		return
-	if Input.is_key_pressed(KEY_ESCAPE) and mode == 1:
+	if input.leave and mode == 1:
 		drop_body()
-	if Input.is_key_pressed(KEY_E) and mode == 0:
+	if input.possess and mode == 0:
 		try_possess_near_focus()
-	if Input.is_key_pressed(KEY_Q) and mode == 1:
+	if input.hop and mode == 1:
 		try_possess_near_focus()
 	if mode == 1:
-		if Input.is_key_pressed(KEY_F):
+		if input.gather:
 			do_mine()
 			do_scoop()
-		if Input.is_key_pressed(KEY_R):
+		if input.deliver:
 			do_deliver()
-		if Input.is_key_pressed(KEY_C):
+		if strike_now:
 			do_strike()
-	if mode == 1 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if mode == 1 and input.fire:
 		bow_charge += delta
 	elif bow_charge > 0.0 and mode == 1:
 		if bow_charge >= Rules.BOW_CHARGE:
@@ -122,7 +137,8 @@ func do_scoop() -> void:
 	if carry_oil >= Rules.CARRY_CAP:
 		return
 	for river: OilRiver in Simulated.find_all(OilRiver):
-		if possessed.position.distance_to(river.position) > Rules.MINE_RANGE + 1.0:
+		var bank := Vector3(river.position.x, 0.0, clampf(possessed.position.z, -Rules.RIVER_HZ, Rules.RIVER_HZ))
+		if possessed.position.distance_to(bank) > Rules.MINE_RANGE + 1.0:
 			continue
 		carry_oil += 1
 		return
@@ -152,12 +168,14 @@ func do_strike() -> void:
 	if not can_act() or possessed == null:
 		return
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		if soldier == possessed:
+		if soldier.team_slot == slot:
 			continue
 		if possessed.position.distance_to(soldier.position) > Rules.REACH:
 			continue
 		soldier.apply_hurt(Rules.SHOT_DAMAGE)
 	for machine: Machine in Simulated.find_all(Machine):
+		if machine.slot == slot:
+			continue
 		if possessed.position.distance_to(machine.position) > Rules.REACH:
 			continue
 		machine.hurt(Rules.SHOT_DAMAGE)
@@ -196,6 +214,8 @@ func drop_body() -> void:
 	possessed = null
 	if mode == 1:
 		mode = 0
+	carry_metal = 0
+	carry_oil = 0
 	bow_charge = 0.0
 
 
@@ -209,7 +229,7 @@ func try_possess_near_focus() -> void:
 	var best: Soldier = null
 	var best_d := 1.8
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		if soldier.team_slot != slot:
+		if soldier.team_slot != slot or soldier == possessed:
 			continue
 		var d := Vector2(soldier.position.x, soldier.position.z).distance_to(Vector2(focus.x, focus.z))
 		if d < best_d:

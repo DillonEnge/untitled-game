@@ -32,7 +32,7 @@ func _ready() -> void:
 			fog_mesh = (child as MeshInstance3D).mesh
 	_fog.mesh = fog_mesh
 	glass_node.free()
-	_fog.position = Vector3(0.0, Rules.GLASS_H * 0.5, 0.0)
+	_fog.scale = Vector3(0.98, 0.97, 0.98)
 	var fog_mat := StandardMaterial3D.new()
 	fog_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fog_mat.albedo_color = Color(0.7, 0.7, 0.75, 0.18)
@@ -52,5 +52,5 @@ func _process(_delta: float) -> void:
 	for i in _rain.multimesh.instance_count:
 		var x := fmod(float(i) * 1.7, Rules.TABLE_HX * 2.0) - Rules.TABLE_HX
 		var z := fmod(float(i) * 2.3, Rules.TABLE_HZ * 2.0) - Rules.TABLE_HZ
-		var y := fmod(Rules.GLASS_H - t * 3.0 - float(i) * 0.13, Rules.GLASS_H - 0.2) + 0.1
+		var y := fposmod(Rules.GLASS_H - t * 3.0 - float(i) * 0.13, Rules.GLASS_H - 0.2) + 0.1
 		_rain.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(x, y, z)))

@@ -5,7 +5,13 @@ var yaw := 0.0
 var pitch := -0.35
 var move := Vector2.ZERO
 var focus := Vector3.ZERO
-var pan := Vector2.ZERO
+var possess := false
+var hop := false
+var leave := false
+var gather := false
+var deliver := false
+var strike := false
+var fire := false
 
 
 func _init() -> void:

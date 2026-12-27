@@ -1,5 +1,9 @@
 extends SceneTree
 
+# Members, not locals: a lambda gets its own copy of a local.
+var denied := false
+var message := ""
+
 
 func _initialize() -> void:
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -14,8 +18,6 @@ func _run() -> void:
 			quit(1)
 			return
 		await process_frame
-	var denied := false
-	var message := ""
 	Session.disconnected.connect(func(reason: Session.Reason, text: String) -> void:
 		if reason == Session.Reason.DENIED:
 			denied = true
@@ -33,9 +35,6 @@ func _run() -> void:
 	var deadline := Time.get_ticks_msec() + 15000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if int(purr.status.get("reason", -1)) == Session.Reason.DENIED:
-			denied = true
-			message = str(purr.status.get("message", message))
 		if denied:
 			print("join denied: ", message)
 			quit(0)

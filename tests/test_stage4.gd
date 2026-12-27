@@ -41,6 +41,28 @@ func _run() -> void:
 	Simulated.send_command(commander.scoop_oil, [])
 	await _ticks(6)
 	_check(int(commander.get("carry_oil")) == 1, "river fills carry oil")
+	var other: Node3D = null
+	for candidate: Node3D in soldiers:
+		if candidate != soldier and int(candidate.get("team_slot")) == int(soldier.get("team_slot")):
+			other = candidate
+			break
+	_check(other != null, "another soldier exists to hop to")
+	if other == null:
+		quit(1)
+		return
+	Simulated.send_command(commander.hop, [other])
+	await _ticks(6)
+	_check(int(commander.get("carry_metal")) == 0 and int(commander.get("carry_oil")) == 0, "hop drops carried metal and oil")
+	soldier = other
+	Simulated.send_command(director_early.debug_teleport, [soldier, deposit.position])
+	await _ticks(4)
+	Simulated.send_command(commander.mine, [])
+	await _ticks(6)
+	Simulated.send_command(director_early.debug_teleport, [soldier, river.position])
+	await _ticks(4)
+	Simulated.send_command(commander.scoop_oil, [])
+	await _ticks(6)
+	_check(int(commander.get("carry_metal")) == 1 and int(commander.get("carry_oil")) == 1, "the next soldier can gather again")
 	Simulated.send_command(director_early.debug_teleport, [soldier, commander.call("base_position")])
 	await _ticks(2)
 	Simulated.send_command(commander.deliver, [])
@@ -61,6 +83,16 @@ func _run() -> void:
 	var after_break := int(director.get("spawned_soldiers"))
 	await _ticks(120)
 	_check(int(director.get("spawned_soldiers")) == after_break, "destroyed machine stops that generation path")
+	Simulated.send_command(commander.possess, [soldier])
+	await _ticks(6)
+	Simulated.send_command(director.debug_teleport, [soldier, deposit.position])
+	await _ticks(4)
+	Simulated.send_command(commander.mine, [])
+	await _ticks(6)
+	_check(int(commander.get("carry_metal")) == 1, "mine fills carry metal again")
+	Simulated.send_command(director.debug_kill, [soldier])
+	await _ticks(6)
+	_check(int(commander.get("carry_metal")) == 0 and int(commander.get("carry_oil")) == 0, "death drops carried metal and oil")
 	if not failed:
 		print("STAGE4 PASS")
 	quit(1 if failed else 0)

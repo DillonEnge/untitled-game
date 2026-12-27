@@ -5,9 +5,10 @@ extends SimulatedIdentity
 const TABLE_HX := 12.0
 const TABLE_HZ := 7.0
 const GLASS_H := 4.2
-const CAM_H := 16.0
+const RIVER_HZ := 6.0
+const CAM_H := 20.0
 const CAM_FOV := 55.0
-const CAM_OUT := 18.0
+const CAM_OUT := 11.0
 const CAM_PAN := 10.0
 const RESPAWN := 5.0
 const START_SOLDIERS := 2

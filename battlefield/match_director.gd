@@ -11,7 +11,8 @@ extends SimulatedIdentity
 @export var dome_scene: PackedScene
 @export var missile_scene: PackedScene
 
-var joined := 0
+var host_player := 0
+var has_host := false
 var metal_bank: Dictionary[int, int] = {}
 var oil_bank: Dictionary[int, int] = {}
 var fuel_bank: Dictionary[int, int] = {}
@@ -38,7 +39,14 @@ func _join(player: int) -> void:
 		if commander.owner_id == player:
 			return
 	ensure_board()
-	var slot := joined
+	if not has_host:
+		host_player = player
+		has_host = true
+	# Take the free side: a player who left gives theirs up.
+	var slot := 0
+	for commander: Commander in Simulated.find_all(Commander):
+		if commander.slot == 0:
+			slot = 1
 	var commander := commander_scene.instantiate() as Commander
 	commander.slot = slot
 	commander.position = Vector3(9.5 if slot == 0 else -9.5, 0.0, 0.0)
@@ -48,14 +56,17 @@ func _join(player: int) -> void:
 	head.slot = slot
 	head.position = Vector3(0.0, 2.4, 0.0)
 	add_sibling(head)
-	metal_bank[slot] = 0
-	oil_bank[slot] = 0
-	fuel_bank[slot] = 0
-	gen_left[slot] = Rules.GEN_BOTH
-	solid_only[slot] = false
+	if gen_left.get(slot, 0.0) == 0.0:
+		metal_bank[slot] = 0
+		oil_bank[slot] = 0
+		fuel_bank[slot] = 0
+		gen_left[slot] = Rules.GEN_BOTH
+		solid_only[slot] = false
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == slot:
+			return
 	for i in range(Rules.START_SOLDIERS):
 		spawn_soldier(slot, i)
-	joined += 1
 
 
 func _tick(delta: float) -> void:
@@ -108,27 +119,33 @@ func spawn_side(slot: int) -> void:
 
 
 func spawn_deposits() -> void:
-	var bands: Array[int] = [0, 0, 1, 1, 1, 1, 2, 2]
+	# A quarter favors each side and half lines the middle, on both banks of the river.
+	# Each deposit has its own lane, so none overlap each other, the river or a base.
 	for i in Rules.DEPOSIT_COUNT:
-		var band := bands[i]
-		var x := 0.0
-		if band == 0:
-			x = randf_range(-10.0, -4.5)
-		elif band == 2:
-			x = randf_range(4.5, 10.0)
-		else:
-			x = randf_range(-3.0, 3.0)
+		var x := randf_range(1.8, 3.2)
+		var lane := i - 2
+		var width := 2.5
+		if i < 2 or i >= 6:
+			x = randf_range(4.4, 5.8)
+			lane = i % 2
+			width = 5.0
+		if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
+			x = -x
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
 		deposit.remaining = 3
-		deposit.position = Vector3(x, 0.0, randf_range(-5.0, 5.0))
+		deposit.position = Vector3(x, 0.0, -5.0 + width * (float(lane) + randf_range(0.2, 0.8)))
 		add_sibling(deposit)
 
 
 func spawn_soldier(slot: int, index: int) -> void:
 	var soldier := soldier_scene.instantiate() as Soldier
-	var x := 8.2 if slot == 0 else -8.2
-	soldier.position = Vector3(x, 0.05, -1.0 + float(index) * 2.0)
+	# In front of the base, alternating sides of the dome, always on the table.
+	var x := 7.0 if slot == 0 else -7.0
+	var z := 2.8 + 1.4 * float((index / 2) % 3)
+	if index % 2 == 0:
+		z = -z
+	soldier.position = Vector3(x, 0.05, z)
 	soldier.team_slot = slot
 	soldier.hp = Rules.SOLDIER_HP
 	add_sibling(soldier)
@@ -232,36 +249,48 @@ func tick_hearts() -> void:
 		return
 
 
-func debug_kill(_sender: int, soldier: Soldier) -> void:
+func debug_kill(sender: int, soldier: Soldier) -> void:
+	if sender != host_player:
+		return
 	if soldier == null:
 		return
 	soldier.apply_hurt(99)
 
 
-func debug_hurt_heart(_sender: int, heart: Heart, amount: int) -> void:
+func debug_hurt_heart(sender: int, heart: Heart, amount: int) -> void:
+	if sender != host_player:
+		return
 	if heart == null:
 		return
 	heart.hurt(amount)
 
 
-func debug_teleport(_sender: int, soldier: Soldier, at: Vector3) -> void:
+func debug_teleport(sender: int, soldier: Soldier, at: Vector3) -> void:
+	if sender != host_player:
+		return
 	if soldier == null:
 		return
 	soldier.position = at
 	Simulated.snap(soldier)
 
 
-func debug_break_machine(_sender: int, machine: Machine) -> void:
+func debug_break_machine(sender: int, machine: Machine) -> void:
+	if sender != host_player:
+		return
 	if machine == null:
 		return
 	machine.hp = 0
 
 
-func debug_spawn_missile(_sender: int, slot: int, at: Vector3) -> void:
+func debug_spawn_missile(sender: int, slot: int, at: Vector3) -> void:
+	if sender != host_player:
+		return
 	spawn_missile(slot, at)
 
 
-func debug_set_weather(_sender: int, weather: int) -> void:
+func debug_set_weather(sender: int, weather: int) -> void:
+	if sender != host_player:
+		return
 	for rules: Rules in Simulated.find_all(Rules):
 		rules.weather = clampi(weather, 0, 2)
 		rules.weather_left = Rules.WEATHER_SEC

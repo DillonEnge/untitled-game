@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const PROMPT := "Host a match, or paste a room code and Join."
+
 var _line: Label
 var _help: Label
 var _email: LineEdit
@@ -9,6 +11,10 @@ var _host: Button
 var _join: Button
 var _copy: Button
 var _leave: Button
+var _again: Button
+var _cross: Label
+var _note := ""
+var _me := 0
 
 
 func _ready() -> void:
@@ -40,6 +46,8 @@ func _ready() -> void:
 	_join = _button(box, "Join", _join_match)
 	_copy = _button(box, "Copy room code", _copy_room)
 	_leave = _button(box, "Leave match", _leave_match)
+	_again = _button(box, "New match", _new_match)
+	_again.visible = false
 	_help = Label.new()
 	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_help.offset_left = 12
@@ -48,7 +56,11 @@ func _ready() -> void:
 	_help.offset_bottom = -12
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_help)
-	Session.disconnected.connect(func(_reason: Session.Reason, message: String) -> void: _line.text = message)
+	_cross = Label.new()
+	_cross.text = "+"
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	add_child(_cross)
+	Session.disconnected.connect(_disconnected)
 	_refresh()
 
 
@@ -62,44 +74,59 @@ func _button(box: Control, text: String, pressed: Callable) -> Button:
 
 
 func _login() -> void:
-	_line.text = "Logging in..."
+	_note = "Logging in..."
 	var ok := await AuthMe.log_in(_email.text, _password.text)
 	_password.text = ""
-	_line.text = "Logged in as " + AuthMe.email if ok else AuthMe.last_error
+	_note = "Logged in as " + AuthMe.email if ok else AuthMe.last_error
 	_refresh()
 
 
 func _host_match() -> void:
 	if AuthFlag.on() and not AuthMe.logged_in():
-		_line.text = "Log in first."
+		_note = "Log in first."
 		return
-	_line.text = "Opening room..."
+	_note = "Opening room..."
 	Session.open()
 
 
 func _join_match() -> void:
 	if AuthFlag.on() and not AuthMe.logged_in():
-		_line.text = "Log in first."
+		_note = "Log in first."
 		return
 	var code := _code.text.strip_edges()
 	if code == "":
-		_line.text = "Enter a room code."
+		_note = "Enter a room code."
 		return
-	_line.text = "Joining..."
+	_note = "Joining..."
 	Session.join(code)
 
 
 func _copy_room() -> void:
-	if Session.room == "":
-		return
 	DisplayServer.clipboard_set(Session.room)
-	_line.text = "Copied room code " + Session.room
+	_note = "Room code copied."
 
 
 func _leave_match() -> void:
 	Session.leave()
-	_line.text = "Left the match. Host or join again."
-	_refresh()
+	_note = "Left the match. Host or join again."
+
+
+func _new_match() -> void:
+	_again.visible = false
+	_note = ""
+	Session.start()
+
+
+func _disconnected(reason: Session.Reason, message: String) -> void:
+	if reason == Session.Reason.LEFT:
+		return
+	if reason == Session.Reason.ENDED and MatchDirector.winner != 0:
+		_note = "You win. The enemy heart is destroyed." if MatchDirector.winner == _me else "You lose. Your heart is destroyed."
+		_again.visible = true
+		return
+	_note = message if message != "" else "Disconnected: %s." % str(Session.Reason.find_key(reason)).to_lower().replace("_", " ")
+	# A lost or refused match leaves this machine offline. Go back to the solo table.
+	Session.start()
 
 
 func _refresh() -> void:
@@ -107,29 +134,37 @@ func _refresh() -> void:
 	_host.disabled = not ready
 	_join.disabled = not ready
 	var in_room := Session.room != ""
+	var idle := not in_room and not _again.visible
 	_copy.visible = in_room
 	_leave.visible = in_room
-	_host.visible = not in_room
-	_join.visible = not in_room
-	_code.visible = not in_room
+	_host.visible = idle
+	_join.visible = idle
+	_code.visible = idle
 
 
 func _process(_delta: float) -> void:
 	_refresh()
+	var player := int(get_node("/root/Purr").status.get("player", 0))
+	if player != 0:
+		_me = player
 	if Session.room != "":
-		var players := Simulated.find_all(Commander).size()
-		if players < 2:
-			_line.text = "Room %s\nGive this code to the other player. Waiting for them to join." % Session.room
+		if _note == "Opening room..." or _note == "Joining...":
+			_note = ""
+		var text := "Room %s\n" % Session.room
+		if Simulated.find_all(Commander).size() < 2:
+			text += "Give this code to the other player. Waiting for them to join."
 		else:
-			_line.text = "Room %s\nOpponent joined. Your base is on the left." % Session.room
-	elif _line.text.begins_with("Room ") or _line.text == "Opening room..." or _line.text == "Joining...":
-		_line.text = "Host a match, or paste a room code and Join."
-	elif _line.text == "":
-		_line.text = "Host a match, or paste a room code and Join."
+			text += "Opponent joined. Your base is on the left."
+		_line.text = text if _note == "" else text + "\n" + _note
+	else:
+		_line.text = PROMPT if _note == "" else _note
 	_help.text = _play_help()
 
 
 func _play_help() -> String:
+	_cross.visible = false
+	if _again.visible:
+		return "The match is over."
 	var commander: Commander = null
 	for c: Commander in Simulated.find_all(Commander):
 		if c.is_owner:
@@ -137,7 +172,8 @@ func _play_help() -> String:
 	if commander == null:
 		return "Waiting for the match to start."
 	if commander.mode == 2:
-		return "Spectator lock %.1fs. You cannot act until it ends." % commander.spectator_left
+		return "Your soldier died. You can act again in %.1fs." % commander.spectator_left
 	if commander.mode == 1:
-		return "Possessed. WASD move. F mine metal or scoop oil. R deliver at your base. C strike. Hold left click to fire the bow. Q hop to another soldier. Esc return to table view."
-	return "Table view. Your base is on the left. Aim at your blue or red soldier and press E to possess. Right click looks around. Arrow keys pan."
+		_cross.visible = true
+		return "Carrying metal %d, oil %d. WASD move, mouse look, right click frees the cursor. F gather metal or oil. R deliver at your base. C strike. Hold and release left click to fire the bow. Aim at another soldier and press Q to hop. Esc returns to the table." % [commander.carry_metal, commander.carry_oil]
+	return "Table view. Point at one of your %s soldiers and press E to possess it. A and D or the arrow keys slide the view." % ("blue" if commander.slot == 0 else "red")

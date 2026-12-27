@@ -49,11 +49,14 @@ func _step(delta: float, input: PlayInput) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	move_and_slide()
+	# The casing walls: nothing walks off the table.
+	position.x = clampf(position.x, -Rules.TABLE_HX + 0.3, Rules.TABLE_HX - 0.3)
+	position.z = clampf(position.z, -Rules.TABLE_HZ + 0.3, Rules.TABLE_HZ - 0.3)
 	grounded = is_on_floor()
 	quaternion = facing
 
 
 func _process(_delta: float) -> void:
-	var glow := get_node_or_null("Glow") as MeshInstance3D
+	var glow := get_node_or_null("Glow") as Node3D
 	if glow:
 		glow.visible = glowing
