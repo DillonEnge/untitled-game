@@ -1,0 +1,2 @@
+# Cable from heart toward the player side. Z-up meters.
+cable = box(0.08, 1.6, 0.08, at=(0, 0.8, 0.9))

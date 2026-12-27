@@ -1,0 +1,2 @@
+# Floating focus head. Z-up meters.
+head = box(0.35, 0.28, 0.35, at=(0, 0, 0))

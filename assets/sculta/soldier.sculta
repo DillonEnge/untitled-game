@@ -1,0 +1,2 @@
+# Placeholder soldier body. Z-up meters.
+soldier = box(0.45, 0.45, 1.2, at=(0, 0, 0.6))

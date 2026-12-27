@@ -1,0 +1,2 @@
+# Metal deposit. Z-up meters.
+deposit = box(0.8, 0.8, 0.5, at=(0, 0, 0.25))

@@ -1,0 +1,2 @@
+# Convert / refine machine. Z-up meters.
+machine = box(1.2, 1.2, 1.0, at=(0, 0, 0.5))
