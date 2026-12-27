@@ -10,18 +10,19 @@ var _join: Button
 
 func _ready() -> void:
 	_line = Label.new()
-	_email = LineEdit.new()
-	_password = LineEdit.new()
 	_code = LineEdit.new()
 	var box := VBoxContainer.new()
 	add_child(box)
 	box.add_child(_line)
-	_email.placeholder_text = "Email"
-	box.add_child(_email)
-	_password.placeholder_text = "Password"
-	_password.secret = true
-	box.add_child(_password)
-	_button(box, "Log in", _login)
+	if AuthFlag.on():
+		_email = LineEdit.new()
+		_password = LineEdit.new()
+		_email.placeholder_text = "Email"
+		box.add_child(_email)
+		_password.placeholder_text = "Password"
+		_password.secret = true
+		box.add_child(_password)
+		_button(box, "Log in", _login)
 	_code.placeholder_text = "Room code"
 	box.add_child(_code)
 	_host = _button(box, "Host", _host_match)
@@ -48,21 +49,21 @@ func _login() -> void:
 
 
 func _host_match() -> void:
-	if not AuthMe.logged_in():
+	if AuthFlag.on() and not AuthMe.logged_in():
 		_line.text = "Log in first."
 		return
 	Session.open()
 
 
 func _join_match() -> void:
-	if not AuthMe.logged_in():
+	if AuthFlag.on() and not AuthMe.logged_in():
 		_line.text = "Log in first."
 		return
 	Session.join(_code.text.strip_edges())
 
 
 func _refresh() -> void:
-	var ready := AuthMe.logged_in()
+	var ready := not AuthFlag.on() or AuthMe.logged_in()
 	_host.disabled = not ready
 	_join.disabled = not ready
 
@@ -70,5 +71,5 @@ func _refresh() -> void:
 func _process(_delta: float) -> void:
 	if Session.room != "":
 		_line.text = "Room: " + Session.room
-	elif AuthMe.logged_in() and _line.text.begins_with("Room:"):
+	elif AuthFlag.on() and AuthMe.logged_in() and _line.text.begins_with("Room:"):
 		_line.text = "Logged in as " + AuthMe.email

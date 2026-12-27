@@ -76,7 +76,10 @@ func _process(_delta: float) -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		lines.append("head s%d aim %.1f %.1f stowed %s" % [head.slot, head.aim.x, head.aim.z, str(head.stowed)])
 	lines.append("weather %d left %.1f move x%.2f" % [weather, weather_left, rain_slow])
-	lines.append("auth %s %s" % [AuthMe.email if AuthMe.logged_in() else "none", "in" if AuthMe.logged_in() else "out"])
+	if AuthFlag.on():
+		lines.append("auth %s %s" % [AuthMe.email if AuthMe.logged_in() else "none", "in" if AuthMe.logged_in() else "out"])
+	else:
+		lines.append("auth off")
 	_label.text = "\n".join(lines)
 
 

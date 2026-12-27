@@ -35,7 +35,7 @@ func _run() -> void:
 		await process_frame
 	print("HOST_READY")
 	var client := OS.create_process(OS.get_executable_path(), ["--headless", "--path",
-		ProjectSettings.globalize_path("res://"), "--script", "res://tests/client_heads.gd"])
+		ProjectSettings.globalize_path("res://"), "--script", "res://tests/client_heads.gd", "--", "--auth"])
 	var deadline := Time.get_ticks_msec() + 30000
 	var saw_heads := false
 	while OS.is_process_running(client) and Time.get_ticks_msec() < deadline:

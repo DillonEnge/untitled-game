@@ -11,6 +11,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check(AuthFlag.on(), "stage 8 runs with --auth")
 	_check(str(ProjectSettings.get_setting("cheetah/authenticator", "")) == "res://auth_me_authenticator.gd", "auth-me is the match authenticator")
 	_check(int(ProjectSettings.get_setting("cheetah/hosting_mode", 1)) == 0, "hosting mode is player hosted")
 	_check(FileAccess.file_exists("res://auth_me.gd"), "auth-me client exists")
@@ -52,7 +53,7 @@ func _run() -> void:
 	_check(true, "authenticated host opens a room")
 	OS.set_environment("AUTH_TEST_PORT", str(PORT))
 	var denied := OS.create_process(OS.get_executable_path(), ["--headless", "--path",
-		ProjectSettings.globalize_path("res://"), "--script", "res://tests/join_denied.gd"])
+		ProjectSettings.globalize_path("res://"), "--script", "res://tests/join_denied.gd", "--", "--auth"])
 	var deny_deadline := Time.get_ticks_msec() + 20000
 	while OS.is_process_running(denied) and Time.get_ticks_msec() < deny_deadline:
 		await process_frame
@@ -62,7 +63,7 @@ func _run() -> void:
 	else:
 		_check(OS.get_process_exit_code(denied) == 0, "unauthenticated join is denied")
 	var client := OS.create_process(OS.get_executable_path(), ["--headless", "--path",
-		ProjectSettings.globalize_path("res://"), "--script", "res://tests/client_heads.gd"])
+		ProjectSettings.globalize_path("res://"), "--script", "res://tests/client_heads.gd", "--", "--auth"])
 	var join_deadline := Time.get_ticks_msec() + 30000
 	var saw_heads := false
 	while OS.is_process_running(client) and Time.get_ticks_msec() < join_deadline:

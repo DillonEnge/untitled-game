@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.4", "Forward Plus")
 
 [autoload]
 
+AuthFlagBoot="*res://auth_flag.gd"
 Purr="*res://addons/purr/runtime/purr_runner.gd"
 
 [editor_plugins]
