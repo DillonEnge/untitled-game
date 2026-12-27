@@ -50,9 +50,15 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Compress-Archive -Path "builds\windows\*" -DestinationPath "builds\OilAndIron-windows-x64-v0.1.0.zip" -Force
+          $version = "v0.1.1"
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") {
+            $version = $env:GITHUB_REF_NAME
+          }
+          $zip = "OilAndIron-windows-x64-$version.zip"
+          Compress-Archive -Path "builds\windows\*" -DestinationPath "builds\$zip" -Force
+          Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_ZIP=builds/$zip"
 
       - uses: actions/upload-artifact@v4
         with:
           name: OilAndIron-windows-x64
-          path: builds/OilAndIron-windows-x64-v0.1.0.zip
+          path: ${{ env.WINDOWS_ZIP }}
