@@ -4,7 +4,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 sculta="$root/tools/sculta/sculta"
 src="$root/assets/sculta"
 for name in table glass base soldier head deposit river machine heart heart_box cable dome missile rain; do
-  "$sculta" eval --scene --out "/tmp/${name}_z.glb" "$src/${name}.sculta"
-  "$sculta" convert --from-up z --to-up y "/tmp/${name}_z.glb" -o "$src/${name}.glb"
+  # Sculta's GLB export is already Y-up. Converting again lays every mesh on its side.
+  "$sculta" eval --scene --out "$src/${name}.glb" "$src/${name}.sculta"
 done
 echo "SCULTA ASSETS OK"

@@ -1,4 +1,4 @@
 # Glass box around the cyber heart. Z-up meters.
 _outer = box(1.2, 1.2, 1.4, at=(0, 0, 0.9))
-_inner = box(1.0, 1.0, 1.3, at=(0, 0, 0.95))
+_inner = box(1.0, 1.0, 1.2, at=(0, 0, 0.9))
 heart_box = _outer | cut(_inner)

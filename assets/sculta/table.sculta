@@ -1,2 +1,2 @@
-# Rectangle tabletop slab. Z-up meters. Convert to Y-up on export.
+# Rectangle tabletop slab. Z-up meters. Exported Y-up.
 table = box(24, 14, 0.4, at=(0, 0, -0.2))

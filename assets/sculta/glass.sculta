@@ -1,4 +1,4 @@
-# Hollow glass casing over the table. View-only. Z-up meters.
+# Glass casing over the table: four walls and a lid, open below. View-only. Z-up meters.
 _outer = box(24.8, 14.8, 4.2, at=(0, 0, 2.1))
-_inner = box(24.4, 14.4, 4.4, at=(0, 0, 2.2))
+_inner = box(24.4, 14.4, 4.4, at=(0, 0, 1.8))
 glass = _outer | cut(_inner)
