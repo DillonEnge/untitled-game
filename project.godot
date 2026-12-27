@@ -18,3 +18,7 @@ Purr="*res://addons/purr/runtime/purr_runner.gd"
 
 enabled=PackedStringArray("res://addons/purr/plugin.cfg")
 
+[cheetah]
+
+authenticator="res://auth_me_authenticator.gd"
+hosting_mode=0
