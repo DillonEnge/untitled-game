@@ -13,41 +13,44 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Godot 4.8 and export templates
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/templates" "$APPDATA/Godot/export_templates/4.8.stable"
-          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
-            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip"
-          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" \
-            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
-          tar -xf "$RUNNER_TEMP/godot.zip" -C "$RUNNER_TEMP/godot"
-          tar -xf "$RUNNER_TEMP/templates.tpz" -C "$RUNNER_TEMP/templates"
-          cp "$RUNNER_TEMP/templates/templates/"* "$APPDATA/Godot/export_templates/4.8.stable/"
-          GODOT=$(find "$RUNNER_TEMP/godot" -name "Godot_v4.8-stable_win64_console.exe" | head -n 1)
-          if [ -z "$GODOT" ]; then
-            GODOT=$(find "$RUNNER_TEMP/godot" -name "Godot_v4.8-stable_win64.exe" | head -n 1)
-          fi
-          test -n "$GODOT"
-          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+          $ErrorActionPreference = "Stop"
+          $godotDir = Join-Path $env:RUNNER_TEMP "godot"
+          $extractDir = Join-Path $env:RUNNER_TEMP "templates"
+          $templatesDir = Join-Path $env:APPDATA "Godot\export_templates\4.8.stable"
+          New-Item -ItemType Directory -Force -Path $godotDir, $extractDir, $templatesDir | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip" -OutFile (Join-Path $env:RUNNER_TEMP "godot.zip")
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -OutFile (Join-Path $env:RUNNER_TEMP "templates.zip")
+          Expand-Archive -Path (Join-Path $env:RUNNER_TEMP "godot.zip") -DestinationPath $godotDir -Force
+          Expand-Archive -Path (Join-Path $env:RUNNER_TEMP "templates.zip") -DestinationPath $extractDir -Force
+          Copy-Item -Path (Join-Path $extractDir "templates\*") -Destination $templatesDir -Force
+          $godot = Get-ChildItem -Path $godotDir -Recurse -Filter "Godot_v4.8-stable_win64_console.exe" | Select-Object -First 1
+          if (-not $godot) {
+            $godot = Get-ChildItem -Path $godotDir -Recurse -Filter "Godot_v4.8-stable_win64.exe" | Select-Object -First 1
+          }
+          if (-not $godot) { throw "Godot executable not found" }
+          Add-Content -Path $env:GITHUB_ENV -Value "GODOT=$($godot.FullName)"
 
       - name: Import and export Windows build
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          mkdir -p builds/windows
-          "$GODOT" --headless --path . --import
-          "$GODOT" --headless --path . --script res://tests/build_game.gd
-          "$GODOT" --headless --path . --export-release "Windows Desktop" "builds/windows/OilAndIron.exe"
-          test -f builds/windows/OilAndIron.exe
-          test -d builds/windows/purr
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "builds\windows" | Out-Null
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
+          & $env:GODOT --headless --path . --script res://tests/build_game.gd
+          if ($LASTEXITCODE -ne 0) { throw "Simulation build failed: $LASTEXITCODE" }
+          & $env:GODOT --headless --path . --export-release "Windows Desktop" "builds/windows/OilAndIron.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Windows export failed: $LASTEXITCODE" }
+          if (-not (Test-Path "builds\windows\OilAndIron.exe")) { throw "OilAndIron.exe missing" }
+          if (-not (Test-Path "builds\windows\purr")) { throw "purr export folder missing" }
 
       - name: Pack Windows build
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          cd builds/windows
-          powershell -Command "Compress-Archive -Path * -DestinationPath ../OilAndIron-windows-x64-v0.1.0.zip -Force"
+          $ErrorActionPreference = "Stop"
+          Compress-Archive -Path "builds\windows\*" -DestinationPath "builds\OilAndIron-windows-x64-v0.1.0.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
