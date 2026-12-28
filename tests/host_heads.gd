@@ -1,21 +1,11 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 
 const PORT := 47123
 
 
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
-
-
 func _run() -> void:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 1:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return
-		await process_frame
+	if not await _boot():
+		return
 	if not await AuthMe.log_in(AuthMe._value("AUTH_TEST_EMAIL"), AuthMe._value("AUTH_TEST_PASSWORD")):
 		printerr("Host login failed: ", AuthMe.last_error)
 		quit(1)

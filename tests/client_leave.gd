@@ -1,14 +1,9 @@
-extends SceneTree
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
+extends "res://tests/harness.gd"
 
 
 func _run() -> void:
-	while current_scene == null or Match.tick < 1:
-		await process_frame
+	if not await _boot():
+		return
 	var purr := root.get_node("Purr")
 	purr.bind_address = "127.0.0.1"
 	purr.godot_network = true

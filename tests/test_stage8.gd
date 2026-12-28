@@ -1,13 +1,6 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 
 const PORT := 47124
-
-var failed := false
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -74,22 +67,4 @@ func _run() -> void:
 		_check(false, "authenticated join enters the match")
 	else:
 		_check(OS.get_process_exit_code(client) == 0 and saw_heads, "authenticated join enters the match")
-	if not failed:
-		print("STAGE8 PASS")
-	quit(1 if failed else 0)
-
-
-func _boot() -> bool:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 1:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return false
-		await process_frame
-	return true
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok
+	_finish("STAGE8")

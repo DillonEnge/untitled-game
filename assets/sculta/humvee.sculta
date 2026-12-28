@@ -1,0 +1,2 @@
+# Placeholder humvee. Z-up meters. Fits the 4 m bridge deck.
+humvee = box(1.2, 2.4, 1.4, at=(0, 0, 0.7))

@@ -14,6 +14,7 @@ var fire := false
 var plan := false
 var pipe := false
 var mortar := false
+var trench := false
 var order := false
 
 

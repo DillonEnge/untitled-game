@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://battlefield/building.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/building.glb" id="2"]
@@ -35,6 +35,9 @@ size = Vector3(0.4, 1.05, 1.4)
 
 [sub_resource type="BoxShape3D" id="SideTop"]
 size = Vector3(0.4, 2.55, 1.4)
+
+[sub_resource type="BoxShape3D" id="Roof"]
+size = Vector3(8, 0.4, 6)
 
 [node name="Building" type="AnimatableBody3D"]
 collision_layer = 1
@@ -100,5 +103,9 @@ shape = SubResource("SideSill")
 [node name="LeftTop" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 3.225, 0)
 shape = SubResource("SideTop")
+
+[node name="Roof" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
+shape = SubResource("Roof")
 
 [node name="Model" parent="." instance=ExtResource("2")]

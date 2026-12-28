@@ -134,8 +134,16 @@ func _build() -> void:
 	var forge_row := HBoxContainer.new()
 	forge_row.add_theme_constant_override("separation", int(8 * _scale))
 	forge_box.add_child(forge_row)
-	_button(forge_row, "Worker", _order_worker)
-	_button(forge_row, "Soldier", _order_soldier)
+	_button(forge_row, "Worker", _order_unit.bind("W"))
+	_button(forge_row, "Soldier", _order_unit.bind("S"))
+	_button(forge_row, "Humvee", _order_unit.bind("H"))
+	var rank_row := HBoxContainer.new()
+	rank_row.add_theme_constant_override("separation", int(8 * _scale))
+	forge_box.add_child(rank_row)
+	_button(rank_row, "Bridge", _order_haul.bind("B"))
+	_button(rank_row, "Pipe", _order_haul.bind("P"))
+	_button(rank_row, "Mortar", _order_haul.bind("M"))
+	_button(rank_row, "Trench", _order_haul.bind("T"))
 
 	_cross = Label.new()
 	_cross.text = "+"
@@ -486,19 +494,22 @@ func _refresh_forge() -> void:
 	var oil := 0
 	var fuel := 0
 	var queued := ""
+	var rank := "BPMT"
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		metal = int(director.metal_bank.get(commander.slot, 0))
 		oil = int(director.oil_bank.get(commander.slot, 0))
 		fuel = int(director.fuel_bank.get(commander.slot, 0))
 		queued = str(director.forge_queue.get(commander.slot, ""))
+		rank = director.haul_order(commander.slot)
 	var names := ""
 	for i in queued.length():
-		names += ("Worker" if queued.substr(i, 1) == "W" else "Soldier")
+		var kind := queued.substr(i, 1)
+		names += "Worker" if kind == "W" else ("Humvee" if kind == "H" else "Soldier")
 		if i + 1 < queued.length():
 			names += ", "
 	if names == "":
 		names = "empty"
-	_forge_line.text = "Bank metal %d  oil %d  fuel %d\nQueue %s" % [metal, oil, fuel, names]
+	_forge_line.text = "Bank metal %d  oil %d  fuel %d\nQueue %s\nHaul %s" % [metal, oil, fuel, names, rank]
 	var view := get_viewport().get_visible_rect().size
 	_forge.position = Vector2(12 * _scale, _lobby.position.y + _lobby.size.y + 8 * _scale)
 	_forge.size = Vector2.ZERO
@@ -506,16 +517,16 @@ func _refresh_forge() -> void:
 		_forge.position.y = maxf(8 * _scale, view.y - _forge.size.y - 48 * _scale)
 
 
-func _order_worker() -> void:
+func _order_unit(kind: String) -> void:
 	for commander: Commander in Simulated.find_all(Commander):
 		if commander.is_owner:
-			Simulated.send_command(commander.order_worker, [])
+			Simulated.send_command(commander.order_unit, [kind])
 
 
-func _order_soldier() -> void:
+func _order_haul(kind: String) -> void:
 	for commander: Commander in Simulated.find_all(Commander):
 		if commander.is_owner:
-			Simulated.send_command(commander.order_soldier, [])
+			Simulated.send_command(commander.order_haul, [kind])
 
 
 func _match_status() -> String:
@@ -525,11 +536,15 @@ func _match_status() -> String:
 			slot = commander.slot
 	var yours := -1
 	var theirs := -1
+	var your_glass := 0
+	var their_glass := 0
 	for heart: Heart in Simulated.find_all(Heart):
 		if heart.slot == slot:
 			yours = heart.hp
+			your_glass = heart.glass_hp
 		else:
 			theirs = heart.hp
+			their_glass = heart.glass_hp
 	if yours < 0:
 		return ""
 	var weather := "Clear"
@@ -539,6 +554,8 @@ func _match_status() -> String:
 	for commander: Commander in Simulated.find_all(Commander):
 		if commander.is_owner and commander.mode == Commander.Mode.POSSESSED:
 			carry = "   Metal %d  Oil %d" % [commander.carry_metal, commander.carry_oil]
+	if your_glass > 0 or their_glass > 0:
+		return "Heart %d/%d    Enemy %d/%d    %s%s" % [yours, your_glass, theirs, their_glass, weather, carry]
 	return "Heart %d    Enemy %d    %s%s" % [yours, theirs, weather, carry]
 
 
@@ -573,12 +590,18 @@ func _play_help() -> String:
 			return "Tap the oil river to place the bridge."
 		if get_parent().get_node("TouchPad").held["pipe"]:
 			return "Tap your river bank to place the pipe."
+		if commander.aiming:
+			return "Move the reticle onto enemy ground and tap to lock the mortar aim."
 		if get_parent().get_node("TouchPad").held["mortar"]:
-			return "Tap your bank to place the mortar, or tap the table to fire a crewed mortar."
+			return "Tap your bank to place the mortar. A built mortar aims on the Mortar button."
+		if get_parent().get_node("TouchPad").held["trench"]:
+			return "Tap your bank to place the trench."
 		if get_parent().get_node("TouchPad").held["order"]:
 			return "Tap a soldier to select it, then tap ground to move or an enemy to attack."
-		return "Tap a %s soldier. Order, then tap. Mortar, Pipe, or Bridge plans. Drag to look." % ("blue" if commander.slot == 0 else "red")
-	return "Point at a %s soldier and press E. Click a soldier, then ground, an enemy, or a mortar. B bridge. P pipe. M plans or fires a mortar. Forge queues a unit. Drag or WASD to look." % ("blue" if commander.slot == 0 else "red")
+		return "Tap a %s soldier. Order, then tap. Mortar, Pipe, Bridge, or Trench plans. Drag to look." % ("blue" if commander.slot == 0 else "red")
+	if commander.aiming:
+		return "Move the reticle onto enemy ground and click to lock the mortar aim."
+	return "Point at a %s soldier and press E. Click a soldier, then ground, an enemy, a mortar, or a humvee. Click a driven humvee, then ground. Click it again to leave. B bridge. P pipe. M mortar. T trench. Forge queues a unit. Drag or WASD to look." % ("blue" if commander.slot == 0 else "red")
 
 
 func _touching() -> bool:

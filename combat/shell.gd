@@ -35,6 +35,12 @@ func blast() -> void:
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.position.distance_to(at) <= Rules.SHELL_RADIUS:
 			soldier.apply_hurt(Rules.SHELL_SOLDIER)
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot != slot and worker.position.distance_to(at) <= Rules.SHELL_RADIUS:
+			worker.apply_hurt(Rules.SHELL_SOLDIER)
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.slot != slot and humvee.position.distance_to(at) <= Rules.SHELL_RADIUS:
+			humvee.hurt(Rules.SHELL_HEAVY)
 	for machine: Machine in Simulated.find_all(Machine):
 		if machine.slot != slot and machine.position.distance_to(at) <= Rules.SHELL_RADIUS:
 			machine.hurt(Rules.SHELL_HEAVY)
@@ -56,6 +62,3 @@ func blast() -> void:
 	for tree: BoardTree in Simulated.find_all(BoardTree):
 		if tree.position.distance_to(at) <= Rules.SHELL_RADIUS + 2.0:
 			tree.queue_free()
-	for trench: Trench in Simulated.find_all(Trench):
-		if trench.position.distance_to(at) <= Rules.SHELL_RADIUS + 5.0:
-			trench.queue_free()

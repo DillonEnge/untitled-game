@@ -1,36 +1,20 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 
 # Watches the flight from the table into a soldier, and from one soldier into another.
 # On a drawn frame the camera may turn and move this much at most: anything more is a cut.
 const TURN_PER_FRAME := 0.12
 
-var failed := false
-var me: Commander
-var director: MatchDirector
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
-
 
 func _run() -> void:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 20:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return
-		await process_frame
-	me = Simulated.find_all(Commander)[0]
-	director = Simulated.find_all(MatchDirector)[0]
+	if not await _boot():
+		return
 	var menu := current_scene.get_node("Menu")
 	var mine := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot)
 	var first: Soldier = mine[0]
 	var second: Soldier = mine[1]
 
 	# Cancel on the way in.
-	Simulated.send_command(me.possess, [first])
+	await _possess(first)
 	await _ticks(10)
 	_check(me.mode == Commander.Mode.POSSESSING and first.owner_id == 0, "the soldier does not obey during the flight")
 	_check(not (menu.get("_cross") as Label).visible, "there is no crosshair during the flight")
@@ -47,7 +31,7 @@ func _run() -> void:
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s.team_slot == me.slot and s != first and s != second:
 			extra = s
-	Simulated.send_command(me.possess, [extra])
+	await _possess(extra)
 	await _ticks(10)
 	Simulated.send_command(director.debug_kill, [extra])
 	await _ticks(6)
@@ -55,10 +39,12 @@ func _run() -> void:
 
 	# All the way in, with walk and fire held the whole time.
 	var stood := first.position
+	await _aim_at(first)
+	_key(KEY_E, true)
 	_key(KEY_W, true)
 	_mouse(true)
-	Simulated.send_command(me.possess, [first])
 	await _fly("table to soldier", first)
+	_key(KEY_E, false)
 	_check(first.position.distance_to(stood) < 0.3, "the soldier stands still during the flight")
 	_key(KEY_W, false)
 	_mouse(false)
@@ -67,25 +53,25 @@ func _run() -> void:
 
 	second.quaternion = Quaternion(Vector3.UP, -PI * 0.5)
 	var kept := second.quaternion
-	Simulated.send_command(me.hop, [second])
+	await _aim_at(second)
+	_key(KEY_Q, true)
 	await _fly("soldier to soldier", second)
+	_key(KEY_Q, false)
 	_check(first.owner_id == 0 and first.possessed_by == 0, "a hop lets go of the old soldier")
 	_check(second.quaternion.is_equal_approx(kept), "a hop leaves the new soldier facing the way it was")
 	_look_at(FocusHead.seat(me.slot))
 	await _ticks(4)
-	await _tap(KEY_Q)
+	await _press(KEY_Q)
 	_check(me.mode == Commander.Mode.LEAVING, "hopping at your head starts the flight back to the table")
 	await _fly_back("soldier to table")
 	_check(me.mode == Commander.Mode.TABLE and me.possessed == null, "the flight back lands on the table")
-	Simulated.send_command(me.possess, [second])
+	await _possess(second)
 	await _ticks(4)
 	await _land()
 	Simulated.send_command(director.debug_kill, [second])
 	await _ticks(6)
 	_check(me.mode == Commander.Mode.SPECTATING, "dying under control still costs the lockout")
-	if not failed:
-		print("POSSESS PASS")
-	quit(1 if failed else 0)
+	_finish("POSSESS")
 
 
 # Follows the camera every frame from the view it has now until a few frames after it lands.
@@ -168,53 +154,3 @@ func _fly_back(what: String) -> void:
 	_check(landing < 0.1, "%s: the landing is not a cut" % what)
 	_check(not backward, "%s: the camera only gets closer to the seat" % what)
 	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Rules.CAM_FOV), "%s: it ends at the seat" % what)
-
-
-func _look_at(at: Vector3) -> void:
-	var rig := current_scene.get_node("MacroRig")
-	var dir := root.get_camera_3d().global_position.direction_to(at)
-	rig.set("_yaw", atan2(-dir.x, -dir.z))
-	rig.set("_pitch", clampf(asin(dir.y), -1.2, 1.4))
-
-
-func _tap(key: Key) -> void:
-	_key(key, true)
-	await _ticks(6)
-	_key(key, false)
-	await _ticks(6)
-
-
-func _land() -> void:
-	var deadline := Time.get_ticks_msec() + 10000
-	while me.mode == Commander.Mode.POSSESSING and Time.get_ticks_msec() < deadline:
-		await process_frame
-	await process_frame
-
-
-func _mouse(pressed: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = pressed
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func _key(key: Key, pressed: bool) -> void:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.physical_keycode = key
-	event.pressed = pressed
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func _ticks(count: int) -> void:
-	var until := Match.tick + count
-	var deadline := Time.get_ticks_msec() + 10000
-	while Match.tick < until and Time.get_ticks_msec() < deadline:
-		await process_frame
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok

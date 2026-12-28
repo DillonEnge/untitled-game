@@ -1,30 +1,31 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 
-# More metal on each bank, trenches and smoke that hide, and a mortar the dome can shoot down.
-var failed := false
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
+# More metal on each bank, trenches that hide, and a mortar the dome can shoot down.
 
 
 func _run() -> void:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 20:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return
-		await process_frame
-	var me: Commander = Simulated.find_all(Commander)[0]
-	var director: MatchDirector = Simulated.find_all(MatchDirector)[0]
+	if not await _boot():
+		return
 	var rules: Rules = Simulated.find_all(Rules)[0]
 	var bank_metal := 0
+	var near_d := 1000.0
+	var far_d := -1.0
+	var near_left := 0
+	var far_left := 0
 	for deposit: Deposit in Simulated.find_all(Deposit):
+		_check(deposit.remaining == rules.deposit_metal(deposit.position), "deposit metal follows distance from base")
+		_check(deposit.remaining >= Rules.DEPOSIT_NEAR, "a deposit holds a lot more metal")
 		if deposit.position.x > 0.0:
 			bank_metal += deposit.remaining
-	_check(bank_metal == Rules.DEPOSIT_COUNT / 2 * Rules.DEPOSIT_METAL, "each bank holds more than one bridge of metal")
+			var dist := deposit.position.distance_to(Vector3(Rules.BASE_X, 0.0, 0.0))
+			if dist < near_d:
+				near_d = dist
+				near_left = deposit.remaining
+			if dist > far_d:
+				far_d = dist
+				far_left = deposit.remaining
+	_check(bank_metal > Rules.BRIDGE_COST, "each bank holds more than one bridge of metal")
+	_check(far_d <= near_d or far_left > near_left, "a deposit farther from base holds more metal")
 	_check(Simulated.find_all(Trench).size() == 4, "four trenches stand on the table")
 	_check(Simulated.find_all(Mortar).is_empty(), "no mortar stands until one is planned")
 
@@ -35,8 +36,8 @@ func _run() -> void:
 			break
 	var trench: Trench = Simulated.find_all(Trench)[0]
 	var beside := trench.position + Vector3(7.0, 0.05, 0.0)
-	Simulated.send_command(me.possess, [soldier])
-	await _land(me)
+	await _possess(soldier)
+	await _land()
 	Simulated.send_command(director.debug_teleport, [soldier, beside])
 	await _ticks(6)
 	var start := soldier.position
@@ -47,23 +48,10 @@ func _run() -> void:
 	_check(soldier.position.x > trench.position.x + 4.5, "a soldier cannot walk through a trench")
 	_check(soldier.position.distance_to(start) > 0.2, "the soldier did move before the trench stopped it")
 
-	Simulated.send_command(director.debug_spawn_soldier, [1 - me.slot])
-	await _ticks(6)
-	var foe: Soldier = null
-	for s: Soldier in Simulated.find_all(Soldier):
-		if s.team_slot != me.slot:
-			foe = s
-			break
-	_check(foe != null, "an enemy soldier stands on the table")
-	var enemy_base := Vector3(-Rules.BASE_X if me.slot == 0 else Rules.BASE_X, 0.05, 0.0)
-	Simulated.send_command(director.debug_teleport, [foe, enemy_base])
-	await _ticks(8)
-	_check(not foe.visible, "smoke hides an enemy standing on the smoked base")
-	_check(rules.blocker(FocusHead.seat(me.slot), enemy_base + Vector3(0.0, 0.6, 0.0)) == "smoke", "the line into the enemy base meets the smoke")
-
 	var building: Building = Simulated.find_all(Building)[0]
 	var before := Simulated.find_all(Building).size()
 	Simulated.send_command(director.debug_plant_mortar, [me.slot])
+	Simulated.send_command(director.debug_store, [me.slot, 4, 0])
 	await _ticks(6)
 	Simulated.send_command(director.debug_fire_mortar, [me.slot, building.position])
 	await _until_clear()
@@ -76,6 +64,12 @@ func _run() -> void:
 	await _until_clear()
 	_check(Simulated.find_all(BoardTree).size() == trees_before - 1, "a mortar shell knocks a tree down")
 
+	var trenches_before := Simulated.find_all(Trench).size()
+	await _reload(me.slot)
+	Simulated.send_command(director.debug_fire_mortar, [me.slot, trench.position])
+	await _until_clear()
+	_check(Simulated.find_all(Trench).size() == trenches_before and is_instance_valid(trench), "a mortar shell does not destroy a trench")
+
 	var dome: Dome = null
 	for piece: Dome in Simulated.find_all(Dome):
 		if piece.slot != me.slot:
@@ -86,32 +80,13 @@ func _run() -> void:
 		if piece.slot != me.slot:
 			heart = piece
 	var hp := heart.hp
+	var glass := heart.glass_hp
 	await _reload(me.slot)
 	Simulated.send_command(director.debug_fire_mortar, [me.slot, dome.position])
 	await _until_clear()
 	_check(dome.ammo == ammo - 1 and dome.intercepts >= 1, "the dome shoots a mortar shell down")
-	_check(heart.hp == hp, "an intercepted shell does not reach the heart")
-	if not failed:
-		print("ARMS PASS")
-	quit(1 if failed else 0)
-
-
-func _land(commander: Commander) -> void:
-	var deadline := Time.get_ticks_msec() + 10000
-	while commander.mode != Commander.Mode.POSSESSING and commander.mode != Commander.Mode.POSSESSED and Time.get_ticks_msec() < deadline:
-		await process_frame
-	while commander.mode == Commander.Mode.POSSESSING and Time.get_ticks_msec() < deadline:
-		await process_frame
-	await process_frame
-
-
-func _key(key: Key, pressed: bool) -> void:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.physical_keycode = key
-	event.pressed = pressed
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
+	_check(heart.hp == hp and heart.glass_hp == glass, "an intercepted shell does not reach the heart")
+	_finish("ARMS")
 
 
 func _until_clear() -> void:
@@ -132,15 +107,3 @@ func _reload(slot: int) -> void:
 		if ready:
 			return
 		await process_frame
-
-
-func _ticks(count: int) -> void:
-	var until := Match.tick + count
-	var deadline := Time.get_ticks_msec() + 15000
-	while Match.tick < until and Time.get_ticks_msec() < deadline:
-		await process_frame
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok

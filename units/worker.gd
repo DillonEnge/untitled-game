@@ -2,14 +2,15 @@ class_name Worker
 extends SimulatedCharacterBody3D
 
 # IDLE picks ore. TO_ORE walks there. MINING takes one metal. TO_BANK carries it home.
-# TO_PIPE and TO_BRIDGE carry metal to an unfinished structure of this side.
-enum Job { IDLE, TO_ORE, MINING, TO_BANK, TO_PIPE, TO_BRIDGE, TO_MORTAR }
+# TO_PIPE, TO_BRIDGE, TO_MORTAR, and TO_TRENCH carry metal to an unfinished structure of this side.
+enum Job { IDLE, TO_ORE, MINING, TO_BANK, TO_PIPE, TO_BRIDGE, TO_MORTAR, TO_TRENCH }
 
 var hp := 3
 var team_slot := 0
 var job: Job = Job.IDLE
 var carry_metal := 0
 var ore: Deposit
+var pile: Pickup
 
 
 func apply_hurt(amount: int) -> void:
@@ -37,6 +38,18 @@ func _step(delta: float, _input: PlayInput) -> void:
 			pick_ore()
 			stand(delta)
 		Job.TO_ORE:
+			if pile != null:
+				if not is_instance_valid(pile) or pile.metal <= 0:
+					pile = null
+					change_job(Job.IDLE)
+					stand(delta)
+					return
+				if flat(pile.position) <= Rules.MINE_RANGE:
+					change_job(Job.MINING)
+					stand(delta)
+					return
+				walk_to(pile.position, delta)
+				return
 			if ore == null or not is_instance_valid(ore) or ore.remaining <= 0:
 				ore = null
 				change_job(Job.IDLE)
@@ -48,7 +61,12 @@ func _step(delta: float, _input: PlayInput) -> void:
 				return
 			walk_to(ore.position, delta)
 		Job.MINING:
-			if carry_metal < Rules.CARRY_CAP and ore != null and is_instance_valid(ore) and ore.remaining > 0 and flat(ore.position) <= Rules.MINE_RANGE:
+			if pile != null:
+				if carry_metal < Rules.CARRY_CAP and is_instance_valid(pile) and pile.metal > 0 and flat(pile.position) <= Rules.MINE_RANGE:
+					pile.metal -= 1
+					carry_metal += 1
+				pile = null
+			elif carry_metal < Rules.CARRY_CAP and ore != null and is_instance_valid(ore) and ore.remaining > 0 and flat(ore.position) <= Rules.MINE_RANGE:
 				ore.remaining -= 1
 				carry_metal += 1
 			if carry_metal > 0 and start_haul():
@@ -71,70 +89,85 @@ func _step(delta: float, _input: PlayInput) -> void:
 		Job.TO_PIPE:
 			var pipe := pipe_job()
 			if pipe == null:
-				if carry_metal > 0:
-					change_job(Job.TO_BANK)
+				no_job(delta)
+			elif reached(pipe.near_point(position), Rules.MINE_RANGE, delta):
+				if pipe.built():
+					pipe.patch()
 				else:
-					change_job(Job.IDLE)
-				stand(delta)
-				return
-			var spot := pipe.near_point(position)
-			if flat(spot) <= Rules.MINE_RANGE:
-				lay_pipe(pipe)
-				change_job(Job.IDLE)
-				stand(delta)
-				return
-			walk_to(spot, delta)
+					pipe.add_metal(carry_metal)
+				drop_load()
 		Job.TO_BRIDGE:
 			var bridge := bridge_job()
 			if bridge == null:
-				if carry_metal > 0:
-					change_job(Job.TO_BANK)
-				else:
-					change_job(Job.IDLE)
-				stand(delta)
-				return
-			var bank := bridge_spot(bridge)
-			if flat(bank) <= Rules.MINE_RANGE:
-				lay_bridge(bridge)
-				change_job(Job.IDLE)
-				stand(delta)
-				return
-			walk_to(bank, delta)
+				no_job(delta)
+			elif reached(bridge_spot(bridge), Rules.MINE_RANGE, delta):
+				bridge.add_metal(carry_metal)
+				drop_load()
 		Job.TO_MORTAR:
 			var mortar := mortar_job()
 			if mortar == null:
-				if carry_metal > 0:
-					change_job(Job.TO_BANK)
-				else:
-					change_job(Job.IDLE)
-				stand(delta)
-				return
-			if flat(mortar.position) <= Rules.MINE_RANGE + 1.5:
-				lay_mortar(mortar)
-				change_job(Job.IDLE)
-				stand(delta)
-				return
-			walk_to(mortar.position, delta)
+				no_job(delta)
+			elif reached(mortar.position, Rules.MINE_RANGE + 1.5, delta):
+				mortar.add_metal(carry_metal)
+				drop_load()
+		Job.TO_TRENCH:
+			var trench := trench_job()
+			if trench == null:
+				no_job(delta)
+			elif reached(trench.position, Rules.MINE_RANGE, delta):
+				trench.add_metal(carry_metal)
+				drop_load()
 
 
-# A carried load goes to the nearer unfinished bridge, pipe, or mortar. Ties go to the bridge, then the pipe.
-func start_haul() -> bool:
-	var bridge := bridge_job()
-	var pipe := pipe_job()
-	var mortar := mortar_job()
-	if bridge == null and pipe == null and mortar == null:
+# Someone else finished it, or it is gone: a carried load goes to the bank.
+func no_job(delta: float) -> void:
+	change_job(Job.TO_BANK if carry_metal > 0 else Job.IDLE)
+	stand(delta)
+
+
+# Walks to a spot. True on the step it gets there, and the worker is then free for its next job.
+func reached(at: Vector3, close: float, delta: float) -> bool:
+	if flat(at) > close:
+		walk_to(at, delta)
 		return false
-	var best := Job.TO_BRIDGE
-	var best_d := 10000.0
-	if bridge != null:
-		best_d = flat(bridge_spot(bridge))
-	if pipe != null and (bridge == null or flat(pipe.near_point(position)) < best_d):
-		best = Job.TO_PIPE
-		best_d = flat(pipe.near_point(position))
-	if mortar != null and ((bridge == null and pipe == null) or flat(mortar.position) < best_d):
-		best = Job.TO_MORTAR
-	change_job(best)
+	change_job(Job.IDLE)
+	stand(delta)
 	return true
+
+
+func drop_load() -> void:
+	carry_metal = 0
+	ore = null
+	pile = null
+
+
+# A carried load follows the player's haul rank. Default is bridge, pipe, mortar, trench.
+func start_haul() -> bool:
+	var rank := "BPMT"
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		rank = director.haul_order(team_slot)
+	for i in range(rank.length()):
+		var kind := rank.substr(i, 1)
+		if kind == "B" and bridge_job() != null:
+			change_job(Job.TO_BRIDGE)
+			return true
+		if kind == "P" and pipe_job() != null:
+			change_job(Job.TO_PIPE)
+			return true
+		if kind == "M" and mortar_job() != null:
+			change_job(Job.TO_MORTAR)
+			return true
+		if kind == "T" and trench_job() != null:
+			change_job(Job.TO_TRENCH)
+			return true
+	return false
+
+
+func trench_job() -> Trench:
+	for trench: Trench in Simulated.find_all(Trench):
+		if trench.slot == team_slot and not trench.built():
+			return trench
+	return null
 
 
 func mortar_job() -> Mortar:
@@ -142,14 +175,6 @@ func mortar_job() -> Mortar:
 		if mortar.slot == team_slot and not mortar.built() and mortar.hp > 0:
 			return mortar
 	return null
-
-
-func lay_mortar(mortar: Mortar) -> void:
-	if carry_metal <= 0 or mortar == null or not is_instance_valid(mortar) or mortar.built():
-		return
-	mortar.add_metal(carry_metal)
-	carry_metal = 0
-	ore = null
 
 
 func bridge_job() -> Bridge:
@@ -164,14 +189,6 @@ func bridge_spot(bridge: Bridge) -> Vector3:
 	return Vector3(side * (Rules.RIVER_HX + 1.2), 0.0, bridge.position.z)
 
 
-func lay_bridge(bridge: Bridge) -> void:
-	if carry_metal <= 0 or bridge == null or not is_instance_valid(bridge) or bridge.built():
-		return
-	bridge.add_metal(carry_metal)
-	carry_metal = 0
-	ore = null
-
-
 func pipe_job() -> Pipe:
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if pipe.slot == team_slot and pipe.needs() and pipe.hp > 0:
@@ -179,18 +196,24 @@ func pipe_job() -> Pipe:
 	return null
 
 
-func lay_pipe(pipe: Pipe) -> void:
-	if carry_metal <= 0 or pipe == null or not is_instance_valid(pipe):
-		return
-	if not pipe.built():
-		pipe.add_metal(carry_metal)
-	elif pipe.hp < Rules.PIPE_HP:
-		pipe.patch()
-	carry_metal = 0
-	ore = null
-
-
 func pick_ore() -> void:
+	var best_pile: Pickup = null
+	var pile_d := 1000.0
+	for drop: Pickup in Simulated.find_all(Pickup):
+		if drop.metal <= 0:
+			continue
+		if not can_reach(drop.position):
+			continue
+		var d := flat(drop.position)
+		if d < pile_d:
+			pile_d = d
+			best_pile = drop
+	if best_pile != null:
+		pile = best_pile
+		ore = null
+		change_job(Job.TO_ORE)
+		return
+	pile = null
 	var best: Deposit = null
 	var best_d := 1000.0
 	for deposit: Deposit in Simulated.find_all(Deposit):
@@ -222,38 +245,7 @@ func deliver() -> void:
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.store(team_slot, carry_metal, 0)
-	carry_metal = 0
-	ore = null
-
-
-# Straight walks stick on trenches, trees, and buildings. Step aside when the next stride is blocked.
-func detour(goal: Vector3) -> Vector3:
-	var to := Vector3(goal.x - position.x, 0.0, goal.z - position.z)
-	if to.length() < 0.4:
-		return goal
-	var ahead := position + to.normalized() * 1.4
-	if not blocked(ahead):
-		return goal
-	var side := Vector3(-to.z, 0.0, to.x).normalized() * 3.0
-	if not blocked(position + side):
-		return position + side
-	return position - side
-
-
-func blocked(at: Vector3) -> bool:
-	for trench: Trench in Simulated.find_all(Trench):
-		if absf(at.x - trench.position.x) < 5.4 and absf(at.z - trench.position.z) < 1.4:
-			return true
-	for tree: BoardTree in Simulated.find_all(BoardTree):
-		if absf(at.x - tree.position.x) < 2.0 and absf(at.z - tree.position.z) < 2.0:
-			return true
-	for building: Building in Simulated.find_all(Building):
-		if absf(at.x - building.position.x) < 4.4 and absf(at.z - building.position.z) < 3.4:
-			return true
-	for mortar: Mortar in Simulated.find_all(Mortar):
-		if absf(at.x - mortar.position.x) < 1.5 and absf(at.z - mortar.position.z) < 1.5:
-			return true
-	return false
+	drop_load()
 
 
 func flat(at: Vector3) -> float:
@@ -267,15 +259,12 @@ func stand(delta: float) -> void:
 
 
 func walk_to(at: Vector3, delta: float) -> void:
-	var goal := at
-	for rules: Rules in Simulated.find_all(Rules):
-		goal = rules.cross_goal(position, at)
-	goal = detour(goal)
-	var to := Vector3(goal.x - position.x, 0.0, goal.z - position.z)
+	var dest := at
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
-		if rules.weather == Rules.Weather.RAIN:
-			speed *= Rules.RAIN_SLOW
+		dest = rules.way(position, at, 0.4)
+		speed = rules.pace(speed)
+	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
 		var dir := to.normalized()
 		velocity.x = dir.x * speed
@@ -290,32 +279,9 @@ func walk_to(at: Vector3, delta: float) -> void:
 func step_body(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	stay_dry(delta)
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.dry_spot(position)
+		velocity = rules.dry_velocity(position, velocity, delta)
 	move_and_slide()
-	position.x = clampf(position.x, -Rules.TABLE_HX + 0.3, Rules.TABLE_HX - 0.3)
-	position.z = clampf(position.z, -Rules.TABLE_HZ + 0.3, Rules.TABLE_HZ - 0.3)
-
-
-func stay_dry(delta: float) -> void:
-	var edge := Rules.RIVER_HX + 0.3
-	if over_oil(position, 0.0):
-		if over_oil(position, 0.5):
-			position.x = edge if position.x >= 0.0 else -edge
-		else:
-			for bridge: Bridge in Simulated.find_all(Bridge):
-				if bridge.built() and absf(position.z - bridge.position.z) <= Rules.BRIDGE_HZ + 0.5:
-					position.z = clampf(position.z, bridge.position.z - Rules.BRIDGE_HZ, bridge.position.z + Rules.BRIDGE_HZ)
-	if over_oil(position + velocity * delta, 0.0):
-		if absf(position.x) < edge:
-			velocity.z = 0.0
-		else:
-			velocity.x = 0.0
-
-
-func over_oil(at: Vector3, slack: float) -> bool:
-	if absf(at.x) >= Rules.RIVER_HX + 0.3:
-		return false
-	for bridge: Bridge in Simulated.find_all(Bridge):
-		if bridge.built() and absf(at.z - bridge.position.z) <= Rules.BRIDGE_HZ + slack:
-			return false
-	return true
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.on_table(position)

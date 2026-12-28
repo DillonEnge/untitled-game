@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# Runs every test, then lists the ones that failed. Exits 1 if any did.
+set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ -f .env ]; then
   set -a
@@ -7,27 +8,28 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-godot --headless --path . --import
-godot --headless --path . --script res://tests/build_game.gd
-for stage in 0 1 2 3 4 5 6 7; do
-  godot --headless --path . --fixed-fps 120 --script "res://tests/test_stage${stage}.gd"
+failed=()
+run() {
+  echo "== $1"
+  godot --headless --path . "${@:2}" || failed+=("$1")
+}
+godot --headless --path . --import || exit 1
+godot --headless --path . --script res://tests/build_game.gd || exit 1
+for name in stage0 stage1 stage2 stage3 stage4 stage5 stage6 legible controls touch bridge bridge_worker \
+    pipe settings possess sight arms mortar trench economy forge humvee orders ai auth_off; do
+  run "$name" --fixed-fps 120 --script "res://tests/test_$name.gd"
 done
-godot --headless --path . --fixed-fps 120 --script res://tests/test_legible.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_controls.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_touch.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_bridge.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_bridge_worker.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_pipe.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_settings.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_possess.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_sight.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_arms.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_mortar.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_forge.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_ai.gd
-godot --headless --path . --script res://tests/host_leave.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_auth_off.gd
-godot --headless --path . --fixed-fps 120 --script res://tests/test_stage8.gd -- --auth
-godot --headless --path . --script res://tests/host_heads.gd -- --auth
-godot --headless --path . --quit-after 60
+run host_leave --script res://tests/host_leave.gd
+# These two log in to a real auth-me service, so they need its accounts.
+if [ -n "${AUTH_TEST_EMAIL:-}" ]; then
+  run stage8 --fixed-fps 120 --script res://tests/test_stage8.gd -- --auth
+  run host_heads --script res://tests/host_heads.gd -- --auth
+else
+  echo "SKIPPED stage8 and host_heads: AUTH_TEST_EMAIL is not set"
+fi
+run main --quit-after 60
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "FAILED: ${failed[*]}"
+  exit 1
+fi
 echo "ALL STAGES PASS"

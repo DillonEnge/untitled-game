@@ -1,2 +1,2 @@
 # Surface oil pipe from the river bank to the base. Z-up meters.
-pipe = box(74.0, 0.7, 0.22, at=(0, 0, 0.11))
+pipe = box(230.0, 0.7, 0.22, at=(0, 0, 0.11))

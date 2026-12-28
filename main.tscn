@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/sculta/table.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/glass.glb" id="2"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://player/head.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://units/soldier.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://economy/deposit.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://economy/pickup.tscn" id="31"]
 [ext_resource type="PackedScene" path="res://economy/oil_river.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://economy/machine.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://combat/heart.tscn" id="13"]
@@ -23,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://combat/mortar.tscn" id="26"]
 [ext_resource type="PackedScene" path="res://combat/shell.tscn" id="27"]
 [ext_resource type="PackedScene" path="res://units/worker.tscn" id="28"]
+[ext_resource type="PackedScene" path="res://units/humvee.tscn" id="32"]
 [ext_resource type="Script" path="res://player/macro_rig.gd" id="16"]
 [ext_resource type="Script" path="res://menu.gd" id="17"]
 [ext_resource type="Script" path="res://debug/overlay.gd" id="18"]
@@ -39,7 +41,7 @@ ambient_light_color = Color(0.75, 0.76, 0.78, 1)
 ambient_light_energy = 0.7
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_table"]
-size = Vector3(180, 1, 96)
+size = Vector3(540, 1, 288)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("21")
@@ -62,10 +64,10 @@ shape = SubResource("BoxShape3D_table")
 script = ExtResource("4")
 
 [node name="BaseSlot0" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 78, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 234, 0, 0)
 
 [node name="BaseSlot1" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -78, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -234, 0, 0)
 
 [node name="Rules" type="Node3D" parent="."]
 script = ExtResource("5")
@@ -76,6 +78,7 @@ commander_scene = ExtResource("7")
 head_scene = ExtResource("8")
 soldier_scene = ExtResource("9")
 deposit_scene = ExtResource("10")
+pickup_scene = ExtResource("31")
 river_scene = ExtResource("11")
 machine_scene = ExtResource("12")
 heart_scene = ExtResource("13")
@@ -89,6 +92,7 @@ trench_scene = ExtResource("25")
 mortar_scene = ExtResource("26")
 shell_scene = ExtResource("27")
 worker_scene = ExtResource("28")
+humvee_scene = ExtResource("32")
 
 [node name="MacroRig" type="Node3D" parent="."]
 script = ExtResource("16")

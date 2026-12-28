@@ -9,6 +9,8 @@ const STICK := 120.0
 const KNOB := 50.0
 const BUTTON := Vector2(76.0, 46.0)
 const EDGE := 14.0
+# Table buttons that wait for the next tap on the table.
+const PLANS: Array[String] = ["bridge", "pipe", "mortar", "trench", "order"]
 
 var stick := Vector2.ZERO
 var held := {}
@@ -35,7 +37,7 @@ func _ready() -> void:
 	_knob = _disc(KNOB, Color(1, 1, 1, 0.35))
 	add_child(_base)
 	add_child(_knob)
-	for action in ["fire", "gather", "deliver", "hop", "back", "bridge", "pipe", "mortar", "order"]:
+	for action in ["fire", "gather", "deliver", "hop", "back", "bridge", "pipe", "mortar", "trench", "order"]:
 		held[action] = false
 		var button := Button.new()
 		button.text = action.capitalize()
@@ -88,7 +90,7 @@ func _layout() -> void:
 	elif _on_foot(_mode):
 		order = ["fire", "gather", "deliver", "hop"]
 	elif _mode == Commander.Mode.TABLE:
-		order = ["bridge", "pipe", "mortar", "order"]
+		order = PLANS
 	for action in _buttons:
 		(_buttons[action] as Button).visible = action in order
 	for i in order.size():
@@ -142,17 +144,10 @@ func _input(event: InputEvent) -> void:
 		if touch.pressed:
 			_seen[touch.index] = touch.position
 			var action := _button_at(touch.position)
-			if action == "bridge" or action == "pipe" or action == "mortar" or action == "order":
-				# Stays on until the next tap places the plan, fires the mortar, or gives the order.
-				held[action] = not held[action]
-				if action != "bridge":
-					held["bridge"] = false
-				if action != "pipe":
-					held["pipe"] = false
-				if action != "mortar":
-					held["mortar"] = false
-				if action != "order":
-					held["order"] = false
+			if action in PLANS:
+				# Stays on until the next tap places the plan, sets the mortar aim, or gives the order.
+				for plan in PLANS:
+					held[plan] = plan == action and not held[plan]
 				return
 			if action != "":
 				_presses[touch.index] = action

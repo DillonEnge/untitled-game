@@ -15,7 +15,7 @@
     <div class="board">
       <aside class="call">
         <h2>Own pieces</h2>
-        <p>Your soldiers stay marked. An enemy soldier and its label hide when a building wall, tree, trench, smoke, or the current weather cloud stands on the camera line. A door or viewport leaves that line open.</p>
+        <p>Your soldiers stay marked. An enemy soldier and its label hide when a building wall or roof, tree, built trench, or the current weather cloud stands on the camera line. A door or viewport leaves that line open.</p>
         <h2>Leave</h2>
         <p>Leaving needs a clear line from the soldier to your head. Fog keeps that line shut for the whole fog period.</p>
       </aside>
@@ -56,9 +56,7 @@
           <text x="500" y="224" text-anchor="middle" font-size="13">RAIN CLOUD</text>
           <ellipse cx="620" cy="300" rx="70" ry="26" fill="#b7c0b0" opacity="0.9"/>
           <text x="620" y="304" text-anchor="middle" font-size="13">FOG CLOUD</text>
-          <ellipse cx="180" cy="340" rx="60" ry="24" fill="#8a8070" opacity="0.8"/>
-          <text x="180" y="344" text-anchor="middle" font-size="12">BASE SMOKE</text>
-          <text x="380" y="385" text-anchor="middle" font-size="13">walls, trees, trenches, smoke always count · clouds count in their weather</text>
+          <text x="380" y="385" text-anchor="middle" font-size="13">walls, trees, built trenches always count · clouds count in their weather</text>
         </svg>
       </div>
       <aside class="call">
@@ -66,8 +64,6 @@
         <p>Fog hides the table. A soldier inside it still sees 16. A sight line that starts at or below the fog top is not blocked by that cloud.</p>
         <h2>Rain</h2>
         <p>Eight clouds drift under the glass. Walk speed drops to 0.8.</p>
-        <h2>Smoke</h2>
-        <p>A running base smokes. The cloud is narrower than the spawn line, so a soldier in front of the base can still see its head.</p>
       </aside>
     </div>
     <footer>
@@ -79,6 +75,7 @@
         <a href="/docs/orders.html">Orders</a>
         <a href="/docs/sight.html" aria-current="page">Sight</a>
         <a href="/docs/fight.html">Fight</a>
+        <a href="/docs/time.html">Time</a>
       </nav>
       <span>PLAN.md and the current match</span>
     </footer>

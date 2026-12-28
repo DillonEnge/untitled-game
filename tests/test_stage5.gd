@@ -1,11 +1,4 @@
-extends SceneTree
-
-var failed := false
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
+extends "res://tests/harness.gd"
 
 
 func _run() -> void:
@@ -16,51 +9,27 @@ func _run() -> void:
 	var domes := Simulated.find_all(load("res://combat/dome.gd"))
 	_check(hearts.size() == 2, "both cyber hearts spawned")
 	_check(domes.size() == 2, "both iron domes spawned")
-	var commander := await _owner_commander()
-	if commander == null or hearts.size() < 2:
+	for piece: Node in hearts:
+		_check(int(piece.get("glass_hp")) == Rules.GLASS_HP and int(piece.get("hp")) == Rules.HEART_HP, "a heart starts behind glass")
+	if me == null or hearts.size() < 2:
 		quit(1)
 		return
-	var director: Node = Simulated.find_all(load("res://battlefield/match_director.gd"))[0]
-	var enemy: Node = hearts[1] if int(hearts[0].get("slot")) == int(commander.get("slot")) else hearts[0]
-	Simulated.send_command(director.debug_hurt_heart, [enemy, 100])
+	var enemy: Node = hearts[1] if int(hearts[0].get("slot")) == int(me.get("slot")) else hearts[0]
+	Simulated.send_command(director.debug_hurt_heart, [enemy, Rules.GLASS_HP])
+	await _ticks(4)
+	_check(int(enemy.get("glass_hp")) == 0 and int(enemy.get("hp")) == Rules.HEART_HP, "breaking the glass leaves the heart whole")
+	_check(int(director.get("winner")) == 0, "a broken glass does not end the match")
+	var bleed_deadline := Time.get_ticks_msec() + 4000
+	while int(enemy.get("hp")) >= Rules.HEART_HP and Time.get_ticks_msec() < bleed_deadline:
+		await process_frame
+	_check(int(enemy.get("hp")) < Rules.HEART_HP and int(enemy.get("glass_hp")) == 0, "a shattered heart loses health on its own")
+	_check(int(director.get("winner")) == 0, "the slow loss does not end the match at once")
+	for piece: Node in hearts:
+		if piece != enemy:
+			_check(int(piece.get("hp")) == Rules.HEART_HP and int(piece.get("glass_hp")) == Rules.GLASS_HP, "a heart behind glass keeps its health")
+	Simulated.send_command(director.debug_hurt_heart, [enemy, Rules.HEART_HP])
 	var deadline := Time.get_ticks_msec() + 5000
 	while int(director.get("winner")) == 0 and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_check(int(director.get("winner")) != 0, "heart death sets a winner")
-	if not failed:
-		print("STAGE5 PASS")
-	quit(1 if failed else 0)
-
-
-func _boot() -> bool:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 1:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return false
-		await process_frame
-	return true
-
-
-func _owner_commander() -> Node:
-	var deadline := Time.get_ticks_msec() + 10000
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
-		for c: Node in Simulated.find_all(load("res://player/commander.gd")):
-			if c.get("is_owner"):
-				return c
-	_check(false, "a commander was made for the host")
-	return null
-
-
-func _ticks(count: int) -> void:
-	var until := Match.tick + count
-	var deadline := Time.get_ticks_msec() + 10000
-	while Match.tick < until and Time.get_ticks_msec() < deadline:
-		await process_frame
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok
+	_finish("STAGE5")

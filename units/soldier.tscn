@@ -1,9 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://units/soldier.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/soldier.glb" id="2"]
-[ext_resource type="Script" path="res://units/health.gd" id="3"]
-[ext_resource type="Script" path="res://units/team.gd" id="4"]
 [ext_resource type="PackedScene" path="res://assets/sculta/gun.glb" id="5"]
 [ext_resource type="PackedScene" path="res://combat/tracer.tscn" id="6"]
 
@@ -23,12 +21,6 @@ shape = SubResource("CapsuleShape3D_soldier")
 [node name="Model" parent="." instance=ExtResource("2")]
 
 [node name="Gun" parent="." instance=ExtResource("5")]
-
-[node name="Health" type="Node" parent="."]
-script = ExtResource("3")
-
-[node name="Team" type="Node" parent="."]
-script = ExtResource("4")
 
 [node name="Glow" parent="." instance=ExtResource("2")]
 transform = Transform3D(1.3, 0, 0, 0, 1.15, 0, 0, 0, 1.3, 0, 0, 0)
