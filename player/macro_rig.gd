@@ -28,15 +28,10 @@ var _touch: CanvasLayer
 # Where a finger tapped, kept until the next tap so a short tap still reaches a tick.
 var _tap := Vector2.INF
 var _tap_frames := 0
-# This tap places a bridge plan instead of possessing.
-var _tap_plans := false
-# This tap places a pipe plan instead of possessing.
-var _tap_pipe := false
-# This tap fires the mortar instead of possessing.
-var _tap_mortar := false
-# This tap orders the selected soldier instead of possessing.
-var _tap_order := false
+# The table button this tap was for, or "" when it possesses.
+var _tap_action := ""
 var _click_held := false
+var _mortar_button := false
 
 
 func _ready() -> void:
@@ -54,14 +49,11 @@ func _ready() -> void:
 func _on_tap(at: Vector2) -> void:
 	_tap = at
 	_tap_frames = 6
-	_tap_plans = _touching("bridge")
-	_tap_pipe = _touching("pipe")
-	_tap_mortar = _touching("mortar")
-	_tap_order = _touching("order")
-	_touch.held["bridge"] = false
-	_touch.held["pipe"] = false
-	_touch.held["mortar"] = false
-	_touch.held["order"] = false
+	_tap_action = ""
+	for action: String in _touch.PLANS:
+		if _touching(action):
+			_tap_action = action
+		_touch.held[action] = false
 
 
 func look(relative: Vector2) -> void:
@@ -215,15 +207,27 @@ func _fill_input() -> void:
 	_input.pitch = _pitch
 	_input.move = _move() if inside else Vector2.ZERO
 	_input.focus = _aim_on_table()
-	# A tap on the table stands in for the E key.
-	_input.possess = table and (Input.is_physical_key_pressed(KEY_E) or (_tap_frames > 0 and not _tap_plans and not _tap_pipe and not _tap_mortar and not _tap_order))
-	_input.plan = table and (Input.is_physical_key_pressed(KEY_B) or (_tap_frames > 0 and _tap_plans))
-	_input.pipe = table and (Input.is_physical_key_pressed(KEY_P) or (_tap_frames > 0 and _tap_pipe))
-	_input.mortar = table and (Input.is_physical_key_pressed(KEY_M) or (_tap_frames > 0 and _tap_mortar))
+	var commander := _local_commander()
+	var aiming := commander != null and commander.aiming
+	var built := false
+	if commander != null:
+		for mortar: Mortar in Simulated.find_all(Mortar):
+			if mortar.slot == commander.slot and mortar.built():
+				built = true
+	# A tap on the table stands in for the E key. Aiming a mortar owns that tap.
+	_input.possess = table and not aiming and (Input.is_physical_key_pressed(KEY_E) or _tapped(""))
+	_input.plan = table and (Input.is_physical_key_pressed(KEY_B) or _tapped("bridge"))
+	_input.pipe = table and (Input.is_physical_key_pressed(KEY_P) or _tapped("pipe"))
+	# A built mortar starts aiming on M, or on the Mortar button. An unbuilt plan still waits for the table tap.
+	var mortar_button := _touching("mortar")
+	_input.mortar = table and (Input.is_physical_key_pressed(KEY_M) or _tapped("mortar") or (mortar_button and not _mortar_button and built))
+	_mortar_button = mortar_button
+	_input.trench = table and (Input.is_physical_key_pressed(KEY_T) or _tapped("trench"))
 	var menu := get_parent().get_node_or_null("Menu")
 	var over_menu := menu != null and bool(menu.call("covers", get_viewport().get_mouse_position()))
 	var click := table and not over_menu and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	_input.order = table and ((click and not _click_held) or (_tap_frames > 0 and _tap_order))
+	var tap_lock: bool = aiming and _tap_frames > 0 and _tap_action != "order"
+	_input.order = table and ((click and not _click_held) or _tapped("order") or tap_lock)
 	_click_held = click
 	_input.hop = inside and (Input.is_physical_key_pressed(KEY_Q) or _touching("hop"))
 	# Esc only cancels the flight in. Leaving a soldier is a hop aimed at your own head.
@@ -237,6 +241,10 @@ func _fill_input() -> void:
 		_tap_frames -= 1
 		if _tap_frames == 0:
 			_tap = Vector2.INF
+
+
+func _tapped(action: String) -> bool:
+	return _tap_frames > 0 and _tap_action == action
 
 
 func _move() -> Vector2:

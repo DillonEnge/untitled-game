@@ -1,0 +1,165 @@
+extends SceneTree
+
+# What every test shares: start the game, wait for the match, play with real keys and clicks, and report.
+var failed := false
+var me: Commander
+var director: MatchDirector
+
+
+func _initialize() -> void:
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	pass
+
+
+# Waits for the first ticks of the match, then fills in me and director. Quits when the match never starts.
+func _boot() -> bool:
+	var deadline := Time.get_ticks_msec() + 30000
+	while current_scene == null or Match.tick < 20 or Simulated.find_all(Commander).is_empty():
+		if Time.get_ticks_msec() >= deadline:
+			printerr("Timed out waiting for the main scene and the first match tick")
+			quit(1)
+			return false
+		await process_frame
+	me = Simulated.find_all(Commander)[0]
+	director = Simulated.find_all(MatchDirector)[0]
+	# Clicks need a real screen size, and a headless window starts tiny.
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	return true
+
+
+func _finish(what: String) -> void:
+	if not failed:
+		print("%s PASS" % what)
+	quit(1 if failed else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	failed = failed or not ok
+
+
+func _ticks(count: int) -> void:
+	var until := Match.tick + count
+	var deadline := Time.get_ticks_msec() + 20000
+	while Match.tick < until and Time.get_ticks_msec() < deadline:
+		await process_frame
+
+
+# Waits out the flight into a soldier.
+func _land() -> void:
+	await _leave_mode(Commander.Mode.POSSESSING)
+
+
+# Waits out the flight back to the table.
+func _land_table() -> void:
+	await _leave_mode(Commander.Mode.LEAVING)
+
+
+func _leave_mode(mode: Commander.Mode) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while me.mode == mode and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
+
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _press(key: Key) -> void:
+	_key(key, true)
+	await _ticks(6)
+	_key(key, false)
+	await _ticks(6)
+
+
+func _mouse(pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = root.get_mouse_position()
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _point_at(at: Vector3) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = root.get_camera_3d().unproject_position(at)
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _click(at: Vector3) -> void:
+	_point_at(at)
+	await _ticks(2)
+	_mouse(true)
+	await _ticks(6)
+	_mouse(false)
+	await _ticks(6)
+
+
+func _look_at(at: Vector3) -> void:
+	var rig := current_scene.get_node("MacroRig")
+	var dir := root.get_camera_3d().global_position.direction_to(at)
+	rig.set("_yaw", atan2(-dir.x, -dir.z))
+	rig.set("_pitch", clampf(asin(dir.y), -1.2, 1.4))
+
+
+# Aims at a soldier: with the pointer from the table, with the crosshair from inside another one.
+func _aim_at(soldier: Soldier) -> void:
+	if me.mode == Commander.Mode.POSSESSED:
+		_look_at(soldier.global_position + Vector3(0.0, 0.6, 0.0))
+	else:
+		_point_at(soldier.global_position)
+	await _ticks(4)
+
+
+# E from the table, Q from inside another soldier. The flight is still under way when this returns.
+func _possess(soldier: Soldier) -> void:
+	await _aim_at(soldier)
+	await _press(KEY_Q if me.mode == Commander.Mode.POSSESSED else KEY_E)
+
+
+# Selects a soldier, then clicks the ground, enemy, mortar or humvee it is sent to.
+func _send(soldier: Soldier, at: Vector3) -> void:
+	await _click(soldier.global_position)
+	await _click(at)
+
+
+func _drive(humvee: Humvee, at: Vector3) -> void:
+	# A second click on a selected humvee makes the driver leave.
+	if me.selected_ride != humvee:
+		await _click(humvee.global_position)
+	await _click(at)
+
+
+func _teleport(soldier: Soldier, at: Vector3) -> void:
+	Simulated.send_command(director.debug_teleport, [soldier, at])
+	await _ticks(8)
+
+
+# This side's first soldier, or the first one that is not the given one.
+func _own_soldier(other: Soldier = null) -> Soldier:
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == me.slot and soldier != other and soldier.hp > 0:
+			return soldier
+	return null
+
+
+func _enemy_heart() -> Heart:
+	for heart: Heart in Simulated.find_all(Heart):
+		if heart.slot != me.slot:
+			return heart
+	return null

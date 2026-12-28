@@ -15,7 +15,7 @@
     <div class="board">
       <aside class="call">
         <h2>Once</h2>
-        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, clouds, smoke, deposits, the river, and both bases.</p>
+        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, clouds, deposits, the river, and both bases.</p>
         <h2>Join</h2>
         <p>A joining player gets the free slot, a commander, a head, empty banks, and two soldiers.</p>
         <h2>Weather</h2>
@@ -52,11 +52,11 @@
       </div>
       <aside class="call">
         <h2>Requests</h2>
-        <p>Commander flags become store, bridge plan, pipe plan, or mortar plan or fire.</p>
+        <p>Commander flags become store, bridge plan, pipe plan, trench plan, or mortar plan. M on a built mortar starts the aim. A click locks it. A ready mortar fires from tick_mortars.</p>
         <h2>Deaths</h2>
         <p>A soldier at 0 frees. If a commander held that body, the commander loses it.</p>
         <h2>End</h2>
-        <p>A heart at 0 sets the winner and finishes the match.</p>
+        <p>Glass at 0 does not end the match. The heart then loses 1 hp each second. A heart at 0 sets the winner and finishes the match.</p>
       </aside>
     </div>
     <footer>

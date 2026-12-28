@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oil and Iron — match over time</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <article class="sheet">
+    <header>
+      <h1>Match over time</h1>
+      <p class="date">2026-12-27 · gates and clocks</p>
+    </header>
+    <div class="board">
+      <aside class="call">
+        <h2>Start</h2>
+        <p>Each side has 2 soldiers. Banks start at 0. No bridge, pipe, or mortar. Four trenches already stand. Weather starts clear.</p>
+        <h2>Haul</h2>
+        <p>Carry cap 1. A deposit holds 24 metal, plus 1 for every 2 meters from its base. A bridge, pipe, mortar, or trench takes 4 loads.</p>
+        <h2>Walk</h2>
+        <p>Base to the river bank is 230 m. Soldier speed is 7. Rain multiplies walk speed by 0.8. Gun range 40 reaches the far bank.</p>
+      </aside>
+      <div class="art">
+        <svg viewBox="0 0 920 500" role="img" aria-label="Match gates in order, with the weather cycle drawn to scale">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
+            </marker>
+          </defs>
+          <text x="460" y="28" text-anchor="middle" font-size="16">weather repeats for the whole match</text>
+          <rect x="40" y="44" width="410" height="52" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="450" y="44" width="273" height="52" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <rect x="723" y="44" width="137" height="52" fill="#c9c2b4" stroke="#1d1914" stroke-width="2"/>
+          <text x="245" y="66" text-anchor="middle" font-size="15">CLEAR 45 s</text>
+          <text x="245" y="84" text-anchor="middle" font-size="12">table open</text>
+          <text x="586" y="66" text-anchor="middle" font-size="15">RAIN 30 s</text>
+          <text x="586" y="84" text-anchor="middle" font-size="12">8 clouds · walk × 0.8</text>
+          <text x="791" y="66" text-anchor="middle" font-size="15">FOG 15 s</text>
+          <text x="791" y="84" text-anchor="middle" font-size="12">leave shut</text>
+          <text x="460" y="118" text-anchor="middle" font-size="13">one cycle is 90 s · then clear again</text>
+
+          <text x="460" y="158" text-anchor="middle" font-size="16">soldiers reach the far heart only after a bridge</text>
+          <rect x="40" y="176" width="180" height="88" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="250" y="176" width="180" height="88" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="460" y="176" width="180" height="88" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="670" y="176" width="210" height="88" rx="6" fill="#f0d2cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="130" y="204" text-anchor="middle" font-size="15">OPEN</text>
+          <text x="130" y="226" text-anchor="middle" font-size="12">bank 0 · 2 soldiers</text>
+          <text x="130" y="244" text-anchor="middle" font-size="12">river shut</text>
+          <text x="340" y="204" text-anchor="middle" font-size="15">HAUL</text>
+          <text x="340" y="226" text-anchor="middle" font-size="12">mine · carry 1</text>
+          <text x="340" y="244" text-anchor="middle" font-size="12">forge waits for metal</text>
+          <text x="550" y="204" text-anchor="middle" font-size="15">BRIDGE</text>
+          <text x="550" y="226" text-anchor="middle" font-size="12">4 metal · 20 hp</text>
+          <text x="550" y="244" text-anchor="middle" font-size="12">only crossing</text>
+          <text x="775" y="204" text-anchor="middle" font-size="15">HEART</text>
+          <text x="775" y="226" text-anchor="middle" font-size="12">glass 24, then heart 100</text>
+          <text x="775" y="244" text-anchor="middle" font-size="12">0 ends the match</text>
+          <path d="M220 220 H248" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M430 220 H458" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <path d="M640 220 H668" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+
+          <text x="460" y="300" text-anchor="middle" font-size="16">clocks that run beside those gates</text>
+          <rect x="40" y="318" width="200" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="256" y="318" width="200" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="472" y="318" width="200" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <rect x="688" y="318" width="192" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="140" y="346" text-anchor="middle" font-size="14">FORGE</text>
+          <text x="140" y="368" text-anchor="middle" font-size="12">8 s with fuel · 14 s metal only</text>
+          <text x="356" y="346" text-anchor="middle" font-size="14">PIPE</text>
+          <text x="356" y="368" text-anchor="middle" font-size="12">1 oil every 4 s</text>
+          <text x="572" y="346" text-anchor="middle" font-size="14">BODY</text>
+          <text x="572" y="368" text-anchor="middle" font-size="12">possess 0.8 s · death 5 s</text>
+          <text x="784" y="346" text-anchor="middle" font-size="14">BLEED</text>
+          <text x="784" y="368" text-anchor="middle" font-size="12">1 hp each second</text>
+          <text x="460" y="420" text-anchor="middle" font-size="13">pipe and mortar also need 4 metal before those clocks start</text>
+          <text x="460" y="448" text-anchor="middle" font-size="13">a mortar can fire before the bridge · soldiers still cannot cross without it</text>
+          <text x="460" y="476" text-anchor="middle" font-size="13">no match clock · a heart at 0 is the only end</text>
+        </svg>
+      </div>
+      <aside class="call">
+        <h2>Fuel</h2>
+        <p>A finished pipe stores 1 oil every 4 s. Oil becomes fuel when a unit is waiting. Fuel makes a unit in 8 s. Metal alone takes 14 s.</p>
+        <h2>Fight</h2>
+        <p>A crewed mortar spends 1 bank metal every 8 s. The dome starts with 8 shots and covers 16 m. Possessed gun reload is 0.4 s.</p>
+        <h2>End</h2>
+        <p>Glass takes hits first. After it breaks, the heart loses 1 hp each second and can be shot. A heart at 0 ends the match.</p>
+      </aside>
+    </div>
+    <footer>
+      <nav>
+        <a href="/docs/">Overview</a>
+        <a href="/docs/table.html">Table</a>
+        <a href="/docs/loop.html">Loop</a>
+        <a href="/docs/economy.html">Economy</a>
+        <a href="/docs/orders.html">Orders</a>
+        <a href="/docs/sight.html">Sight</a>
+        <a href="/docs/fight.html">Fight</a>
+        <a href="/docs/time.html" aria-current="page">Time</a>
+      </nav>
+      <span>PLAN.md and the current match · <a href="/docs/technical/">technical</a> · <a href="/">play</a></span>
+    </footer>
+  </article>
+</body>
+</html>

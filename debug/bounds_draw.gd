@@ -7,22 +7,6 @@ func _ready() -> void:
 	visible = false
 	_mesh = MeshInstance3D.new()
 	add_child(_mesh)
-	_rebuild()
-
-
-func _rebuild() -> void:
-	var im := ImmediateMesh.new()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.2, 0.9, 0.3)
-	im.surface_begin(Mesh.PRIMITIVE_LINES, mat)
-	_box(im, Vector3.ZERO, Vector3(Rules.TABLE_HX, 0.02, Rules.TABLE_HZ))
-	_box(im, Vector3(0.0, Rules.GLASS_H * 0.5, 0.0), Vector3(Rules.TABLE_HX + 0.4, Rules.GLASS_H * 0.5, Rules.TABLE_HZ + 0.4))
-	_box(im, Vector3(Rules.BASE_X, 0.08, 0.0), Vector3(7.0, 0.08, 8.0))
-	_box(im, Vector3(-Rules.BASE_X, 0.08, 0.0), Vector3(7.0, 0.08, 8.0))
-	im.surface_end()
-	_mesh.mesh = im
-	_mesh.material_override = mat
 
 
 func _box(im: ImmediateMesh, center: Vector3, half: Vector3) -> void:

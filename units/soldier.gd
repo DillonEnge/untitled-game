@@ -5,7 +5,6 @@ extends SimulatedCharacterBody3D
 enum Duty { HOLD, MOVE, ATTACK }
 
 var possessed_by := 0
-var grounded := false
 var hp := 3
 var team_slot := 0
 var gun_wait := 0.0
@@ -14,17 +13,16 @@ var goal := Vector3.ZERO
 var prey: Soldier
 var prey_worker: Worker
 var wind := 0.0
+var ride: Humvee
+var board_for: Humvee
+
+@onready var shape: CollisionShape3D = $CollisionShape3D
 
 @export var _tracer: PackedScene
 
 
 func _ready() -> void:
 	Simulated.on(tick, _step)
-	Simulated.command(hurt).with_sender()
-
-
-func hurt(_sender: int, amount: int) -> void:
-	apply_hurt(amount)
 
 
 func apply_hurt(amount: int) -> void:
@@ -42,13 +40,23 @@ func change_duty(next: Duty) -> void:
 
 
 func order_move(at: Vector3) -> void:
+	board_for = null
 	goal = at
+	change_duty(Duty.MOVE)
+
+
+func order_board(humvee: Humvee) -> void:
+	if humvee == null or ride != null:
+		return
+	board_for = humvee
+	goal = humvee.position
 	change_duty(Duty.MOVE)
 
 
 func order_attack_soldier(foe: Soldier) -> void:
 	if foe == null:
 		return
+	board_for = null
 	prey = foe
 	prey_worker = null
 	change_duty(Duty.ATTACK)
@@ -57,6 +65,7 @@ func order_attack_soldier(foe: Soldier) -> void:
 func order_attack_worker(foe: Worker) -> void:
 	if foe == null:
 		return
+	board_for = null
 	prey = null
 	prey_worker = foe
 	change_duty(Duty.ATTACK)
@@ -66,13 +75,27 @@ func _step(delta: float, input: PlayInput) -> void:
 	if hp <= 0:
 		return
 	gun_wait -= delta
+	if ride != null and is_instance_valid(ride):
+		shape.disabled = true
+		position = ride.position
+		velocity = Vector3.ZERO
+		return
+	if ride != null:
+		ride = null
+	shape.disabled = false
+	if board_for != null and (not is_instance_valid(board_for) or board_for.driver != null):
+		board_for = null
+	elif board_for != null and flat(board_for.position) <= Rules.HUMVEE_BOARD:
+		board_for.take(self)
+		shape.disabled = true
+		position = ride.position
+		return
 	if owner_id == 0:
 		think(delta)
 		return
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
-		if rules.weather == Rules.Weather.RAIN:
-			speed *= Rules.RAIN_SLOW
+		speed = rules.pace(speed)
 	var facing := Quaternion(Vector3.UP, input.yaw)
 	var fwd := facing * Vector3(0.0, 0.0, -1.0)
 	var right := facing * Vector3(1.0, 0.0, 0.0)
@@ -81,14 +104,7 @@ func _step(delta: float, input: PlayInput) -> void:
 		wish = wish.normalized()
 	velocity.x = wish.x * speed
 	velocity.z = wish.z * speed
-	if not is_on_floor():
-		velocity += get_gravity() * delta
-	stay_dry(delta)
-	move_and_slide()
-	# The casing walls: nothing walks off the table.
-	position.x = clampf(position.x, -Rules.TABLE_HX + 0.3, Rules.TABLE_HX - 0.3)
-	position.z = clampf(position.z, -Rules.TABLE_HZ + 0.3, Rules.TABLE_HZ - 0.3)
-	grounded = is_on_floor()
+	step_body(delta)
 	quaternion = facing
 	if input.fire and gun_wait <= 0.0:
 		gun_wait = Rules.GUN_RELOAD
@@ -98,6 +114,8 @@ func _step(delta: float, input: PlayInput) -> void:
 func think(delta: float) -> void:
 	match duty:
 		Duty.MOVE:
+			if board_for != null and is_instance_valid(board_for):
+				goal = board_for.position
 			if flat(goal) <= 1.2:
 				change_duty(Duty.HOLD)
 				stand(delta)
@@ -203,24 +221,16 @@ func flat(at: Vector3) -> float:
 func stand(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
-	if not is_on_floor():
-		velocity += get_gravity() * delta
-	stay_dry(delta)
-	move_and_slide()
-	position.x = clampf(position.x, -Rules.TABLE_HX + 0.3, Rules.TABLE_HX - 0.3)
-	position.z = clampf(position.z, -Rules.TABLE_HZ + 0.3, Rules.TABLE_HZ - 0.3)
-	grounded = is_on_floor()
+	step_body(delta)
 
 
 func walk_to(at: Vector3, delta: float) -> void:
 	var dest := at
-	for rules: Rules in Simulated.find_all(Rules):
-		dest = rules.cross_goal(position, at)
-	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
-		if rules.weather == Rules.Weather.RAIN:
-			speed *= Rules.RAIN_SLOW
+		dest = rules.way(position, at, 0.4)
+		speed = rules.pace(speed)
+	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
 		var dir := to.normalized()
 		velocity.x = dir.x * speed
@@ -229,40 +239,18 @@ func walk_to(at: Vector3, delta: float) -> void:
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
+	step_body(delta)
+
+
+func step_body(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	stay_dry(delta)
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.dry_spot(position)
+		velocity = rules.dry_velocity(position, velocity, delta)
 	move_and_slide()
-	position.x = clampf(position.x, -Rules.TABLE_HX + 0.3, Rules.TABLE_HX - 0.3)
-	position.z = clampf(position.z, -Rules.TABLE_HZ + 0.3, Rules.TABLE_HZ - 0.3)
-	grounded = is_on_floor()
-
-
-# Only a finished bridge crosses the oil. Runs before move_and_slide(), whose move lands after this step.
-func stay_dry(delta: float) -> void:
-	var edge := Rules.RIVER_HX + 0.3
-	if over_oil(position, 0.0):
-		# Nudged past the side of a deck: back onto it. No deck there any more: onto the nearer bank.
-		if over_oil(position, 0.5):
-			position.x = edge if position.x >= 0.0 else -edge
-		else:
-			for bridge: Bridge in Simulated.find_all(Bridge):
-				if bridge.built() and absf(position.z - bridge.position.z) <= Rules.BRIDGE_HZ + 0.5:
-					position.z = clampf(position.z, bridge.position.z - Rules.BRIDGE_HZ, bridge.position.z + Rules.BRIDGE_HZ)
-	if over_oil(position + velocity * delta, 0.0):
-		if absf(position.x) < edge:
-			velocity.z = 0.0
-		else:
-			velocity.x = 0.0
-
-
-func over_oil(at: Vector3, slack: float) -> bool:
-	if absf(at.x) >= Rules.RIVER_HX + 0.3:
-		return false
-	for bridge: Bridge in Simulated.find_all(Bridge):
-		if bridge.built() and absf(at.z - bridge.position.z) <= Rules.BRIDGE_HZ + slack:
-			return false
-	return true
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.on_table(position)
 
 
 # The first thing on the crosshair's line stops the shot: an enemy is hurt, anything else is cover.
@@ -296,6 +284,9 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 		elif hit.collider is Worker:
 			if (hit.collider as Worker).team_slot != team_slot:
 				(hit.collider as Worker).apply_hurt(Rules.GUN_DAMAGE)
+		elif hit.collider is Humvee:
+			if (hit.collider as Humvee).slot != team_slot:
+				(hit.collider as Humvee).hurt(Rules.GUN_DAMAGE)
 	var muzzle := position + facing * Vector3(0.26, 0.88, -0.8)
 	Simulated.view(func():
 		var streak := _tracer.instantiate() as Tracer

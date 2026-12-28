@@ -15,6 +15,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# It lists what fog and walls hide, so a release build never opens it.
+	if not OS.is_debug_build():
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
 		_on = not _on
 		_label.visible = _on
@@ -73,22 +76,30 @@ func _process(_delta: float) -> void:
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		for slot in director.gen_left.keys():
 			lines.append("gen s%d t %.1f solid_only %s" % [slot, director.gen_left[slot], str(director.solid_only.get(slot, false))])
-			lines.append("bank s%d metal %d oil %d fuel %d queue %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, ""))])
+			lines.append("bank s%d metal %d oil %d fuel %d queue %s haul %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, "")), director.haul_order(slot)])
+	for pile: Pickup in Simulated.find_all(Pickup):
+		lines.append("drop metal %d oil %d at %.1f %.1f" % [pile.metal, pile.oil, pile.position.x, pile.position.z])
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		lines.append("bridge s%d z %.1f metal %d/%d hp %d" % [bridge.slot, bridge.position.z, bridge.metal, Rules.BRIDGE_COST, bridge.hp])
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		lines.append("pipe s%d z %.1f metal %d/%d hp %d flow %.1f" % [pipe.slot, pipe.position.z, pipe.metal, Rules.PIPE_COST, pipe.hp, pipe.flow_left])
 	for heart: Heart in Simulated.find_all(Heart):
-		lines.append("heart s%d hp %d" % [heart.slot, heart.hp])
+		lines.append("heart s%d hp %d glass %d" % [heart.slot, heart.hp, heart.glass_hp])
 	for dome: Dome in Simulated.find_all(Dome):
 		lines.append("dome s%d ammo %d intercepts %d" % [dome.slot, dome.ammo, dome.intercepts])
 	for mortar: Mortar in Simulated.find_all(Mortar):
-		lines.append("mortar s%d metal %d/%d hp %d wait %.1f crew %s" % [mortar.slot, mortar.metal, Rules.MORTAR_COST, mortar.hp, mortar.wait, "yes" if mortar.crewed() else "no"])
+		var aiming := "no"
+		for commander: Commander in Simulated.find_all(Commander):
+			if commander.slot == mortar.slot and commander.aiming:
+				aiming = "yes"
+		lines.append("mortar s%d metal %d/%d hp %d wait %.1f crew %s aim %s %.1f %.1f aiming %s" % [mortar.slot, mortar.metal, Rules.MORTAR_COST, mortar.hp, mortar.wait, "yes" if mortar.crewed() else "no", "yes" if mortar.aimed else "no", mortar.aim.x, mortar.aim.z, aiming])
 	lines.append("buildings %d trees %d trenches %d shells %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Shell).size()])
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		lines.append("soldier s%d %s hp %d" % [soldier.team_slot, Soldier.Duty.find_key(soldier.duty), soldier.hp])
 	for worker: Worker in Simulated.find_all(Worker):
 		lines.append("worker s%d %s carry %d" % [worker.team_slot, Worker.Job.find_key(worker.job), worker.carry_metal])
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		lines.append("humvee s%d hp %d %s driver %s at %.1f %.1f" % [humvee.slot, humvee.hp, Humvee.Duty.find_key(humvee.duty), "yes" if humvee.driver != null else "no", humvee.position.x, humvee.position.z])
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		lines.append("head s%d aim %.1f %.1f" % [head.slot, head.aim.x, head.aim.z])
 	lines.append("weather %s left %.1f move x%.2f" % [Rules.Weather.find_key(weather), weather_left, rain_slow])

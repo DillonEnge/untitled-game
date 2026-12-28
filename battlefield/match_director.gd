@@ -5,6 +5,7 @@ extends SimulatedIdentity
 @export var head_scene: PackedScene
 @export var soldier_scene: PackedScene
 @export var deposit_scene: PackedScene
+@export var pickup_scene: PackedScene
 @export var river_scene: PackedScene
 @export var machine_scene: PackedScene
 @export var heart_scene: PackedScene
@@ -18,37 +19,46 @@ extends SimulatedIdentity
 @export var mortar_scene: PackedScene
 @export var shell_scene: PackedScene
 @export var worker_scene: PackedScene
+@export var humvee_scene: PackedScene
 
 var host_player := 0
 var has_host := false
 var metal_bank: Dictionary[int, int] = {}
 var oil_bank: Dictionary[int, int] = {}
 var fuel_bank: Dictionary[int, int] = {}
+# Seconds left on the unit now building. 0 when none has started.
 var gen_left: Dictionary[int, float] = {}
+# Whether the unit now building started without fuel.
 var solid_only: Dictionary[int, bool] = {}
 # Front of the string is the unit now building. W worker, S soldier.
 var forge_queue: Dictionary[int, String] = {}
+# Front letter is the plan workers haul to first. B bridge, P pipe, M mortar, T trench.
+var haul_rank: Dictionary[int, String] = {}
 static var winner := 0
 var spawned_soldiers := 0
 var spawned_workers := 0
+var spawned_humvees := 0
 
 
 func _ready() -> void:
 	Simulated.match_result(winner)
 	Simulated.on(Simulated.player_joined, _join)
 	Simulated.on(tick, _tick)
-	Simulated.command(debug_kill).with_sender()
-	Simulated.command(debug_hurt_heart).with_sender()
-	Simulated.command(debug_set_weather).with_sender()
-	Simulated.command(debug_place_cloud).with_sender()
-	Simulated.command(debug_teleport).with_sender()
-	Simulated.command(debug_break_machine).with_sender()
-	Simulated.command(debug_spawn_soldier).with_sender()
-	Simulated.command(debug_plant_mortar).with_sender()
-	Simulated.command(debug_fire_mortar).with_sender()
-	Simulated.command(debug_store).with_sender()
-	Simulated.command(debug_order).with_sender()
-	Simulated.command(debug_fill_ore).with_sender()
+	# Cheetah leaves .dev() commands out of release exports.
+	Simulated.command(debug_kill).with_sender().dev()
+	Simulated.command(debug_hurt_heart).with_sender().dev()
+	Simulated.command(debug_set_weather).with_sender().dev()
+	Simulated.command(debug_place_cloud).with_sender().dev()
+	Simulated.command(debug_teleport).with_sender().dev()
+	Simulated.command(debug_break_machine).with_sender().dev()
+	Simulated.command(debug_spawn_soldier).with_sender().dev()
+	Simulated.command(debug_plant_mortar).with_sender().dev()
+	Simulated.command(debug_fire_mortar).with_sender().dev()
+	Simulated.command(debug_store).with_sender().dev()
+	Simulated.command(debug_order).with_sender().dev()
+	Simulated.command(debug_fill_ore).with_sender().dev()
+	Simulated.command(debug_spawn_humvee).with_sender().dev()
+	Simulated.command(debug_plant_bridge).with_sender().dev()
 
 
 func _join(player: int) -> void:
@@ -73,13 +83,14 @@ func _join(player: int) -> void:
 	head.slot = slot
 	head.position = FocusHead.seat(slot)
 	add_sibling(head)
-	if gen_left.get(slot, 0.0) == 0.0:
+	if not gen_left.has(slot):
 		metal_bank[slot] = 0
 		oil_bank[slot] = 0
 		fuel_bank[slot] = 0
-		gen_left[slot] = Rules.GEN_BOTH
+		gen_left[slot] = 0.0
 		solid_only[slot] = false
 		forge_queue[slot] = ""
+		haul_rank[slot] = "BPMT"
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == slot:
 			return
@@ -96,7 +107,7 @@ func _tick(delta: float) -> void:
 	tick_pipes(delta)
 	tick_requests()
 	tick_generation(delta)
-	tick_hearts()
+	tick_hearts(delta)
 
 
 func ensure_board() -> void:
@@ -109,7 +120,6 @@ func ensure_board() -> void:
 	spawn_trees()
 	spawn_trenches()
 	spawn_clouds()
-	spawn_smoke()
 	spawn_deposits()
 	var river := river_scene.instantiate() as OilRiver
 	river.position = Vector3(0.0, 0.0, 0.0)
@@ -135,6 +145,7 @@ func spawn_side(slot: int) -> void:
 	var heart := heart_scene.instantiate() as Heart
 	heart.slot = slot
 	heart.hp = Rules.HEART_HP
+	heart.glass_hp = Rules.GLASS_HP
 	heart.position = Vector3(x, 0.0, 0.0)
 	add_sibling(heart)
 	var dome := dome_scene.instantiate() as Dome
@@ -147,8 +158,8 @@ func spawn_side(slot: int) -> void:
 # Three on each bank, mirrored through the middle so neither side gets better cover.
 func spawn_buildings() -> void:
 	var spots: Array[Vector3] = [
-		Vector3(28.0, 0.0, 40.0), Vector3(28.0, 0.0, -40.0), Vector3(52.0, 0.0, 34.0),
-		Vector3(-28.0, 0.0, -40.0), Vector3(-28.0, 0.0, 40.0), Vector3(-52.0, 0.0, -34.0),
+		Vector3(84.0, 0.0, 120.0), Vector3(84.0, 0.0, -120.0), Vector3(156.0, 0.0, 102.0),
+		Vector3(-84.0, 0.0, -120.0), Vector3(-84.0, 0.0, 120.0), Vector3(-156.0, 0.0, -102.0),
 	]
 	for spot in spots:
 		var building := building_scene.instantiate() as Building
@@ -159,8 +170,8 @@ func spawn_buildings() -> void:
 # Four trees a side, mirrored, clear of the river, buildings, trenches and bases.
 func spawn_trees() -> void:
 	var spots: Array[Vector3] = [
-		Vector3(22.0, 0.0, 26.0), Vector3(22.0, 0.0, -26.0), Vector3(64.0, 0.0, 28.0), Vector3(64.0, 0.0, -28.0),
-		Vector3(-22.0, 0.0, -26.0), Vector3(-22.0, 0.0, 26.0), Vector3(-64.0, 0.0, -28.0), Vector3(-64.0, 0.0, 28.0),
+		Vector3(66.0, 0.0, 78.0), Vector3(66.0, 0.0, -78.0), Vector3(192.0, 0.0, 84.0), Vector3(192.0, 0.0, -84.0),
+		Vector3(-66.0, 0.0, -78.0), Vector3(-66.0, 0.0, 78.0), Vector3(-192.0, 0.0, -84.0), Vector3(-192.0, 0.0, 84.0),
 	]
 	for spot in spots:
 		var tree := tree_scene.instantiate() as BoardTree
@@ -171,11 +182,12 @@ func spawn_trees() -> void:
 # Two low banks on each side, mirrored, clear of the river and the buildings.
 func spawn_trenches() -> void:
 	var spots: Array[Vector3] = [
-		Vector3(40.0, 0.0, 18.0), Vector3(40.0, 0.0, -18.0),
-		Vector3(-40.0, 0.0, -18.0), Vector3(-40.0, 0.0, 18.0),
+		Vector3(120.0, 0.0, 54.0), Vector3(120.0, 0.0, -54.0),
+		Vector3(-120.0, 0.0, -54.0), Vector3(-120.0, 0.0, 54.0),
 	]
 	for spot in spots:
 		var trench := trench_scene.instantiate() as Trench
+		trench.metal = Rules.TRENCH_COST
 		trench.position = spot
 		add_sibling(trench)
 
@@ -183,28 +195,16 @@ func spawn_trenches() -> void:
 func spawn_clouds() -> void:
 	for i in Rules.RAIN_CLOUDS:
 		var cloud := cloud_scene.instantiate() as Cloud
-		cloud.half = Vector3(16.0, 1.4, 12.0)
+		cloud.half = Vector3(48.0, 1.4, 36.0)
 		cloud.drift = 2.4
-		cloud.position = Vector3(-70.0 + 20.0 * float(i), 11.0, -28.0 + 16.0 * float(i % 4))
+		cloud.position = Vector3(-210.0 + 60.0 * float(i), 11.0, -84.0 + 48.0 * float(i % 4))
 		add_sibling(cloud)
 	for i in Rules.FOG_CLOUDS:
 		var cloud := cloud_scene.instantiate() as Cloud
-		cloud.half = Vector3(22.0, 2.2, 18.0)
+		cloud.half = Vector3(66.0, 2.2, 54.0)
 		cloud.drift = 0.0
 		cloud.low = true
-		cloud.position = Vector3(-60.0 + 24.0 * float(i), 2.2, 18.0 if i % 2 == 0 else -18.0)
-		add_sibling(cloud)
-
-
-func spawn_smoke() -> void:
-	for slot in [0, 1]:
-		var cloud := cloud_scene.instantiate() as Cloud
-		cloud.smoke = true
-		cloud.slot = slot
-		cloud.drift = 0.0
-		# Narrower than the spawn line, so a soldier in front of the base can still see its head.
-		cloud.half = Vector3(9.0, 3.5, 12.0)
-		cloud.position = Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, 4.0, 0.0)
+		cloud.position = Vector3(-180.0 + 72.0 * float(i), 2.2, 54.0 if i % 2 == 0 else -54.0)
 		add_sibling(cloud)
 
 
@@ -213,18 +213,17 @@ func spawn_deposits() -> void:
 	# Each deposit has its own lane, so none overlap each other, the river or a base.
 	var span := Rules.TABLE_HZ * 0.8
 	for i in Rules.DEPOSIT_COUNT:
-		var x := randf_range(9.0, 21.0)
+		var x := randf_range(27.0, 63.0)
 		var lane := i - 2
 		var width := span * 0.5
 		if i < 2 or i >= 6:
-			x = randf_range(30.0, 48.0)
+			x = randf_range(90.0, 144.0)
 			lane = i % 2
 			width = span
 		if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
 			x = -x
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
-		deposit.remaining = Rules.DEPOSIT_METAL
 		var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
 		# A deposit inside a building could not be mined. Slide it out along the table.
 		for building: Building in Simulated.find_all(Building):
@@ -234,13 +233,18 @@ func spawn_deposits() -> void:
 			if absf(x - tree.position.x) < 3.0 and absf(z - tree.position.z) < 3.0:
 				z = tree.position.z + (4.0 if z >= tree.position.z else -4.0)
 		deposit.position = Vector3(x, 0.0, z)
+		for rules: Rules in Simulated.find_all(Rules):
+			deposit.remaining = rules.deposit_metal(deposit.position)
 		add_sibling(deposit)
 
 
 func enqueue(slot: int, kind: String) -> void:
-	if kind != "W" and kind != "S":
+	if kind != "W" and kind != "S" and kind != "H":
 		return
-	forge_queue[slot] = str(forge_queue.get(slot, "")) + kind
+	var queued: String = str(forge_queue.get(slot, ""))
+	if queued.length() >= Rules.FORGE_MAX:
+		return
+	forge_queue[slot] = queued + kind
 
 
 func spawn_worker(slot: int, index: int) -> void:
@@ -275,9 +279,54 @@ func spawn_soldier(slot: int, index: int) -> void:
 	spawned_soldiers += 1
 
 
+func spawn_humvee(slot: int, index: int) -> void:
+	var humvee := humvee_scene.instantiate() as Humvee
+	var x := Rules.BASE_X - 18.0
+	if slot == 1:
+		x = -x
+	var z := 8.0 + 4.0 * float(index % 4)
+	if index % 2 == 0:
+		z = -z
+	humvee.position = Vector3(x, 0.05, z)
+	humvee.slot = slot
+	humvee.hp = Rules.HUMVEE_HP
+	add_sibling(humvee)
+	spawned_humvees += 1
+
+
+func unit_cost(kind: String) -> int:
+	if kind == "H":
+		return Rules.HUMVEE_METAL
+	return Rules.UNIT_METAL
+
+
 func store(slot: int, metal: int, oil: int) -> void:
 	metal_bank[slot] = metal_bank.get(slot, 0) + metal
 	oil_bank[slot] = oil_bank.get(slot, 0) + oil
+
+
+func leave_goods(at: Vector3, metal: int, oil: int) -> void:
+	if metal <= 0 and oil <= 0:
+		return
+	var pile := pickup_scene.instantiate() as Pickup
+	pile.metal = metal
+	pile.oil = oil
+	pile.position = Vector3(at.x, 0.0, at.z)
+	add_sibling(pile)
+
+
+func haul_order(slot: int) -> String:
+	var rank: String = str(haul_rank.get(slot, "BPMT"))
+	if rank.length() != 4:
+		return "BPMT"
+	return rank
+
+
+func raise_haul(slot: int, kind: String) -> void:
+	if kind != "B" and kind != "P" and kind != "M" and kind != "T":
+		return
+	var rank := haul_order(slot)
+	haul_rank[slot] = kind + rank.replace(kind, "")
 
 
 func tick_requests() -> void:
@@ -296,9 +345,12 @@ func tick_requests() -> void:
 		if commander.want_mortar:
 			commander.want_mortar = false
 			if built_mortar(commander.slot) != null:
-				fire_mortar(commander.slot, commander.focus)
+				commander.aiming = true
 			else:
 				plan_mortar(commander.slot, commander.focus)
+		if commander.want_trench:
+			commander.want_trench = false
+			plan_trench(commander.slot, commander.focus)
 
 
 # One plan a side. It can be moved until the first metal goes in.
@@ -306,6 +358,9 @@ func plan_bridge(slot: int, z: float) -> void:
 	z = clampf(z, -Rules.TABLE_HZ + Rules.BRIDGE_HZ, Rules.TABLE_HZ - Rules.BRIDGE_HZ)
 	for building: Building in Simulated.find_all(Building):
 		if absf(building.position.x) < Rules.RIVER_HX + 4.0 and absf(building.position.z - z) < Rules.BRIDGE_HZ + 3.0:
+			return
+	for trench: Trench in Simulated.find_all(Trench):
+		if trench.metal > 0 and shuts_exit(trench.position, z):
 			return
 	var plan: Bridge = null
 	for bridge: Bridge in Simulated.find_all(Bridge):
@@ -327,9 +382,10 @@ func plan_bridge(slot: int, z: float) -> void:
 # One surface pipe a side, from this bank of the river to the base. Movable until the first metal.
 func plan_pipe(slot: int, at: Vector3) -> void:
 	var bank := Rules.RIVER_HX + 1.0
-	if slot == 0 and at.x < bank:
+	# A table click on the bank line can land a hair short of it.
+	if slot == 0 and at.x < bank - 0.05:
 		return
-	if slot == 1 and at.x > -bank:
+	if slot == 1 and at.x > -bank + 0.05:
 		return
 	var z := clampf(at.z, -Rules.TABLE_HZ + 1.0, Rules.TABLE_HZ - 1.0)
 	if pipe_blocked(slot, z):
@@ -370,9 +426,9 @@ func pipe_blocked(slot: int, z: float) -> bool:
 # One mortar a side, on this bank. Movable until the first metal.
 func plan_mortar(slot: int, at: Vector3) -> void:
 	var bank := Rules.RIVER_HX + 1.0
-	if slot == 0 and at.x < bank:
+	if slot == 0 and at.x < bank - 0.05:
 		return
-	if slot == 1 and at.x > -bank:
+	if slot == 1 and at.x > -bank + 0.05:
 		return
 	var x := clampf(at.x, -Rules.TABLE_HX + 2.0, Rules.TABLE_HX - 2.0)
 	var z := clampf(at.z, -Rules.TABLE_HZ + 2.0, Rules.TABLE_HZ - 2.0)
@@ -393,6 +449,59 @@ func plan_mortar(slot: int, at: Vector3) -> void:
 	add_sibling(mortar)
 
 
+# One unfinished trench a side, on this bank. Movable until the first metal. Finished trenches stay.
+func plan_trench(slot: int, at: Vector3) -> void:
+	var bank := Rules.RIVER_HX + 5.0
+	if slot == 0 and at.x < bank - 0.05:
+		return
+	if slot == 1 and at.x > -bank + 0.05:
+		return
+	var x := clampf(at.x, -Rules.TABLE_HX + 5.0, Rules.TABLE_HX - 5.0)
+	var z := clampf(at.z, -Rules.TABLE_HZ + 1.0, Rules.TABLE_HZ - 1.0)
+	if slot == 0:
+		x = maxf(x, bank)
+	else:
+		x = minf(x, -bank)
+	var plan: Trench = null
+	for trench: Trench in Simulated.find_all(Trench):
+		if trench.slot == slot and not trench.built():
+			plan = trench
+	if trench_blocked(slot, Vector3(x, 0.0, z)):
+		return
+	if plan != null:
+		if plan.metal == 0:
+			plan.position = Vector3(x, 0.0, z)
+		return
+	var trench := trench_scene.instantiate() as Trench
+	trench.slot = slot
+	trench.position = Vector3(x, 0.0, z)
+	add_sibling(trench)
+
+
+# True when a trench here would stand in the way off a bridge at this z.
+func shuts_exit(at: Vector3, z: float) -> bool:
+	return absf(at.x) < Rules.EXIT_HX and absf(at.z - z) < Rules.EXIT_HZ
+
+
+func trench_blocked(slot: int, at: Vector3) -> bool:
+	for building: Building in Simulated.find_all(Building):
+		if absf(at.x - building.position.x) < 9.0 and absf(at.z - building.position.z) < 4.0:
+			return true
+	for tree: BoardTree in Simulated.find_all(BoardTree):
+		if absf(at.x - tree.position.x) < 6.6 and absf(at.z - tree.position.z) < 2.6:
+			return true
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if shuts_exit(at, bridge.position.z):
+			return true
+	for trench: Trench in Simulated.find_all(Trench):
+		# The unfinished plan of this side may move onto a nearby spot.
+		if trench.slot == slot and not trench.built():
+			continue
+		if absf(at.x - trench.position.x) < 10.0 and absf(at.z - trench.position.z) < 2.0:
+			return true
+	return false
+
+
 func mortar_blocked(at: Vector3) -> bool:
 	for building: Building in Simulated.find_all(Building):
 		if absf(at.x - building.position.x) < 5.0 and absf(at.z - building.position.z) < 4.0:
@@ -410,8 +519,18 @@ func built_mortar(slot: int) -> Mortar:
 	return null
 
 
-func fire_mortar(slot: int, at: Vector3) -> void:
-	launch_shell(slot, at, false)
+func aim_mortar(slot: int, at: Vector3) -> bool:
+	var mortar := built_mortar(slot)
+	if mortar == null:
+		return false
+	# Enemy territory starts past the river. Own bank and the river refuse the reticle.
+	if slot == 0 and at.x > -Rules.RIVER_HX:
+		return false
+	if slot == 1 and at.x < Rules.RIVER_HX:
+		return false
+	mortar.aim = Vector3(clampf(at.x, -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5), 0.0, clampf(at.z, -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5))
+	mortar.aimed = true
+	return true
 
 
 func launch_shell(slot: int, at: Vector3, exact: bool) -> void:
@@ -424,13 +543,19 @@ func launch_shell(slot: int, at: Vector3, exact: bool) -> void:
 func launch_from(mortar: Mortar, at: Vector3, exact: bool) -> void:
 	if mortar.wait > 0.0:
 		return
-	if not exact and not mortar.crewed():
+	if not exact and (not mortar.crewed() or not mortar.aimed):
 		return
+	var metal: int = metal_bank.get(mortar.slot, 0)
+	if metal < Rules.SHELL_METAL:
+		return
+	metal_bank[mortar.slot] = metal - Rules.SHELL_METAL
 	mortar.wait = Rules.MORTAR_RELOAD
 	var land := Vector3(at.x, 0.4, at.z)
 	if not exact:
-		land.x = clampf(land.x + randf_range(-Rules.MORTAR_SCATTER, Rules.MORTAR_SCATTER), -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5)
-		land.z = clampf(land.z + randf_range(-Rules.MORTAR_SCATTER, Rules.MORTAR_SCATTER), -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5)
+		var span := sqrt(randf()) * Rules.MORTAR_SCATTER
+		var turn := randf() * TAU
+		land.x = clampf(land.x + cos(turn) * span, -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5)
+		land.z = clampf(land.z + sin(turn) * span, -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5)
 	var shell := shell_scene.instantiate() as Shell
 	shell.slot = mortar.slot
 	shell.start = mortar.position + Vector3(0.0, 2.2, 0.0)
@@ -446,6 +571,8 @@ func tick_mortars(delta: float) -> void:
 			mortar.queue_free()
 			continue
 		mortar.wait = maxf(0.0, mortar.wait - delta)
+		if mortar.built() and mortar.aimed:
+			launch_from(mortar, mortar.aim, false)
 
 
 func tick_weather(delta: float) -> void:
@@ -472,7 +599,15 @@ func tick_deaths() -> void:
 		soldier.queue_free()
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.hp <= 0:
+			leave_goods(worker.position, worker.carry_metal, 0)
 			worker.queue_free()
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.hp <= 0:
+			humvee.drop()
+			humvee.queue_free()
+	for pile: Pickup in Simulated.find_all(Pickup):
+		if pile.empty():
+			pile.queue_free()
 
 
 func tick_bridges() -> void:
@@ -516,7 +651,8 @@ func tick_generation(delta: float) -> void:
 		if not machines_up(slot):
 			continue
 		var metal: int = metal_bank.get(slot, 0)
-		if metal < Rules.UNIT_METAL:
+		var cost := unit_cost(queued.substr(0, 1))
+		if metal < cost:
 			continue
 		var oil: int = oil_bank.get(slot, 0)
 		var fuel: int = fuel_bank.get(slot, 0)
@@ -524,28 +660,35 @@ func tick_generation(delta: float) -> void:
 			oil_bank[slot] = oil - 1
 			fuel_bank[slot] = fuel + 1
 			fuel = fuel_bank[slot]
-		var both: bool = fuel > 0
-		solid_only[slot] = not both
-		var need := Rules.GEN_BOTH if both else Rules.GEN_SOLID
-		var left: float = gen_left.get(slot, need)
-		gen_left[slot] = left - delta
+		# Fuel counts when the unit starts. Fuel that arrives later is kept for the next one.
+		if gen_left.get(slot, 0.0) <= 0.0:
+			solid_only[slot] = fuel <= 0
+			gen_left[slot] = Rules.GEN_BOTH if fuel > 0 else Rules.GEN_SOLID
+		gen_left[slot] = gen_left[slot] - delta
 		if gen_left[slot] > 0.0:
 			continue
-		metal_bank[slot] = metal - Rules.UNIT_METAL
-		if both:
+		metal_bank[slot] = metal - cost
+		if not solid_only[slot]:
 			fuel_bank[slot] = fuel - 1
 		if queued.substr(0, 1) == "W":
 			spawn_worker(slot, spawned_workers)
+		elif queued.substr(0, 1) == "H":
+			spawn_humvee(slot, spawned_humvees)
 		else:
 			spawn_soldier(slot, spawned_soldiers)
 		forge_queue[slot] = queued.substr(1)
-		gen_left[slot] = need
+		gen_left[slot] = 0.0
 
 
-func tick_hearts() -> void:
+func tick_hearts(delta: float) -> void:
 	if winner != 0:
 		return
 	for heart: Heart in Simulated.find_all(Heart):
+		if heart.glass_hp <= 0 and heart.hp > 0:
+			heart.bleed += delta
+			while heart.bleed >= Rules.HEART_BLEED and heart.hp > 0:
+				heart.bleed -= Rules.HEART_BLEED
+				heart.hp -= 1
 		if heart.hp > 0:
 			continue
 		for commander: Commander in Simulated.find_all(Commander):
@@ -594,6 +737,26 @@ func debug_spawn_soldier(sender: int, slot: int) -> void:
 	spawn_soldier(slot, spawned_soldiers)
 
 
+func debug_spawn_humvee(sender: int, slot: int) -> void:
+	if sender != host_player:
+		return
+	spawn_humvee(slot, spawned_humvees)
+
+
+func debug_plant_bridge(sender: int, slot: int) -> void:
+	if sender != host_player:
+		return
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.built():
+			return
+	var bridge := bridge_scene.instantiate() as Bridge
+	bridge.slot = slot
+	bridge.hp = Rules.BRIDGE_HP
+	bridge.metal = Rules.BRIDGE_COST
+	bridge.position = Vector3(0.0, 0.0, 0.0)
+	add_sibling(bridge)
+
+
 # Pipe tests can empty the own bank before a patch. Put metal back on one deposit of that side.
 func debug_fill_ore(sender: int, slot: int) -> void:
 	if sender != host_player:
@@ -601,7 +764,8 @@ func debug_fill_ore(sender: int, slot: int) -> void:
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		var own := deposit.position.x >= 0.0 if slot == 0 else deposit.position.x < 0.0
 		if own:
-			deposit.remaining = Rules.DEPOSIT_METAL
+			for rules: Rules in Simulated.find_all(Rules):
+				deposit.remaining = rules.deposit_metal(deposit.position)
 			return
 
 

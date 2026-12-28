@@ -1,28 +1,14 @@
-extends SceneTree
-
-var failed := false
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
+extends "res://tests/harness.gd"
 
 
 func _run() -> void:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 1:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return
-		await process_frame
+	if not await _boot():
+		return
 	await process_frame
 	await process_frame
 	var rig := current_scene.get_node_or_null("MacroRig") as Node3D
 	_check(rig != null and rig.position.y >= 12.0, "camera is high enough to read the board")
 	await _ticks(20)
-	root.size = Vector2i(1280, 720)
-	await process_frame
 	await _check_view()
 	_check(_has_tag("YOUR BASE") or _has_tag("ENEMY BASE"), "bases are labeled")
 	_check(_has_tag_prefix("HEART"), "hearts are labeled")
@@ -33,9 +19,7 @@ func _run() -> void:
 	_check(_has_tag_prefix("DOME"), "domes are labeled")
 	var menu := current_scene.get_node_or_null("Menu")
 	_check(menu != null and str(menu.get("_help").text) != "", "play help is on screen")
-	if not failed:
-		print("LEGIBLE PASS")
-	quit(1 if failed else 0)
+	_finish("LEGIBLE")
 
 
 func _check_view() -> void:
@@ -92,13 +76,6 @@ func _box(node: Node3D) -> AABB:
 	return out
 
 
-func _ticks(count: int) -> void:
-	var until := Match.tick + count
-	var deadline := Time.get_ticks_msec() + 10000
-	while Match.tick < until and Time.get_ticks_msec() < deadline:
-		await process_frame
-
-
 func _has_tag(text: String) -> bool:
 	return _find_tag(current_scene, text, false)
 
@@ -118,8 +95,3 @@ func _find_tag(node: Node, text: String, prefix: bool) -> bool:
 		if _find_tag(child, text, prefix):
 			return true
 	return false
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok

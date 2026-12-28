@@ -19,7 +19,7 @@
         <h2>Rewind</h2>
         <p>The cast uses <span class="path">Simulated.rewind_3d</span>. Soldiers record rewind. max_rewind is 0.3 s.</p>
         <h2>Hit</h2>
-        <p>The first collider stops the shot. An enemy soldier, worker, machine, or heart takes damage. A bridge, pipe, or mortar does too.</p>
+        <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or mortar does too.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and mortar shell flight on the right">
@@ -43,17 +43,17 @@
           <text x="540" y="70" text-anchor="middle" font-size="13">arc 10 m · speed 28</text>
           <text x="680" y="310" text-anchor="middle" font-size="13">radius 6 m</text>
           <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 12</text>
-          <text x="540" y="376" text-anchor="middle" font-size="13">scatter ±10 m unless a debug shot is exact</text>
-          <text x="540" y="402" text-anchor="middle" font-size="13">reload 8 s · crew must stand within 3.5 m</text>
+          <text x="540" y="376" text-anchor="middle" font-size="13">lands inside 10 m unless a debug shot is exact</text>
+          <text x="540" y="402" text-anchor="middle" font-size="13">auto fire 8 s · crew within 3.5 m · reticle on enemy ground</text>
         </svg>
       </div>
       <aside class="call">
         <h2>Mortar</h2>
-        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. Fire needs a built mortar and a nearby crew.</p>
+        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. Auto fire needs a reticle, a nearby crew, and 1 bank metal. M does not fire it.</p>
         <h2>Dome</h2>
         <p>An enemy dome within 16 m spends 1 of 8 ammo and frees the shell before it lands.</p>
         <h2>Blast</h2>
-        <p>A shell can free a building, tree, or trench near the landing point. Soldiers on either side take 2.</p>
+        <p>A shell can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. Soldiers on either side take 2. Enemy workers take 2. An enemy humvee takes 12, all its hp.</p>
       </aside>
     </div>
     <footer>

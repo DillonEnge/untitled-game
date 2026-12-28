@@ -9,6 +9,14 @@ var hp := 20
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
 
+func _ready() -> void:
+	Simulated.on(tick, _tick)
+
+
+func _tick(_delta: float) -> void:
+	shape.disabled = not built()
+
+
 func built() -> bool:
 	return metal >= Rules.BRIDGE_COST
 

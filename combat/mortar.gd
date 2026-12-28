@@ -7,6 +7,8 @@ var wait := 0.0
 var metal := 0
 var hp := 16
 var crew: Soldier
+var aim := Vector3.ZERO
+var aimed := false
 
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
@@ -29,7 +31,7 @@ func hurt(amount: int) -> void:
 
 
 func crewed() -> bool:
-	if crew == null or not is_instance_valid(crew) or crew.hp <= 0:
+	if crew == null or not is_instance_valid(crew) or crew.hp <= 0 or crew.ride != null:
 		return false
 	var dx := crew.position.x - position.x
 	var dz := crew.position.z - position.z

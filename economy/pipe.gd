@@ -61,7 +61,8 @@ func _process(_delta: float) -> void:
 	var run := $Run as Node3D
 	run.visible = metal > 0
 	run.scale.x = maxf(done, 0.01)
-	var bank := -37.0 if slot == 0 else 37.0
+	var half := (Rules.BASE_X - Rules.RIVER_HX) * 0.5
+	var bank := -half if slot == 0 else half
 	run.position.x = bank * (1.0 - done)
 	var ghost := $Ghost as Node3D
 	ghost.visible = metal < Rules.PIPE_COST

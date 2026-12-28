@@ -2,7 +2,7 @@ class_name Building
 extends SimulatedAnimatableBody3D
 
 # Hollow cover. Units walk in the door. Sight and shots pass the door and the viewports.
-# Local boxes match the collision pieces. Door faces +Z.
+# Local boxes match the collision pieces. Door faces +Z. The roof is closed.
 
 
 func blocks_line(from: Vector3, to: Vector3, rules: Rules) -> bool:
@@ -22,6 +22,7 @@ func blocks_line(from: Vector3, to: Vector3, rules: Rules) -> bool:
 		Vector3(-3.8, 2.25, 1.85),
 		Vector3(-3.8, 0.525, 0.0),
 		Vector3(-3.8, 3.225, 0.0),
+		Vector3(0.0, 4.3, 0.0),
 	]
 	var halves: Array[Vector3] = [
 		Vector3(1.55, 2.25, 0.2),
@@ -39,6 +40,7 @@ func blocks_line(from: Vector3, to: Vector3, rules: Rules) -> bool:
 		Vector3(0.2, 2.25, 1.15),
 		Vector3(0.2, 0.525, 0.7),
 		Vector3(0.2, 1.275, 0.7),
+		Vector3(4.0, 0.2, 3.0),
 	]
 	for i in range(centers.size()):
 		if rules.hits_box(from, to, position + centers[i], halves[i]):

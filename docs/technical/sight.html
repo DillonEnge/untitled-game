@@ -17,7 +17,7 @@
         <h2>Test</h2>
         <p>Sight is a box test, not a physics ray. <span class="path">clear_line</span> is true when <span class="path">blocker</span> returns empty.</p>
         <h2>Order</h2>
-        <p>Buildings, then trees, then trenches, then smoke. Weather clouds come after that.</p>
+        <p>Buildings, then trees, then built trenches. Weather clouds come after that.</p>
         <h2>Fog</h2>
         <p>A line that starts at or below the fog cloud top skips fog clouds. A table camera above them does not.</p>
       </aside>
@@ -25,18 +25,17 @@
         <svg viewBox="0 0 760 440" role="img" aria-label="Sight blocker order and collision layers">
           <rect x="40" y="30" width="320" height="380" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
           <text x="200" y="64" text-anchor="middle" font-size="18">blocker</text>
-          <text x="200" y="110" text-anchor="middle" font-size="15">1 building walls</text>
+          <text x="200" y="110" text-anchor="middle" font-size="15">1 building walls and roof</text>
           <text x="200" y="142" text-anchor="middle" font-size="15">2 tree box</text>
-          <text x="200" y="174" text-anchor="middle" font-size="15">3 trench box</text>
-          <text x="200" y="206" text-anchor="middle" font-size="15">4 smoke, if up</text>
-          <text x="200" y="238" text-anchor="middle" font-size="15">5 rain or fog cloud</text>
-          <text x="200" y="290" text-anchor="middle" font-size="14">clear weather stops after smoke</text>
+          <text x="200" y="174" text-anchor="middle" font-size="15">3 built trench box</text>
+          <text x="200" y="206" text-anchor="middle" font-size="15">4 rain or fog cloud</text>
+          <text x="200" y="290" text-anchor="middle" font-size="14">clear weather stops after trenches</text>
           <text x="200" y="318" text-anchor="middle" font-size="14">door and viewports do not block</text>
           <text x="200" y="346" text-anchor="middle" font-size="14">soldier fog sight 16 m</text>
           <rect x="400" y="30" width="320" height="380" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
           <text x="560" y="64" text-anchor="middle" font-size="18">collision</text>
           <text x="560" y="110" text-anchor="middle" font-size="15">layer 1 blocks walking</text>
-          <text x="560" y="142" text-anchor="middle" font-size="14">buildings, trees, trenches</text>
+          <text x="560" y="142" text-anchor="middle" font-size="14">buildings, trees, built trenches</text>
           <text x="560" y="170" text-anchor="middle" font-size="14">built mortar</text>
           <text x="560" y="214" text-anchor="middle" font-size="15">layer 2 stops shots</text>
           <text x="560" y="246" text-anchor="middle" font-size="14">heart, machine, deposit</text>

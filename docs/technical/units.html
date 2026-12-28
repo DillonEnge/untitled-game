@@ -17,7 +17,7 @@
         <h2>Worker</h2>
         <p><span class="path">change_job</span> is the only job write. Carry cap is 1. Mine range is 2.5 m. Bank range is 8 m.</p>
         <h2>Haul</h2>
-        <p>A carried load goes to the nearer unfinished bridge, pipe, or mortar. Ties go to the bridge, then the pipe.</p>
+        <p>A carried load follows MatchDirector.haul_order. Default BPMT. Workers take a metal Pickup before a deposit.</p>
         <h2>Soldier</h2>
         <p><span class="path">change_duty</span> is the only duty write. Speed is 7. Rain multiplies it by 0.8. Hp is 3.</p>
       </aside>
@@ -47,6 +47,8 @@
           <path d="M337 92 V112 H430" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <rect x="370" y="112" width="120" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
           <text x="430" y="140" text-anchor="middle" font-size="14">TO_MORTAR</text>
+          <rect x="510" y="112" width="120" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
+          <text x="570" y="140" text-anchor="middle" font-size="14">TO_TRENCH</text>
           <text x="430" y="186" text-anchor="middle" font-size="13">IDLE picks ore · MINING takes one metal · a finished haul returns to IDLE</text>
           <text x="430" y="230" text-anchor="middle" font-size="16">Soldier.Duty, only while owner_id is 0</text>
           <rect x="150" y="256" width="140" height="52" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>

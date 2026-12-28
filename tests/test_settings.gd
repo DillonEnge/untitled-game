@@ -1,23 +1,9 @@
-extends SceneTree
-
-var failed := false
-
-
-func _initialize() -> void:
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	_run.call_deferred()
+extends "res://tests/harness.gd"
 
 
 func _run() -> void:
-	var startup_deadline := Time.get_ticks_msec() + 30000
-	while current_scene == null or Match.tick < 20:
-		if Time.get_ticks_msec() >= startup_deadline:
-			printerr("Timed out waiting for the main scene and the first match tick")
-			quit(1)
-			return
-		await process_frame
-	root.size = Vector2i(1280, 720)
-	await process_frame
+	if not await _boot():
+		return
 	var prefs := root.get_node("Prefs")
 	# Not the player's own settings file.
 	prefs.path = "user://test_prefs.cfg"
@@ -58,9 +44,7 @@ func _run() -> void:
 	await process_frame
 	_check(prefs.look == 1.0 and prefs.labels and prefs.hints, "reset restores the defaults")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(prefs.path))
-	if not failed:
-		print("SETTINGS PASS")
-	quit(1 if failed else 0)
+	_finish("SETTINGS")
 
 
 func _any_tag_visible() -> bool:
@@ -74,8 +58,3 @@ func _tag_visible(node: Node) -> bool:
 		if _tag_visible(child):
 			return true
 	return false
-
-
-func _check(ok: bool, what: String) -> void:
-	print(("ok   " if ok else "FAIL ") + what)
-	failed = failed or not ok

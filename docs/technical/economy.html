@@ -15,11 +15,11 @@
     <div class="board">
       <aside class="call">
         <h2>Banks</h2>
-        <p>Each slot has metal, oil, and fuel. A join starts them at 0. Eight deposits hold 6 metal each.</p>
+        <p>Each slot has metal, oil, and fuel. A join starts them at 0. Eight deposits. Farther from base holds more metal.</p>
         <h2>Queue</h2>
-        <p>The forge queue is a string of W and S. A unit costs 1 metal. The forge and the still must both be up.</p>
+        <p>The forge queue is a string of W, S and H, 10 at most. A worker or soldier costs 1 metal, a humvee 3. The forge and the still must both be up.</p>
         <h2>Pace</h2>
-        <p>Metal and fuel take 8 s. Metal alone takes 14 s. A queued unit turns 1 oil into fuel when the bank has oil and no fuel is waiting.</p>
+        <p>Metal and fuel take 8 s. Metal alone takes 14 s. The time is set when the unit starts. A queued unit turns 1 oil into fuel when the bank has oil and no fuel is waiting.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 760 440" role="img" aria-label="Metal and oil flowing into banks, then the forge queue">
@@ -39,24 +39,24 @@
           <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
           <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
           <rect x="250" y="250" width="160" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · mortar</text>
+          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · mortar · trench</text>
           <path d="M170 68 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M170 178 H210 V125 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M410 125 H490" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M330 160 V250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
           <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 1 oil every 4 s</text>
-          <text x="380" y="388" text-anchor="middle" font-size="14">mortar 4 metal, 16 hp · machine 50 hp · heart 100 hp</text>
+          <text x="380" y="388" text-anchor="middle" font-size="14">mortar 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
           <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
         </svg>
       </div>
       <aside class="call">
         <h2>Plans</h2>
-        <p>Bridge, pipe, and mortar are one a side. A pipe or mortar must sit on the own bank. A bridge plan that hits a building is refused.</p>
+        <p>One unfinished bridge, pipe, mortar, and trench a side. Pipe, mortar, and trench sit on the own bank. A finished trench stays. A bridge plan that hits a building is refused.</p>
         <h2>Pipe</h2>
         <p>A finished pipe stores 1 oil every 4 s. Damage stops the flow. Enough damage frees it.</p>
         <h2>Deliver</h2>
-        <p>A possessed soldier can carry and deliver. Leaving the body drops the carry.</p>
+        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. Haul rank is a string of B, P, M, and T. A shot spends Rules.SHELL_METAL.</p>
       </aside>
     </div>
     <footer>

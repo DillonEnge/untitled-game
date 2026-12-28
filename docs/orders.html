@@ -15,7 +15,7 @@
     <div class="board">
       <aside class="call">
         <h2>Table</h2>
-        <p>Click a soldier, then click ground to move, an enemy to attack, or a built mortar to crew it. Touch uses Order, then a tap.</p>
+        <p>Click a soldier, then click ground to move, an enemy to attack, or a built mortar to crew it. Touch uses Order, then a tap. A mortar aim click does not move that soldier.</p>
         <h2>Possessed</h2>
         <p>A soldier you control skips AI. You walk, aim, and fire. The gun does not auto-fire while possessed.</p>
         <h2>Start</h2>
@@ -45,7 +45,7 @@
           <path d="M220 165 H168" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M100 140 V108" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M280 190 V232 H258" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <text x="190" y="272" text-anchor="middle" font-size="12">nearest metal · carry 1 · haul to bridge, pipe, or mortar first</text>
+          <text x="190" y="272" text-anchor="middle" font-size="12">dropped metal first · carry 1 · haul by rank</text>
           <text x="560" y="28" text-anchor="middle" font-size="16">SOLDIER DUTY</text>
           <rect x="430" y="50" width="120" height="50" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
           <text x="490" y="80" text-anchor="middle" font-size="14">HOLD</text>
@@ -76,7 +76,7 @@
         <h2>Move</h2>
         <p>A move order walks to the point, still shooting if a foe is in hold sight, then holds.</p>
         <h2>Haul</h2>
-        <p>A worker with metal walks to the nearer unfinished bridge, pipe, or mortar. A damaged pipe is patched the same way. Ties go to the bridge, then the pipe.</p>
+        <p>A worker with metal follows the haul rank. Default is bridge, pipe, mortar, trench. A forge button moves that plan to the front. A damaged pipe is patched the same way.</p>
       </aside>
     </div>
     <footer>
@@ -88,6 +88,7 @@
         <a href="/docs/orders.html" aria-current="page">Orders</a>
         <a href="/docs/sight.html">Sight</a>
         <a href="/docs/fight.html">Fight</a>
+        <a href="/docs/time.html">Time</a>
       </nav>
       <span>PLAN.md and the current match</span>
     </footer>

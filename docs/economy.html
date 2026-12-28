@@ -15,11 +15,11 @@
     <div class="board">
       <aside class="call">
         <h2>Metal</h2>
-        <p>Workers pick the nearest reachable deposit, take 1, and walk it home. A possessed soldier mines with F and delivers with R.</p>
+        <p>Workers take dropped metal, then the nearest deposit. A soldier mines with F and delivers with R.</p>
         <h2>Carry</h2>
-        <p>Cap 1. Mine range 2.5. Base range 8. Hop, leave, or death drops the load.</p>
+        <p>Cap 1. Mine range 2.5. Hop, leave, or death leaves the load. Either side may take it.</p>
         <h2>Build</h2>
-        <p>Workers carry metal to an unfinished bridge, pipe, or mortar before they bank it. R still delivers. Each costs 4.</p>
+        <p>Workers haul to the ranked plan. Forge buttons set that rank. Default is bridge, pipe, mortar, trench. Each costs 4.</p>
         <h2>Pipe</h2>
         <p>P. Oil every 4 s. 12 hp. A hit stops the flow until a worker patches it.</p>
       </aside>
@@ -32,7 +32,7 @@
           </defs>
           <rect x="24" y="36" width="168" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
           <text x="108" y="66" text-anchor="middle" font-size="15">DEPOSITS</text>
-          <text x="108" y="88" text-anchor="middle" font-size="12">8 × 6 metal</text>
+          <text x="108" y="88" text-anchor="middle" font-size="12">farther holds more</text>
           <rect x="24" y="166" width="168" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
           <text x="108" y="196" text-anchor="middle" font-size="15">OIL RIVER</text>
           <text x="108" y="218" text-anchor="middle" font-size="12">scoop 1 · pipe to bank</text>
@@ -45,25 +45,28 @@
           <rect x="500" y="166" width="150" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
           <text x="575" y="196" text-anchor="middle" font-size="15">FORGE</text>
           <text x="575" y="218" text-anchor="middle" font-size="12">queue W / S</text>
-          <rect x="24" y="324" width="150" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="99" y="348" text-anchor="middle" font-size="15">BRIDGE</text>
-          <text x="99" y="368" text-anchor="middle" font-size="12">4 metal, 20 hp</text>
-          <rect x="196" y="324" width="150" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="271" y="348" text-anchor="middle" font-size="15">PIPE</text>
-          <text x="271" y="368" text-anchor="middle" font-size="12">4 metal, 12 hp</text>
-          <rect x="368" y="324" width="150" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="443" y="348" text-anchor="middle" font-size="15">MORTAR</text>
-          <text x="443" y="368" text-anchor="middle" font-size="12">4 metal, 16 hp</text>
-          <rect x="540" y="324" width="150" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="615" y="348" text-anchor="middle" font-size="15">UNIT</text>
-          <text x="615" y="368" text-anchor="middle" font-size="12">1 metal each</text>
+          <rect x="16" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="82" y="348" text-anchor="middle" font-size="15">BRIDGE</text>
+          <text x="82" y="368" text-anchor="middle" font-size="12">4 metal, 20 hp</text>
+          <rect x="160" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="226" y="348" text-anchor="middle" font-size="15">PIPE</text>
+          <text x="226" y="368" text-anchor="middle" font-size="12">4 metal, 12 hp</text>
+          <rect x="304" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="370" y="348" text-anchor="middle" font-size="15">MORTAR</text>
+          <text x="370" y="368" text-anchor="middle" font-size="12">4 metal · shot 1</text>
+          <rect x="448" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="514" y="348" text-anchor="middle" font-size="15">TRENCH</text>
+          <text x="514" y="368" text-anchor="middle" font-size="12">4 metal</text>
+          <rect x="592" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
+          <text x="658" y="348" text-anchor="middle" font-size="15">UNIT</text>
+          <text x="658" y="368" text-anchor="middle" font-size="12">1 metal each</text>
           <path d="M192 71 H250 V120" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
           <path d="M192 201 H250 V160" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
           <path d="M400 120 H500 V106" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
           <path d="M575 106 V158" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M400 160 H492" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M575 236 V316" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <text x="271" y="308" text-anchor="middle" font-size="12">carried metal, before the bank</text>
+          <path d="M575 236 V300 H658 V324" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+          <text x="226" y="308" text-anchor="middle" font-size="12">carried metal, before the bank</text>
           <text x="325" y="412" text-anchor="middle" font-size="13">fuel: 8 s · metal only: 14 s · both machines must stand</text>
         </svg>
       </div>
@@ -73,7 +76,7 @@
         <h2>Still</h2>
         <p>Oil in the bank becomes fuel when a unit is waiting and fuel is empty. A finished pipe fills the bank.</p>
         <h2>Machines</h2>
-        <p>Forge and still have 50 hp. If either is down, the queue stops. Running machines smoke the base.</p>
+        <p>Forge and still have 50 hp. If either is down, the queue stops.</p>
       </aside>
     </div>
     <footer>
@@ -85,6 +88,7 @@
         <a href="/docs/orders.html">Orders</a>
         <a href="/docs/sight.html">Sight</a>
         <a href="/docs/fight.html">Fight</a>
+        <a href="/docs/time.html">Time</a>
       </nav>
       <span>PLAN.md and the current match</span>
     </footer>
