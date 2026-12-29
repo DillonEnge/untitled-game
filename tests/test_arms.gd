@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 
-# More metal on each bank, trenches that hide, and a mortar the dome can shoot down.
+# More metal on each bank, trenches that hide, and an MLRS the dome can shoot down.
 
 
 func _run() -> void:
@@ -27,7 +27,7 @@ func _run() -> void:
 	_check(bank_metal > Rules.BRIDGE_COST, "each bank holds more than one bridge of metal")
 	_check(far_d <= near_d or far_left > near_left, "a deposit farther from base holds more metal")
 	_check(Simulated.find_all(Trench).size() == 4, "four trenches stand on the table")
-	_check(Simulated.find_all(Mortar).is_empty(), "no mortar stands until one is planned")
+	_check(Simulated.find_all(Mlrs).is_empty(), "no MLRS stands until one is planned")
 
 	var soldier: Soldier = null
 	for s: Soldier in Simulated.find_all(Soldier):
@@ -40,35 +40,44 @@ func _run() -> void:
 	await _land()
 	Simulated.send_command(director.debug_teleport, [soldier, beside])
 	await _ticks(6)
-	var start := soldier.position
-	current_scene.get_node("MacroRig").set("_yaw", -PI * 0.5)
-	_key(KEY_A, true)
-	await _ticks(40)
-	_key(KEY_A, false)
-	_check(soldier.position.x > trench.position.x + 4.5, "a soldier cannot walk through a trench")
-	_check(soldier.position.distance_to(start) > 0.2, "the soldier did move before the trench stopped it")
+	var lowest := 0.0
+	current_scene.get_node("MacroRig").set("_yaw", PI * 0.5)
+	_key(KEY_W, true)
+	for i in 60:
+		await _ticks(5)
+		lowest = minf(lowest, soldier.position.y)
+		if absf(soldier.position.x - trench.position.x) > 7.5:
+			break
+	_key(KEY_W, false)
+	await _ticks(10)
+	_check(lowest < -0.75, "a soldier walks down into a trench")
+	_check(absf(soldier.position.y) < 0.05, "and climbs out of it")
 
 	var building: Building = Simulated.find_all(Building)[0]
 	var before := Simulated.find_all(Building).size()
-	Simulated.send_command(director.debug_plant_mortar, [me.slot])
-	Simulated.send_command(director.debug_store, [me.slot, 4, 0])
+	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
+	Simulated.send_command(director.debug_store, [me.slot, 4 * Rules.SALVO_METAL, 0])
 	await _ticks(6)
-	Simulated.send_command(director.debug_fire_mortar, [me.slot, building.position])
+	Simulated.send_command(director.debug_fire_mlrs, [me.slot, building.position])
 	await _until_clear()
-	_check(Simulated.find_all(Building).size() == before - 1, "a mortar shell knocks a building down")
+	_check(Simulated.find_all(Building).size() == before - 1, "an MLRS rocket knocks a building down")
 
 	var tree: BoardTree = Simulated.find_all(BoardTree)[0]
 	var trees_before := Simulated.find_all(BoardTree).size()
 	await _reload(me.slot)
-	Simulated.send_command(director.debug_fire_mortar, [me.slot, tree.position])
+	Simulated.send_command(director.debug_fire_mlrs, [me.slot, tree.position])
 	await _until_clear()
-	_check(Simulated.find_all(BoardTree).size() == trees_before - 1, "a mortar shell knocks a tree down")
+	_check(Simulated.find_all(BoardTree).size() < trees_before, "an MLRS rocket knocks a tree down")
+	await process_frame
+	_check((current_scene.get_node("WarView").get("_wood")[0] as MultiMesh).visible_instance_count == Simulated.find_all(BoardTree).size(), "a felled tree is no longer drawn")
+	var war := current_scene.get_node("WarView") as WarView
+	_check(int(war.made["crater"]) >= 1 and int(war.made["stump"]) >= 1, "it leaves a crater and a stump")
 
 	var trenches_before := Simulated.find_all(Trench).size()
 	await _reload(me.slot)
-	Simulated.send_command(director.debug_fire_mortar, [me.slot, trench.position])
+	Simulated.send_command(director.debug_fire_mlrs, [me.slot, trench.position])
 	await _until_clear()
-	_check(Simulated.find_all(Trench).size() == trenches_before and is_instance_valid(trench), "a mortar shell does not destroy a trench")
+	_check(Simulated.find_all(Trench).size() == trenches_before and is_instance_valid(trench), "an MLRS rocket does not destroy a trench")
 
 	var dome: Dome = null
 	for piece: Dome in Simulated.find_all(Dome):
@@ -82,17 +91,17 @@ func _run() -> void:
 	var hp := heart.hp
 	var glass := heart.glass_hp
 	await _reload(me.slot)
-	Simulated.send_command(director.debug_fire_mortar, [me.slot, dome.position])
+	Simulated.send_command(director.debug_fire_mlrs, [me.slot, dome.position])
 	await _until_clear()
-	_check(dome.ammo == ammo - 1 and dome.intercepts >= 1, "the dome shoots a mortar shell down")
-	_check(heart.hp == hp and heart.glass_hp == glass, "an intercepted shell does not reach the heart")
+	_check(dome.ammo == ammo - 1 and dome.intercepts >= 1, "the dome shoots an MLRS rocket down")
+	_check(heart.hp == hp and heart.glass_hp == glass, "an intercepted rocket does not reach the heart")
 	_finish("ARMS")
 
 
 func _until_clear() -> void:
 	var deadline := Time.get_ticks_msec() + 15000
 	await _ticks(4)
-	while Simulated.find_all(Shell).size() > 0 and Time.get_ticks_msec() < deadline:
+	while Simulated.find_all(Rocket).size() > 0 and Time.get_ticks_msec() < deadline:
 		await process_frame
 	await _ticks(2)
 
@@ -101,8 +110,8 @@ func _reload(slot: int) -> void:
 	var deadline := Time.get_ticks_msec() + 15000
 	while Time.get_ticks_msec() < deadline:
 		var ready := true
-		for mortar: Mortar in Simulated.find_all(Mortar):
-			if mortar.slot == slot and mortar.wait > 0.0:
+		for mlrs: Mlrs in Simulated.find_all(Mlrs):
+			if mlrs.slot == slot and mlrs.wait > 0.0:
 				ready = false
 		if ready:
 			return

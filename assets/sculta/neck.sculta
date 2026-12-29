@@ -1,0 +1,2 @@
+# The player's neck, 1 long from the collar up. head_view.gd turns and stretches it to reach the head, so the head can lean over the table. Z-up meters.
+skin = cyl(15, 1, segs=8, at=(0, 0, 0.5))

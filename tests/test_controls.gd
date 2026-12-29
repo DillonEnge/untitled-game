@@ -20,7 +20,7 @@ func _run() -> void:
 		quit(1)
 		return
 	soldier = me.possessed
-	_check((soldier.get_node("Glow") as Node3D).visible, "the possessed soldier shows its glow")
+	_check(not (soldier.get_node("Glow") as Node3D).visible, "the glow does not fill the view of the player inside")
 	await _check_player_overhead(me)
 	var start := soldier.position
 	_key(KEY_W, true)
@@ -33,8 +33,19 @@ func _run() -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot == me.slot:
 			locked = head.get_node("View")
-	_check(locked.visible and locked.global_position.distance_to(FocusHead.seat(me.slot)) < 0.05, "the head stays visible at its seat after the soldier moves")
+	_check(locked.visible and locked.global_position.distance_to(FocusHead.seat(me.slot)) < 40.0, "the head stays visible at its seat after the soldier moves")
 	_check((-locked.global_basis.z).dot(locked.global_position.direction_to(soldier.global_position)) > 0.99, "the head stays locked on the possessed soldier")
+	var cam := root.get_camera_3d()
+	_key(KEY_SHIFT, true)
+	await _ticks(60)
+	_check(cam.fov < 26.0, "holding Shift on foot zooms the aim")
+	var rig := current_scene.get_node("MacroRig")
+	var yaw: float = rig.get("_yaw")
+	rig.call("look", Vector2(40, 0))
+	_check(absf(float(rig.get("_yaw")) - yaw) < 0.1, "a zoomed aim turns slower")
+	_key(KEY_SHIFT, false)
+	await _ticks(60)
+	_check(absf(cam.fov - Rules.SOLDIER_FOV) < 0.5, "letting go of Shift returns the view")
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(0.0, 0.05, 5.0)])
 	await _ticks(6)
 	await _press(KEY_F)
@@ -65,7 +76,8 @@ func _run() -> void:
 	await _press(KEY_F)
 	_check(me.carry_oil == 1, "F scoops oil before leaving")
 	await _press(KEY_ESCAPE)
-	_check(me.mode == Commander.Mode.POSSESSED, "Esc does not leave a soldier")
+	_check(me.mode == Commander.Mode.POSSESSED and current_scene.get_node("Menu").settings_open, "Esc opens the menu and does not leave a soldier")
+	await _press(KEY_ESCAPE)
 	_look_at(other.global_position + Vector3(0.0, 0.6, 0.0))
 	await _ticks(4)
 	await _press(KEY_Q)
@@ -89,7 +101,7 @@ func _run() -> void:
 	while not (menu.get("_again") as Button).visible and Time.get_ticks_msec() < deadline:
 		await process_frame
 	await process_frame
-	_check(str((menu.get("_line") as Label).text).begins_with("You win"), "the winner is told")
+	_check(str((menu.get("_result") as Label).text).begins_with("You win"), "the winner is told")
 	(menu.get("_again") as Button).pressed.emit()
 	deadline = Time.get_ticks_msec() + 10000
 	while Simulated.find_all(Commander).is_empty() and Time.get_ticks_msec() < deadline:
@@ -115,8 +127,11 @@ func _check_player_overhead(me: Commander) -> void:
 	_check((-view.global_basis.z).dot(view.global_position.direction_to(cam.global_position)) > 0.99, "it looks at your soldier")
 	var eyes := view.get_node("Eyes").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var face := eyes.global_transform * eyes.get_aabb().get_center()
+	var eye := view.get_node("Eyes/Left") as Node3D
+	var gaze := -eye.global_basis.z
+	_check(gaze.dot(view.global_basis.y) > 0.9, "its eyes are rolled back while you are away")
 	_check(face.distance_to(cam.global_position) < view.global_position.distance_to(cam.global_position), "its face is on the side you see")
-	_check(view.global_position.distance_to(FocusHead.seat(me.slot)) < 0.05, "the head stays at its seat")
+	_check(view.global_position.distance_to(FocusHead.seat(me.slot)) < 40.0, "the head stays at its seat")
 	rig.set("_yaw", yaw)
 	rig.set("_pitch", -0.1)
 
@@ -126,7 +141,7 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	var heart := _enemy_heart()
 	var chest := Vector3(0.0, 1.6, 0.0)
 	# Beside the enemy base, clear of its dome.
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 12.0, 0.05, 12.0)])
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 28.0, 0.05, 16.0)])
 	await _ticks(6)
 	_look_at(heart.position + chest)
 	var heart_hp := heart.hp
@@ -160,7 +175,7 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	_check(hp - enemy.hp == Rules.GUN_DAMAGE, "a shot hurts the enemy soldier it meets")
 	_check(heart.glass_hp == before and heart.hp == heart_hp, "the soldier it meets stops the shot")
 	# The enemy can shoot back once the friend stands in sight. Move it off before the block check.
-	Simulated.send_command(director.debug_teleport, [enemy, Vector3(Rules.BASE_X - 12.0, 0.05, 20.0)])
+	Simulated.send_command(director.debug_teleport, [enemy, Vector3(Rules.BASE_X - 28.0, 0.05, 20.0)])
 	await _ticks(6)
 	var friend: Soldier = null
 	for s: Soldier in Simulated.find_all(Soldier):
@@ -174,7 +189,7 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	before = heart.glass_hp
 	await _shoot(4)
 	_check(friend.hp == hp and heart.glass_hp == before and heart.hp == heart_hp, "your own soldier blocks the shot unhurt")
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + Rules.GUN_RANGE + 5.0, 0.05, 14.0)])
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + Rules.GUN_RANGE + 15.0, 0.05, 14.0)])
 	await _ticks(30)
 	_look_at(heart.position + chest)
 	before = heart.glass_hp

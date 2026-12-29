@@ -1,4 +1,4 @@
-# Glass box around the cyber heart. Z-up meters.
-_outer = box(2.0, 2.0, 2.6, at=(0, 0, 1.6))
-_inner = box(1.8, 1.8, 2.4, at=(0, 0, 1.6))
+# Glass case around the cyber heart, on the base's plinth. Z-up meters.
+_outer = box(19, 27, 32, at=(0, 0, 16.5))
+_inner = box(18.4, 26.4, 31.4, at=(0, 0, 16.5))
 heart_box = _outer | cut(_inner)

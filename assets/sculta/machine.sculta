@@ -1,2 +1,0 @@
-# Convert / refine machine, twice a soldier's height. Z-up meters.
-machine = box(2.4, 2.4, 2.4, at=(0, 0, 1.2))

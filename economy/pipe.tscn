@@ -1,22 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://economy/pipe.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/sculta/pipe.glb" id="2"]
+[ext_resource type="Script" path="res://economy/pipe_view.gd" id="2"]
 
-[sub_resource type="BoxShape3D" id="Solid"]
-size = Vector3(230, 0.28, 0.8)
-
-[node name="Pipe" type="AnimatableBody3D"]
-collision_layer = 2
-collision_mask = 0
+[node name="Pipe" type="Node3D"]
 script = ExtResource("1")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, 0)
-shape = SubResource("Solid")
-disabled = true
-
-[node name="Ghost" parent="." instance=ExtResource("2")]
-
-[node name="Run" parent="." instance=ExtResource("2")]
-visible = false
+[node name="Look" type="Node3D" parent="."]
+script = ExtResource("2")

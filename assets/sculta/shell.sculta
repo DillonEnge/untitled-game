@@ -1,2 +1,0 @@
-# Mortar shell. Z-up meters.
-shell = box(0.35, 0.35, 0.7, at=(0, 0, 0))

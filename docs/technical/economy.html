@@ -39,24 +39,24 @@
           <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
           <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
           <rect x="250" y="250" width="160" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · mortar · trench</text>
+          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · MLRS · trench</text>
           <path d="M170 68 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M170 178 H210 V125 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M410 125 H490" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <path d="M330 160 V250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
           <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 1 oil every 4 s</text>
-          <text x="380" y="388" text-anchor="middle" font-size="14">mortar 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
+          <text x="380" y="388" text-anchor="middle" font-size="14">MLRS 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
           <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
         </svg>
       </div>
       <aside class="call">
         <h2>Plans</h2>
-        <p>One unfinished bridge, pipe, mortar, and trench a side. Pipe, mortar, and trench sit on the own bank. A finished trench stays. A bridge plan that hits a building is refused.</p>
+        <p>One unfinished bridge, pipe, and MLRS a side, and up to 30 trenches. Pipe, MLRS, and trenches sit on the own bank. <span class="path">MatchDirector.plan_trenches</span> lays trenches end to end along a line, and leaves out those that do not fit. Workers dig them in the order they were planned, or first the one they are sent to. A finished trench stays. A bridge plan that hits a building is refused.</p>
         <h2>Pipe</h2>
-        <p>A finished pipe stores 1 oil every 4 s. Damage stops the flow. Enough damage frees it.</p>
+        <p>A finished pipe stores 1 oil every 4 s. <span class="path">Rules.pipe_route</span> finds the shortest line from the pump to the front of the still, from corner to corner around trees, buildings, trenches, metal, ponds, bridges and the base. <span class="path">Pipe.line</span> keeps it from the moment it is planned. <span class="path">pipe_view.gd</span> lays its lengths from the pump at the river to the tank at the still, a quarter of them for each load of metal. Damage stops the flow. Enough damage frees it.</p>
         <h2>Deliver</h2>
-        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. Haul rank is a string of B, P, M, and T. A shot spends Rules.SHELL_METAL.</p>
+        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. A salvo spends Rules.SALVO_METAL.</p>
       </aside>
     </div>
     <footer>

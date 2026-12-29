@@ -9,34 +9,34 @@
 <body>
   <article class="sheet">
     <header>
-      <h1>Gun, mortar, heart</h1>
+      <h1>Gun, MLRS, heart</h1>
       <p class="date">2026-12-27 · how a heart falls</p>
     </header>
     <div class="board">
       <aside class="call">
         <h2>Gun</h2>
-        <p>Soldiers fire where they aim. Possessed: range 40, reload 0.4 s, damage 1. Building walls, trees, machines, domes, hearts, and built mortars stop the shot. A door or viewport does not.</p>
+        <p>Soldiers fire where they aim. Possessed: range 40, reload 0.4 s, damage 1. The first head shot knocks the helmet off. A shot at a bare head kills. Building walls, trees, machines, domes, hearts, and built MLRS launchers stop the shot. A door or viewport does not.</p>
         <h2>Bridge</h2>
-        <p>20 hp. Shots and shells can drop it. Without a bridge the far bank stays shut.</p>
+        <p>20 hp. Shots and rockets can drop it. Without a bridge the far bank stays shut.</p>
         <h2>Pipe</h2>
-        <p>12 hp. A hit stops the oil until a worker patches it. Enough hits take the pipe down.</p>
+        <p>12 hp. A hit tears one length open, and the oil stops until a worker patches it. The red wheel on the pump turns while oil flows. Enough hits take the pipe down.</p>
       </aside>
       <div class="art">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Base fight: mortar, dome, heart, and damage matrix">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Base fight: MLRS, dome, heart, and damage matrix">
           <rect x="40" y="30" width="320" height="200" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
           <rect x="70" y="100" width="50" height="50" fill="#a33a32"/>
           <text x="95" y="130" text-anchor="middle" fill="#f4ead6" font-size="12">HEART</text>
           <text x="95" y="168" text-anchor="middle" font-size="11">glass 24 · 100 hp · 1/s</text>
           <rect x="150" y="108" width="36" height="36" fill="#c9a227"/>
-          <text x="168" y="160" text-anchor="middle" font-size="11">DOME 8</text>
+          <text x="168" y="160" text-anchor="middle" font-size="11">DOME 24</text>
           <rect x="230" y="70" width="40" height="28" fill="#4a4034"/>
-          <text x="250" y="114" text-anchor="middle" font-size="11">MORTAR</text>
+          <text x="250" y="114" text-anchor="middle" font-size="11">MLRS</text>
           <text x="250" y="128" text-anchor="middle" font-size="10">planned</text>
           <path d="M250 70 C340 20 430 40 500 90" stroke="#1d1914" stroke-width="2" fill="none"/>
-          <text x="400" y="36" font-size="12">shell arc</text>
+          <text x="400" y="36" font-size="12">rocket arc</text>
           <rect x="470" y="80" width="50" height="50" fill="#2a5f9a"/>
           <text x="495" y="110" text-anchor="middle" fill="#f4ead6" font-size="12">HEART</text>
-          <text x="200" y="210" text-anchor="middle" font-size="12">dome range 16 · intercepts enemy shells</text>
+          <text x="200" y="210" text-anchor="middle" font-size="12">dome range 16 · intercepts enemy rockets</text>
           <rect x="40" y="250" width="680" height="160" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
           <text x="70" y="278" font-size="13">HIT</text>
           <text x="200" y="278" font-size="13">soldier</text>
@@ -46,9 +46,9 @@
           <text x="200" y="312" font-size="13">1</text>
           <text x="320" y="312" font-size="13">1</text>
           <text x="500" y="312" font-size="13">stops, no break</text>
-          <text x="70" y="346" font-size="13">shell</text>
-          <text x="200" y="346" font-size="13">2 in radius 6</text>
-          <text x="320" y="346" font-size="13">12</text>
+          <text x="70" y="346" font-size="13">rocket</text>
+          <text x="200" y="346" font-size="13">2 in radius 5</text>
+          <text x="320" y="346" font-size="13">8</text>
           <text x="500" y="346" font-size="13">knocks down</text>
           <text x="70" y="380" font-size="13">dome</text>
           <text x="200" y="380" font-size="13">—</text>
@@ -57,12 +57,12 @@
         </svg>
       </div>
       <aside class="call">
-        <h2>Mortar</h2>
-        <p>Plan with M on your bank. Workers bring 4 metal. Assign a soldier within 3.5 m. M shows a reticle that follows the pointer. Click enemy ground to lock it. A crewed mortar with 1 bank metal fires every 8 s. The shell lands inside 10 m of the reticle. 16 hp.</p>
+        <h2>MLRS</h2>
+        <p>Press M and click your bank. Workers bring 4 metal. One soldier sits in it. It fires only deployed and drives only packed up. Deploying takes 4 s and packing up takes 3 s, both with a soldier inside. U switches between the two, from the table or from the seat. A move order packs it up first. M on a finished MLRS shows the reticle. It reaches 165 m, so it has to stand within about 25 m of the middle of the river to hit the near side of the enemy heart. A ring shows the reach. Click enemy ground inside it to lock the aim, and it deploys where it stands. With nobody inside, the nearest free soldier gets in. A deployed MLRS with 2 bank metal fires a salvo of 6 rockets, then reloads for 16 s. Each rocket lands inside 9 m of the reticle. Red rings show both players where they come down. 16 hp.</p>
         <h2>Dome</h2>
-        <p>Each base starts with 8 intercepts. A live dome with ammo shoots down an enemy shell inside 16.</p>
+        <p>Each base starts with 24 intercepts, four whole salvos. A live dome with ammo shoots down an enemy rocket inside 45 m.</p>
         <h2>Heavy</h2>
-        <p>Shells knock down buildings and trees, and hurt enemy workers and humvees. A humvee has 12 hp. Trenches stay. After glass breaks, the heart loses 1 hp each second.</p>
+        <p>Rockets knock down buildings and trees, and hurt enemy workers and humvees. A humvee has 12 hp, so two rockets break it. Trenches stay. After glass breaks, the heart loses 1 hp each second.</p>
       </aside>
     </div>
     <footer>

@@ -27,8 +27,8 @@ func _run() -> void:
 			await process_frame
 		var left := Simulated.find_all(Commander).size()
 		var soldiers := Simulated.find_all(Soldier).size()
-		var weather: int = Simulated.find_all(Rules)[0].weather
-		print("guest %d: exit %d, commanders %d then %d, soldiers %d, weather %d" % [guest, result, most, left, soldiers, weather])
-		ok = ok and result == 0 and most == 2 and left == 1 and soldiers == 4 and weather != 2
+		var hour: float = Simulated.find_all(Air)[0].hour
+		print("guest %d: exit %d, commanders %d then %d, soldiers %d, hour %.0f" % [guest, result, most, left, soldiers, hour])
+		ok = ok and result == 0 and most == 2 and left == 1 and soldiers == 4 and hour < 5000.0
 	print("LEAVE PASS" if ok else "LEAVE FAIL")
 	quit(0 if ok else 1)

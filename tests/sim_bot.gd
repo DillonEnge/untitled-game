@@ -19,10 +19,14 @@ var first_metal := -1.0
 var first_bridge := -1.0
 var first_cross := -1.0
 var first_hurt := -1.0
-var shells_seen := 0
-var _seen_shells: Dictionary[int, bool] = {}
+var first_mlrs := -1.0
+var first_rocket := -1.0
+var rockets_seen := 0
+var _seen_rockets: Dictionary[int, bool] = {}
 var _stall_mark := ""
 var _stall_at := 0.0
+# How long a bot waits for its MLRS before it raids without one.
+const MLRS_WAIT := 160.0
 var _stuck: Dictionary[int, Vector3] = {}
 var _stuck_at: Dictionary[int, float] = {}
 var _stuck_said: Dictionary[int, bool] = {}
@@ -88,8 +92,8 @@ func report(wall: float, client_code: int) -> void:
 	print("SIM REPORT")
 	print("end %s winner %d match %.1fs wall %.1fs tick %d client %d" % [
 		_end_reason(winner), winner, match_s, wall, tick, client_code])
-	print("first metal %.1f bridge %.1f cross %.1f hurt %.1f shells %d" % [
-		first_metal, first_bridge, first_cross, first_hurt, shells_seen])
+	print("first metal %.1f bridge %.1f cross %.1f hurt %.1f MLRS %.1f rocket %.1f rockets %d" % [
+		first_metal, first_bridge, first_cross, first_hurt, first_mlrs, first_rocket, rockets_seen])
 	print("possession=on pipe=off")
 	if _director() == null or Match.tick < snap_tick:
 		for line in snap_lines:
@@ -142,20 +146,22 @@ func _play(me) -> void:
 	await _plan_bridge(me)
 	if not _alive(me):
 		return
-	await _plan_mortar(me)
+	await _plan_mlrs(me)
 	if not _alive(me):
 		return
 	await _crew(me)
 	if not _alive(me):
 		return
-	await _aim_mortar(me)
+	await _aim_mlrs(me)
 	if not _alive(me):
 		return
 	await _send_soldiers(me)
 	if not _alive(me):
 		return
 	var own := _own_bridge(me.slot)
-	if own != null and own.built():
+	# The MLRS first, so it covers the raid. Past this time the raid goes without it.
+	var mlrs := _own_mlrs(me.slot)
+	if own != null and own.built() and ((mlrs != null and mlrs.aimed and mlrs.driver != null) or Match.time > MLRS_WAIT):
 		await _raid(me)
 
 
@@ -222,51 +228,62 @@ func _orders(me) -> void:
 		Simulated.send_command(me.order_unit, ["W"])
 	elif soldiers < SOLDIERS:
 		var bank := int(director.metal_bank.get(me.slot, 0))
-		if not _mortar_ready(me) or bank > 1:
+		if not _mlrs_ready(me) or bank > Rules.SALVO_METAL:
 			Simulated.send_command(me.order_unit, ["S"])
+	# Idle workers build what is planned, else they mine.
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot != me.slot or worker.hp <= 0 or not (worker.idle() or worker.task == "O"):
+			continue
+		var plan := ""
+		for kind in ["B", "M"]:
+			if plan == "" and worker.plan_open(kind):
+				plan = kind
+		var deposit := _nearest_deposit(me)
+		if plan != "":
+			Simulated.send_command(me.send_build, [worker, plan])
+		elif worker.idle() and deposit != null:
+			Simulated.send_command(me.send_mine, [worker, deposit])
 
 
 func _plan_bridge(me) -> void:
 	if me.mode != Commander.Mode.TABLE or _own_bridge(me.slot) != null:
 		return
-	_point_at(Vector3(0.0, 0.0, 0.0))
 	await _tap(KEY_B)
+	await _click(Vector3(0.0, 0.0, 0.0))
 
 
-func _plan_mortar(me) -> void:
-	if me.mode != Commander.Mode.TABLE or not _bridge_built() or _own_mortar(me.slot) != null:
+func _plan_mlrs(me) -> void:
+	if me.mode != Commander.Mode.TABLE or not _bridge_built() or _own_mlrs(me.slot) != null:
 		return
 	var x := Rules.RIVER_HX + 8.0
-	_point_at(Vector3(x if me.slot == 0 else -x, 0.0, -16.0))
 	await _tap(KEY_M)
+	await _click(Vector3(x if me.slot == 0 else -x, 0.0, -16.0))
 
 
 func _crew(me) -> void:
-	var mortar := _own_mortar(me.slot)
-	if me.mode != Commander.Mode.TABLE or mortar == null or not mortar.built() or mortar.crewed():
+	var mlrs := _own_mlrs(me.slot)
+	if me.mode != Commander.Mode.TABLE or mlrs == null or not mlrs.built() or mlrs.driver != null:
 		return
 	if _soldiers(me.slot) < 2:
 		return
+	for walker: Soldier in Simulated.find_all(Soldier):
+		if walker.board_for == mlrs:
+			return
 	var soldier := _free_soldier(me)
 	if soldier == null:
 		return
-	await _send(soldier, mortar.position)
+	await _send(soldier, mlrs.position)
 
 
-func _aim_mortar(me) -> void:
-	var mortar := _own_mortar(me.slot)
-	if me.mode != Commander.Mode.TABLE or mortar == null or not mortar.built() or mortar.aimed:
+func _aim_mlrs(me) -> void:
+	var mlrs := _own_mlrs(me.slot)
+	if me.mode != Commander.Mode.TABLE or mlrs == null or not mlrs.built() or mlrs.aimed:
 		return
-	_point_at(mortar.position)
 	await _tap(KEY_M)
-	await _ticks(8)
-	if not me.aiming:
-		return
-	var heart := _enemy_heart(me.slot)
-	if heart == null:
-		return
-	_point_at(heart.position)
-	await _click(heart.position)
+	# Where raiders come off the bridge on the far bank, clear of the dome.
+	var exit := Vector3(-14.0 if me.slot == 0 else 14.0, 0.0, 0.0)
+	_point_at(exit)
+	await _click(exit)
 
 
 func _send_soldiers(me) -> void:
@@ -275,20 +292,28 @@ func _send_soldiers(me) -> void:
 	var heart := _enemy_heart(me.slot)
 	if heart == null:
 		return
-	var mortar := _own_mortar(me.slot)
-	for soldier: Soldier in Simulated.find_all(Soldier):
+	var mlrs := _own_mlrs(me.slot)
+	# One stays home to crew the MLRS.
+	var spare := _free_soldier(me) if mlrs != null and mlrs.driver == null and Match.time < MLRS_WAIT else null
+	for body: Variant in Simulated.find_all(Soldier):
+		# One can die while the bot clicks for another.
+		if not is_instance_valid(body):
+			continue
+		var soldier := body as Soldier
+		if soldier == spare:
+			continue
 		# Each order takes a few ticks of clicking, so a unit may be gone by its turn.
 		if not is_instance_valid(soldier) or soldier.team_slot != me.slot or soldier.hp <= 0 or soldier.possessed_by != 0:
 			continue
-		if mortar != null and is_instance_valid(mortar) and mortar.crew == soldier:
+		if soldier.ride != null or (mlrs != null and soldier.board_for == mlrs):
 			continue
 		var foe := _near_foe(soldier)
 		if foe != null:
 			if soldier.duty != Soldier.Duty.ATTACK:
 				await _send(soldier, foe.position)
 		elif soldier.duty == Soldier.Duty.HOLD:
-			var goal := heart.position + Vector3(18.0 if me.slot == 0 else -18.0, 0.0, 10.0)
-			# Close enough already. A click this near would select the soldier instead of sending it.
+			var goal := heart.position + Vector3(28.0 if me.slot == 0 else -28.0, 0.0, 14.0)
+			# Close enough already.
 			if soldier.position.distance_to(goal) > 12.0:
 				await _send(soldier, goal)
 		if not _alive(me) or me.mode != Commander.Mode.TABLE:
@@ -313,7 +338,7 @@ func _raid(me) -> void:
 	var body: Soldier = me.possessed
 	if body == null:
 		return
-	var stand := heart.position + Vector3(18.0 if me.slot == 0 else -18.0, 0.0, 10.0)
+	var stand := heart.position + Vector3(28.0 if me.slot == 0 else -28.0, 0.0, 14.0)
 	if body.position.distance_to(stand) > 4.0:
 		await _walk(me, stand, 4.0)
 		if not _alive(me) or me.possessed == null:
@@ -366,19 +391,13 @@ func _walk(me, at: Vector3, close: float) -> void:
 
 
 func _path(from: Vector3, to: Vector3) -> Vector3:
-	if (from.x >= 0.0) == (to.x >= 0.0):
-		return to
-	var bridge := _built_bridge()
-	if bridge == null:
-		return Vector3(Rules.RIVER_HX + 1.2 if from.x >= 0.0 else -(Rules.RIVER_HX + 1.2), 0.0, from.z)
-	if absf(from.x) > Rules.RIVER_HX + 1.0 or absf(from.z - bridge.position.z) > Rules.BRIDGE_HZ:
-		return Vector3(bridge.position.x, 0.0, bridge.position.z)
-	return to
+	var rules: Rules = Simulated.find_all(Rules)[0]
+	return rules.cross_goal(from, to)
 
 
 func _watch() -> void:
 	_firsts()
-	_shells()
+	_rockets()
 	_river()
 	_stuck_units()
 	var mark := _mark()
@@ -409,9 +428,13 @@ func _firsts() -> void:
 				first_metal = Match.time
 	if first_bridge < 0.0 and _bridge_built():
 		first_bridge = Match.time
+	if first_mlrs < 0.0:
+		for mlrs: Mlrs in Simulated.find_all(Mlrs):
+			if mlrs.built():
+				first_mlrs = Match.time
 	if first_cross < 0.0:
 		for soldier: Soldier in Simulated.find_all(Soldier):
-			if soldier.hp > 0 and ((soldier.team_slot == 0 and soldier.position.x < -Rules.RIVER_HX) or (soldier.team_slot == 1 and soldier.position.x > Rules.RIVER_HX)):
+			if soldier.hp > 0 and ((soldier.team_slot == 0 and Rules.bank(soldier.position) < -Rules.RIVER_HX) or (soldier.team_slot == 1 and Rules.bank(soldier.position) > Rules.RIVER_HX)):
 				first_cross = Match.time
 	if first_hurt < 0.0:
 		for heart: Heart in Simulated.find_all(Heart):
@@ -419,13 +442,15 @@ func _firsts() -> void:
 				first_hurt = Match.time
 
 
-func _shells() -> void:
-	for shell: Shell in Simulated.find_all(Shell):
-		var id := shell.get_instance_id()
-		if _seen_shells.has(id):
+func _rockets() -> void:
+	for rocket: Rocket in Simulated.find_all(Rocket):
+		var id := rocket.get_instance_id()
+		if _seen_rockets.has(id):
 			continue
-		_seen_shells[id] = true
-		shells_seen += 1
+		_seen_rockets[id] = true
+		rockets_seen += 1
+		if first_rocket < 0.0:
+			first_rocket = Match.time
 
 
 func _river() -> void:
@@ -436,7 +461,7 @@ func _river() -> void:
 
 
 func _river_one(id: int, slot: int, at: Vector3, alive: bool) -> void:
-	if not alive or absf(at.x) >= Rules.RIVER_HX:
+	if not alive or absf(Rules.bank(at)) >= Rules.RIVER_HX:
 		return
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		if bridge.built() and absf(at.z - bridge.position.z) <= Rules.BRIDGE_HZ + 0.4:
@@ -453,10 +478,14 @@ func _stuck_units() -> void:
 			continue
 		if soldier.duty != Soldier.Duty.MOVE and soldier.duty != Soldier.Duty.ATTACK:
 			continue
-		if _near_own_mortar(soldier):
+		if soldier.ride != null:
 			continue
 		var heart := _enemy_heart(soldier.team_slot)
-		if heart != null and soldier.position.distance_to(heart.position) <= 24.0:
+		if heart != null and soldier.position.distance_to(heart.position) <= 40.0:
+			continue
+		# With every bridge down it has to wait at the river.
+		if absf(Rules.bank(soldier.position)) < Rules.RIVER_HX + 2.0 and not Simulated.find_all(Bridge).any(func(bridge: Bridge) -> bool: return bridge.built()):
+			_stuck.erase(soldier.get_instance_id())
 			continue
 		_stuck_one(soldier.get_instance_id(), soldier.team_slot, soldier.position, "soldier")
 	for worker: Worker in Simulated.find_all(Worker):
@@ -536,12 +565,12 @@ func _side_line(slot: int) -> String:
 		oil = int(director.oil_bank.get(slot, 0))
 		fuel = int(director.fuel_bank.get(slot, 0))
 	var bridge := _own_bridge(slot)
-	var mortar := _own_mortar(slot)
+	var mlrs := _own_mlrs(slot)
 	var heart := _heart(slot)
-	return "slot %d metal %d oil %d fuel %d workers %d soldiers %d bridge %s mortar %s heart %d glass %d" % [
+	return "slot %d metal %d oil %d fuel %d workers %d soldiers %d bridge %s MLRS %s heart %d glass %d" % [
 		slot, metal, oil, fuel, _workers(slot), _soldiers(slot),
 		"none" if bridge == null else ("built" if bridge.built() else "plan %d" % bridge.metal),
-		"none" if mortar == null else ("aimed" if mortar.aimed else ("crewed" if mortar.crewed() else ("built" if mortar.built() else "plan"))),
+		"none" if mlrs == null else (("aimed crewed" if mlrs.driver != null else "aimed") if mlrs.aimed else ("crewed" if mlrs.driver != null else ("built" if mlrs.built() else "plan"))),
 		0 if heart == null else heart.hp,
 		0 if heart == null else heart.glass_hp]
 
@@ -610,9 +639,9 @@ func _hearts_full() -> bool:
 	return true
 
 
-func _mortar_ready(me) -> bool:
-	var mortar := _own_mortar(me.slot)
-	return mortar != null and mortar.built() and mortar.aimed and mortar.crewed()
+func _mlrs_ready(me) -> bool:
+	var mlrs := _own_mlrs(me.slot)
+	return mlrs != null and mlrs.built() and mlrs.aimed and mlrs.driver != null
 
 
 func _bridge_built() -> bool:
@@ -633,10 +662,10 @@ func _own_bridge(slot: int) -> Bridge:
 	return null
 
 
-func _own_mortar(slot: int) -> Mortar:
-	for mortar: Mortar in Simulated.find_all(Mortar):
-		if mortar.slot == slot:
-			return mortar
+func _own_mlrs(slot: int) -> Mlrs:
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if mlrs.slot == slot:
+			return mlrs
 	return null
 
 
@@ -668,24 +697,13 @@ func _soldiers(slot: int) -> int:
 
 
 func _free_soldier(me) -> Soldier:
-	var mortar := _own_mortar(me.slot)
-	var crew: Soldier = null
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		# Each order takes a few ticks of clicking, so a unit may be gone by its turn.
 		if not is_instance_valid(soldier) or soldier.team_slot != me.slot or soldier.hp <= 0 or soldier.possessed_by != 0:
 			continue
-		if mortar != null and is_instance_valid(mortar) and mortar.crew == soldier:
-			crew = soldier
-			continue
-		return soldier
-	return crew
-
-
-func _near_own_mortar(soldier: Soldier) -> bool:
-	var mortar := _own_mortar(soldier.team_slot)
-	if mortar == null or not mortar.built():
-		return false
-	return soldier.position.distance_to(mortar.position) <= Rules.MORTAR_CREW + 1.0
+		if soldier.ride == null and soldier.board_for == null:
+			return soldier
+	return null
 
 
 func _near_foe(soldier: Soldier) -> Soldier:
@@ -778,10 +796,11 @@ func _point_at(at: Vector3) -> void:
 	Input.flush_buffered_events()
 
 
-func _click(at: Vector3) -> void:
+func _click(at: Vector3, which := MOUSE_BUTTON_LEFT) -> void:
+	_point_at(at)
 	var screen := tree.root.get_camera_3d().unproject_position(at)
 	var down := InputEventMouseButton.new()
-	down.button_index = MOUSE_BUTTON_LEFT
+	down.button_index = which
 	down.pressed = true
 	down.position = screen
 	down.global_position = screen
@@ -789,7 +808,7 @@ func _click(at: Vector3) -> void:
 	Input.flush_buffered_events()
 	await _ticks(6)
 	var up := InputEventMouseButton.new()
-	up.button_index = MOUSE_BUTTON_LEFT
+	up.button_index = which
 	up.pressed = false
 	up.position = screen
 	up.global_position = screen
@@ -799,10 +818,8 @@ func _click(at: Vector3) -> void:
 
 
 func _send(soldier: Soldier, at: Vector3) -> void:
-	_point_at(soldier.global_position)
 	await _click(soldier.global_position)
-	_point_at(at)
-	await _click(at)
+	await _click(at, MOUSE_BUTTON_RIGHT)
 
 
 func _tap(key: Key) -> void:

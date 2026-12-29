@@ -1,15 +1,25 @@
 extends Node3D
 
 # How far the head turns from the table center, in radians.
-const TURN := 0.6
+const TURN := 0.8
 const TILT_UP := 0.7
-const TILT_DOWN := 0.3
+const TILT_DOWN := 0.5
+# Rest a little lower than the middle of the table, which lifts the board clear of the panels along the bottom.
+const LEAN := 0.07
+# The narrowest view the wheel reaches, in degrees.
+const ZOOM_FOV := 9.0
+const ZOOM_STEP := 1.18
+# Holding the zoom key narrows the view to this: at the table, and on foot.
+const PEEK_FOV := 15.0
+const AIM_FOV := 25.0
 const TURN_SPEED := 0.9
 # Rest slightly toward your own base.
 const REST := 0.12
 # Where the flight into a soldier has finished turning toward it, and where it starts turning to the soldier's own view.
 const FLIGHT_TURNED := 0.45
 const FLIGHT_LEVELS := 0.5
+# How many frames each view of _warm_up() stays. The lights and the haze follow the camera one frame late.
+const WARM_FRAMES := 2
 
 var _turn := REST
 var _tilt := 0.0
@@ -24,14 +34,25 @@ var _from_yaw := 0.0
 var _from_pitch := 0.0
 var _from_fov := Rules.CAM_FOV
 var _cam: Camera3D
+# The table view's angle. The wheel sets the goal, and the spot under the pointer stays under it on the way.
+var _fov := Rules.CAM_FOV
+var _fov_goal := Rules.CAM_FOV
+var _zoom_spot := Vector3.ZERO
+var _zoom_at := Vector2.ZERO
+# While the zoom key is held at the table: the view to go back to, as angle, spot and screen point.
+var _peek: Array = []
+var _sight_fov := Rules.SOLDIER_FOV
 var _touch: CanvasLayer
-# Where a finger tapped, kept until the next tap so a short tap still reaches a tick.
-var _tap := Vector2.INF
-var _tap_frames := 0
-# The table button this tap was for, or "" when it possesses.
-var _tap_action := ""
-var _click_held := false
-var _mortar_button := false
+# True while the mouse is held on foot.
+var _held := false
+# The humvee being driven and its last heading, so the view turns with it.
+var _ride: Humvee
+var _ride_yaw := 0.0
+# Hides the views of _warm_up(). Gone once they are drawn.
+var _cover: CanvasLayer
+var _warmed := 0
+# Holds one small box for each paint that is first seen in the middle of a match.
+var _paints: Node3D
 
 
 func _ready() -> void:
@@ -39,21 +60,24 @@ func _ready() -> void:
 	_cam.current = true
 	add_child(_cam)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if DisplayServer.get_name() != "headless":
+		_cover = CanvasLayer.new()
+		_cover.layer = 120
+		var sheet := ColorRect.new()
+		sheet.color = Color(0.03, 0.03, 0.04)
+		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_cover.add_child(sheet)
+		var line := Label.new()
+		line.text = "Setting up the table"
+		line.set_anchors_preset(Control.PRESET_FULL_RECT)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sheet.add_child(line)
+		add_child(_cover)
 	_touch = get_parent().get_node_or_null("TouchPad") as CanvasLayer
 	if _touch:
 		_touch.visible = DisplayServer.is_touchscreen_available()
-		_touch.tapped.connect(_on_tap)
-
-
-# A tap is held for a few frames: a press shorter than a tick can otherwise be missed.
-func _on_tap(at: Vector2) -> void:
-	_tap = at
-	_tap_frames = 6
-	_tap_action = ""
-	for action: String in _touch.PLANS:
-		if _touching(action):
-			_tap_action = action
-		_touch.held[action] = false
+		_touch.tapped.connect((get_node("../Orders") as Orders).tap)
 
 
 func look(relative: Vector2) -> void:
@@ -61,14 +85,18 @@ func look(relative: Vector2) -> void:
 	if _menu_open() or _mode == Commander.Mode.POSSESSING or _mode == Commander.Mode.LEAVING:
 		return
 	var rise := -relative.y if not Prefs.invert else relative.y
-	_yaw -= relative.x * 0.005 * Prefs.look
-	_pitch = clampf(_pitch + rise * 0.005 * Prefs.look, -1.2, 1.4)
+	# Zoomed in, the same movement turns less, so the aim stays steady.
+	var step := 0.005 * Prefs.look * _sight_fov / Rules.SOLDIER_FOV
+	_yaw -= relative.x * step
+	_pitch = clampf(_pitch + rise * step, -1.2, 1.4)
 
 
 func turn_table(relative: Vector2) -> void:
 	if _menu_open() or _mode == Commander.Mode.LEAVING:
 		return
-	_turn_head(-relative.x * 0.002 * Prefs.look, -relative.y * 0.002 * Prefs.look)
+	# Zoomed in, the same drag turns less, so the board follows the pointer alike.
+	var step := 0.002 * Prefs.look * _fov / Rules.CAM_FOV
+	_turn_head(-relative.x * step, -relative.y * step)
 
 
 func _menu_open() -> bool:
@@ -83,16 +111,76 @@ func _touching(action: String) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look((event as InputEventMouseMotion).relative)
-	elif event is InputEventMouseMotion and _mode == Commander.Mode.TABLE and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
+	elif event is InputEventMouseMotion and _mode == Commander.Mode.TABLE and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		turn_table((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		get_viewport().gui_release_focus()
-		if event.button_index == MOUSE_BUTTON_RIGHT and _mode == Commander.Mode.POSSESSED:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else Input.MOUSE_MODE_VISIBLE
+		if _mode == Commander.Mode.TABLE and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom(ZOOM_STEP, event.position)
+		elif _mode == Commander.Mode.TABLE and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom(1.0 / ZOOM_STEP, event.position)
+		# A browser lets go of the mouse on Esc. A click takes it back.
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			grab_mouse()
+
+
+# On foot the mouse aims, so it stays in the window. A touch screen has none to hold.
+func grab_mouse() -> void:
+	if _mode == Commander.Mode.POSSESSED and not _menu_open() and not (_touch != null and _touch.visible):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# More than 1 goes closer. The spot under this point of the screen stays there.
+func zoom(by: float, at: Vector2) -> void:
+	if _menu_open() or _mode != Commander.Mode.TABLE:
+		return
+	_fov_goal = clampf(_fov_goal / by, ZOOM_FOV, Rules.CAM_FOV)
+	_zoom_at = at
+	_zoom_spot = ground(at)
+
+
+func _zoom_held() -> bool:
+	if _typing() or _menu_open():
+		return false
+	if _mode == Commander.Mode.TABLE:
+		return Input.is_physical_key_pressed(KEY_F)
+	return Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or _touching("zoom")
+
+
+# Goes in on the pointer while the key is down, and back to the same view after.
+func _peek_table() -> void:
+	if _zoom_held() == not _peek.is_empty():
+		return
+	if _peek.is_empty():
+		var at := get_viewport().get_mouse_position()
+		_peek = [_fov_goal, ground(at), at]
+		zoom(maxf(_fov_goal / PEEK_FOV, 1.5), at)
+	else:
+		_fov_goal = _peek[0]
+		_zoom_spot = _peek[1]
+		_zoom_at = _peek[2]
+		_peek = []
+
+
+# Turns the table view so this spot is in the middle.
+func look_at_table(at: Vector3) -> void:
+	_fov_goal = _fov
+	_turn_by(-_cam.global_basis.z, _cam.global_position.direction_to(at))
+
+
+func _turn_by(from: Vector3, to: Vector3) -> void:
+	_turn_head(angle_difference(atan2(-from.x, -from.z), atan2(-to.x, -to.z)), asin(to.y) - asin(from.y))
+
+
+# Where the view looks. The prompts on foot use it.
+func sight() -> Vector3:
+	return -_cam.global_basis.z
 
 
 func _process(delta: float) -> void:
 	var commander := _local_commander()
+	if _cover != null and commander != null and _warm_up(commander.slot):
+		return
 	var slot := 0 if commander == null else commander.slot
 	var mode := Commander.Mode.TABLE if commander == null else commander.mode
 	if mode != _mode:
@@ -105,9 +193,93 @@ func _process(delta: float) -> void:
 		Commander.Mode.LEAVING:
 			_place_return(commander)
 		Commander.Mode.POSSESSED:
-			_place_possessed(commander)
+			_place_possessed(commander, delta)
+	# Nothing is close to the seat, and a far near plane keeps thin things on the ground from flickering through it.
+	_cam.near = 0.05 if _cam.global_position.y < Rules.GLASS_H else 1.0
+	# A browser keeps Esc for itself and only lets go of the mouse, so that opens the menu there.
+	var free := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
+	if _held and free and _mode == Commander.Mode.POSSESSED and not _menu_open():
+		get_node("../Menu").call("toggle")
+	_held = not free
 	_fill_input()
 	Purr.set_input(_input)
+
+
+# A shader is compiled when it is first drawn, which would stop the picture in the middle of the first flight.
+# So look once from the ground, where the light and the haze differ, and from the way back to the seat. True until done.
+func _warm_up(slot: int) -> bool:
+	if Simulated.find_all(Soldier).is_empty():
+		return false
+	var seat := FocusHead.seat(slot)
+	var middle := Vector3(0.0, 0.0, seat.z * 0.4)
+	var views: Array[Array] = [
+		[middle + Vector3.UP * Rules.EYE_H, seat],
+		[middle + Vector3.UP * Rules.EYE_H, Vector3(Rules.BASE_X, 0.0, 0.0)],
+		[middle + Vector3.UP * Rules.EYE_H, Vector3(-Rules.BASE_X, 0.0, 0.0)],
+		[(Simulated.find_all(Soldier)[0] as Soldier).position + Vector3(4.0, 2.0, 4.0), (Simulated.find_all(Soldier)[0] as Soldier).position],
+		[middle + Vector3.UP * (Rules.GLASS_H + 5.0), seat],
+		[seat.lerp(middle, 0.4), seat],
+		[seat, Vector3.ZERO],
+		# The same for lightning, and for the moon, which are lights of another kind.
+		[middle + Vector3.UP * Rules.EYE_H, seat, "bolt"],
+		[seat, Vector3.ZERO, "bolt"],
+		[seat, Vector3.ZERO, "moon"],
+		[seat, Vector3.ZERO, "moon bolt"],
+	]
+	if _paints == null:
+		_show_paints()
+	# Last in the frame, so the lights stay as set here.
+	process_priority = 100
+	var step := _warmed / WARM_FRAMES
+	_warmed += 1
+	if step >= views.size():
+		_cover.queue_free()
+		_cover = null
+		_paints.queue_free()
+		process_priority = 0
+		return false
+	_cam.fov = Rules.SOLDIER_FOV
+	_cam.near = 0.05
+	_cam.look_at_from_position(views[step][0], views[step][1])
+	var lights: String = views[step][2] if views[step].size() > 2 else ""
+	if "bolt" in lights:
+		(get_node("../Storm").get("_light") as Light3D).visible = true
+	if "moon" in lights:
+		(get_node("../SkyView").get("_spot") as Light3D).visible = false
+		(get_node("../SkyView").get("_light") as Light3D).visible = true
+	return true
+
+
+# A plan, lightning, a ring, what is being placed, and the flash of a shot. They stand in front of the camera in every view of _warm_up().
+func _show_paints() -> void:
+	_paints = Node3D.new()
+	_paints.position.z = -4.0
+	_cam.add_child(_paints)
+	var plan := BoardView.material()
+	plan.albedo_color = BoardView.GHOST
+	plan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var storm := get_node("../Storm")
+	var placed := get_node("../Orders").call("_make_ghost", "B") as MeshInstance3D
+	var ring := Fx.make_ring(1.0, 0.1, Color.WHITE)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * 0.3
+	for paint: Material in [plan, storm.get("_ink"), storm.get("_haze"), placed.material_override, ring.material_override, Fx._glow(Color.WHITE)]:
+		var one := MeshInstance3D.new()
+		one.mesh = box
+		one.material_override = paint
+		one.position.x = _paints.get_child_count() * 0.5 - 1.0
+		_paints.add_child(one)
+	# Flying bits are drawn many at once, which is a shader of its own.
+	var bits := MultiMeshInstance3D.new()
+	bits.multimesh = MultiMesh.new()
+	bits.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	bits.multimesh.mesh = box
+	bits.multimesh.instance_count = 1
+	bits.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	bits.material_override = Fx._glow(Color.WHITE)
+	_paints.add_child(bits)
+	placed.free()
+	ring.free()
 
 
 func _change_view(next: Commander.Mode, commander: Commander) -> void:
@@ -127,11 +299,14 @@ func _change_view(next: Commander.Mode, commander: Commander) -> void:
 		var forward := commander.possessed.quaternion * Vector3(0.0, 0.0, -1.0)
 		_yaw = atan2(-forward.x, -forward.z)
 		_pitch = -0.1
+	if next == Commander.Mode.POSSESSING and commander != null and is_instance_valid(commander.possessed) and commander.possessed.ride != null:
+		_yaw = commander.possessed.ride.global_rotation.y
 	if next == Commander.Mode.POSSESSING or next == Commander.Mode.LEAVING:
 		_from = _cam.global_position
 		_from_yaw = _cam.rotation.y
 		_from_pitch = _cam.rotation.x
 		_from_fov = _cam.fov
+		_sight_fov = Rules.SOLDIER_FOV
 
 
 func _is_inside(mode: Commander.Mode) -> bool:
@@ -139,12 +314,22 @@ func _is_inside(mode: Commander.Mode) -> bool:
 
 
 func _place_macro(slot: int, delta: float) -> void:
-	var turn := _move() * TURN_SPEED * delta
+	_peek_table()
+	var turn := _move() * TURN_SPEED * delta * _fov / Rules.CAM_FOV
 	_turn_head(-turn.x, -turn.y)
 	position = FocusHead.seat(slot)
-	_cam.fov = Rules.CAM_FOV
 	_cam.global_position = position
-	_cam.rotation = Vector3(-atan2(Rules.CAM_H, Rules.CAM_OUT) + _tilt, (PI if slot == 0 else 0.0) + _turn, 0.0)
+	if absf(_fov - _fov_goal) > 0.02:
+		_fov = lerpf(_fov, _fov_goal, 1.0 - exp(-delta * 16.0))
+		_cam.fov = _fov
+		_cam.rotation = _table_view(slot)
+		_turn_by(_cam.project_ray_normal(_zoom_at), position.direction_to(_zoom_spot))
+	_cam.fov = _fov
+	_cam.rotation = _table_view(slot)
+
+
+func _table_view(slot: int) -> Vector3:
+	return Vector3(-atan2(Rules.CAM_H, Rules.CAM_OUT) - LEAN + _tilt, (PI if slot == 0 else 0.0) + _turn, 0.0)
 
 
 func _turn_head(turn: float, tilt: float) -> void:
@@ -152,13 +337,24 @@ func _turn_head(turn: float, tilt: float) -> void:
 	_tilt = clampf(_tilt + tilt, -TILT_DOWN, TILT_UP)
 
 
-func _place_possessed(commander: Commander) -> void:
+func _place_possessed(commander: Commander, delta: float) -> void:
 	# A dead soldier can be gone a frame before the mode says so. Hold the view until then.
 	if not is_instance_valid(commander.possessed):
 		return
-	_cam.fov = Rules.SOLDIER_FOV
+	var ride := commander.possessed.ride
+	if ride != null and is_instance_valid(ride):
+		# A look to the side stays to the side while the humvee turns. Getting in faces the view forward.
+		var heading := ride.global_rotation.y
+		_yaw = _yaw + angle_difference(_ride_yaw, heading) if ride == _ride else heading
+		_ride_yaw = heading
+	_ride = ride
+	_sight_fov = lerpf(_sight_fov, AIM_FOV if _zoom_held() else Rules.SOLDIER_FOV, 1.0 - exp(-delta * 18.0))
+	_cam.fov = _sight_fov
 	_cam.global_position = _eye(commander.possessed)
-	_cam.rotation = Vector3(_pitch, _yaw, 0.0)
+	var jolt := Vector2.ZERO
+	if Fx.live != null and Fx.live.shake > 0.0:
+		jolt = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * Fx.live.shake * 0.035
+	_cam.rotation = Vector3(_pitch + jolt.x, _yaw + jolt.y, 0.0)
 
 
 # The zoom into a soldier: turn toward it, fly at it, then level out into its own view.
@@ -181,15 +377,16 @@ func _place_flight(commander: Commander) -> void:
 # The zoom back out: fly from the soldier's eyes to the seat and settle on the table view.
 func _place_return(commander: Commander) -> void:
 	var seat := FocusHead.seat(commander.slot)
-	var table_pitch := -atan2(Rules.CAM_H, Rules.CAM_OUT) + _tilt
-	var table_yaw := (PI if commander.slot == 0 else 0.0) + _turn
+	var table := _table_view(commander.slot)
 	var eased := _ease(clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0))
 	_cam.global_position = _from.lerp(seat, eased)
-	_cam.rotation = Vector3(lerpf(_from_pitch, table_pitch, eased), lerp_angle(_from_yaw, table_yaw, eased), 0.0)
-	_cam.fov = lerpf(_from_fov, Rules.CAM_FOV, eased)
+	_cam.rotation = Vector3(lerpf(_from_pitch, table.x, eased), lerp_angle(_from_yaw, table.y, eased), 0.0)
+	_cam.fov = lerpf(_from_fov, _fov, eased)
 
 
 func _eye(soldier: Soldier) -> Vector3:
+	if soldier.ride != null and is_instance_valid(soldier.ride):
+		return soldier.ride.global_transform * soldier.ride.eye()
 	return soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
 
 
@@ -201,50 +398,22 @@ func _ease(t: float) -> float:
 
 func _fill_input() -> void:
 	var play := not _typing() and not _menu_open()
-	var table := play and _mode == Commander.Mode.TABLE
 	var inside := play and _mode == Commander.Mode.POSSESSED
 	_input.yaw = _yaw
 	_input.pitch = _pitch
 	_input.move = _move() if inside else Vector2.ZERO
-	_input.focus = _aim_on_table()
-	var commander := _local_commander()
-	var aiming := commander != null and commander.aiming
-	var built := false
-	if commander != null:
-		for mortar: Mortar in Simulated.find_all(Mortar):
-			if mortar.slot == commander.slot and mortar.built():
-				built = true
-	# A tap on the table stands in for the E key. Aiming a mortar owns that tap.
-	_input.possess = table and not aiming and (Input.is_physical_key_pressed(KEY_E) or _tapped(""))
-	_input.plan = table and (Input.is_physical_key_pressed(KEY_B) or _tapped("bridge"))
-	_input.pipe = table and (Input.is_physical_key_pressed(KEY_P) or _tapped("pipe"))
-	# A built mortar starts aiming on M, or on the Mortar button. An unbuilt plan still waits for the table tap.
-	var mortar_button := _touching("mortar")
-	_input.mortar = table and (Input.is_physical_key_pressed(KEY_M) or _tapped("mortar") or (mortar_button and not _mortar_button and built))
-	_mortar_button = mortar_button
-	_input.trench = table and (Input.is_physical_key_pressed(KEY_T) or _tapped("trench"))
-	var menu := get_parent().get_node_or_null("Menu")
-	var over_menu := menu != null and bool(menu.call("covers", get_viewport().get_mouse_position()))
-	var click := table and not over_menu and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var tap_lock: bool = aiming and _tap_frames > 0 and _tap_action != "order"
-	_input.order = table and ((click and not _click_held) or _tapped("order") or tap_lock)
-	_click_held = click
+	_input.focus = pointer()
 	_input.hop = inside and (Input.is_physical_key_pressed(KEY_Q) or _touching("hop"))
 	# Esc only cancels the flight in. Leaving a soldier is a hop aimed at your own head.
 	_input.leave = play and _mode == Commander.Mode.POSSESSING and (Input.is_physical_key_pressed(KEY_ESCAPE) or _touching("back"))
 	_input.gather = inside and (Input.is_physical_key_pressed(KEY_F) or _touching("gather"))
+	_input.use = inside and (Input.is_physical_key_pressed(KEY_E) or _touching("ride"))
+	_input.squad = inside and (Input.is_physical_key_pressed(KEY_G) or _touching("squad"))
+	_input.deploy = inside and (Input.is_physical_key_pressed(KEY_U) or _touching("deploy"))
 	_input.deliver = inside and (Input.is_physical_key_pressed(KEY_R) or _touching("deliver"))
 	# Godot reports a finger as a left click too, so with touch controls up only a captured mouse may fire.
 	var mouse_fires := _touch == null or not _touch.visible or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_input.fire = inside and ((mouse_fires and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or _touching("fire"))
-	if _tap_frames > 0:
-		_tap_frames -= 1
-		if _tap_frames == 0:
-			_tap = Vector2.INF
-
-
-func _tapped(action: String) -> bool:
-	return _tap_frames > 0 and _tap_action == action
 
 
 func _move() -> Vector2:
@@ -261,10 +430,12 @@ func _typing() -> bool:
 	return get_viewport().gui_get_focus_owner() is LineEdit
 
 
-func _aim_on_table() -> Vector3:
-	var at := get_viewport().get_visible_rect().size * 0.5 if _is_inside(_mode) else get_viewport().get_mouse_position()
-	if _tap != Vector2.INF and not _is_inside(_mode):
-		at = _tap
+# What the player points at: the pointer at the table, the crosshair on foot.
+func pointer() -> Vector3:
+	return ground(get_viewport().get_visible_rect().size * 0.5 if _is_inside(_mode) else get_viewport().get_mouse_position())
+
+
+func ground(at: Vector2) -> Vector3:
 	var from := _cam.project_ray_origin(at)
 	var dir := _cam.project_ray_normal(at)
 	# Level or upward looks never meet the table: aim far ahead instead.

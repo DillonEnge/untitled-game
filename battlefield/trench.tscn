@@ -4,10 +4,10 @@
 [ext_resource type="PackedScene" path="res://assets/sculta/trench.glb" id="2"]
 
 [sub_resource type="BoxShape3D" id="Solid"]
-size = Vector3(10, 1.5, 2)
+size = Vector3(10, 1.5, 2.4)
 
 [node name="Trench" type="AnimatableBody3D"]
-collision_layer = 1
+collision_layer = 4
 collision_mask = 0
 script = ExtResource("1")
 
@@ -17,3 +17,6 @@ shape = SubResource("Solid")
 disabled = true
 
 [node name="Model" parent="." instance=ExtResource("2")]
+visible = false
+
+[node name="Ghost" parent="." instance=ExtResource("2")]

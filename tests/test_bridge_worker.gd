@@ -6,8 +6,8 @@ extends "res://tests/harness.gd"
 func _run() -> void:
 	if not await _boot():
 		return
-	_point_at(Vector3(0.0, 0.0, 10.0))
-	await _press(KEY_B)
+	await _dismiss_workers()
+	await _place(KEY_B, Vector3(0.0, 0.0, 10.0))
 	_check(_bridges().size() == 1, "the table plans a bridge")
 	if _bridges().is_empty():
 		quit(1)
@@ -21,6 +21,7 @@ func _run() -> void:
 		await _ticks(60)
 		born += 1
 	_check(not Simulated.find_all(Worker).is_empty(), "the forge makes a worker to build the bridge")
+	await _put_to_build("B")
 	var built := 0
 	while is_instance_valid(bridge) and not bridge.built() and built < 480:
 		await _ticks(60)

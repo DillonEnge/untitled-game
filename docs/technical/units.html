@@ -15,11 +15,11 @@
     <div class="board wide">
       <aside class="call">
         <h2>Worker</h2>
-        <p><span class="path">change_job</span> is the only job write. Carry cap is 1. Mine range is 2.5 m. Bank range is 8 m.</p>
-        <h2>Haul</h2>
-        <p>A carried load follows MatchDirector.haul_order. Default BPMT. Workers take a metal Pickup before a deposit.</p>
+        <p><span class="path">change_job</span> is the only job write. Carry cap is 1. Mine range is 2.5 m. Bank range is 30 m from the middle of the base.</p>
+        <h2>Tasks</h2>
+        <p><span class="path">task</span> is empty, O to mine, or B, P, M or T to build. Only a command from the table sets it: send_mine, send_take, send_build, send_walk or send_rest. An empty task stays IDLE.</p>
         <h2>Soldier</h2>
-        <p><span class="path">change_duty</span> is the only duty write. Speed is 7. Rain multiplies it by 0.8. Hp is 3.</p>
+        <p><span class="path">change_duty</span> is the only duty write. Speed is 7. Rain multiplies it by 0.8, a pond by 0.6. Hp is 3. FOLLOW needs a possessed leader and falls back to HOLD without one.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 860 460" role="img" aria-label="Worker job chart above soldier duty chart">
@@ -41,15 +41,11 @@
           <rect x="416" y="48" width="110" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
           <text x="471" y="76" text-anchor="middle" font-size="14">TO_BANK</text>
           <rect x="550" y="48" width="100" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="600" y="76" text-anchor="middle" font-size="14">TO_PIPE</text>
-          <rect x="670" y="48" width="120" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
-          <text x="730" y="76" text-anchor="middle" font-size="14">TO_BRIDGE</text>
-          <path d="M337 92 V112 H430" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <rect x="370" y="112" width="120" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="430" y="140" text-anchor="middle" font-size="14">TO_MORTAR</text>
-          <rect x="510" y="112" width="120" height="44" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
-          <text x="570" y="140" text-anchor="middle" font-size="14">TO_TRENCH</text>
-          <text x="430" y="186" text-anchor="middle" font-size="13">IDLE picks ore · MINING takes one metal · a finished haul returns to IDLE</text>
+          <text x="600" y="76" text-anchor="middle" font-size="14">WALK</text>
+          <path d="M337 92 V134 H416" fill="none" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
+          <rect x="416" y="112" width="110" height="44" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
+          <text x="471" y="140" text-anchor="middle" font-size="14">TO_PLAN</text>
+          <text x="430" y="186" text-anchor="middle" font-size="13">IDLE takes the next step of the task · MINING takes one metal · O carries TO_BANK, a build task TO_PLAN</text>
           <text x="430" y="230" text-anchor="middle" font-size="16">Soldier.Duty, only while owner_id is 0</text>
           <rect x="150" y="256" width="140" height="52" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
           <text x="220" y="288" text-anchor="middle" font-size="16">HOLD</text>
@@ -62,16 +58,18 @@
           <text x="640" y="340" text-anchor="middle" font-size="13">chase, then shoot</text>
           <text x="430" y="384" text-anchor="middle" font-size="14">AI shot: wind 0.45 s, reload 1.2 s, range 18 m</text>
           <text x="430" y="412" text-anchor="middle" font-size="14">possessed shot: reload 0.4 s, range 40 m, damage 1</text>
-          <text x="430" y="440" text-anchor="middle" font-size="14">cross_goal sends a walk to a built bridge, or stops it on this bank</text>
+          <text x="430" y="440" text-anchor="middle" font-size="14">cross_goal sends a walk to a built bridge, round a bend, or stops it on this bank</text>
         </svg>
       </div>
       <aside class="call">
         <h2>Orders</h2>
-        <p>From the table, a move or attack order needs your soldier, and that soldier must not be possessed.</p>
+        <p>A table order needs your own living soldier, on foot and not possessed. <span class="path">can_order</span> checks that for every command.</p>
         <h2>Sight</h2>
-        <p>An unordered soldier shoots only a foe it can see. Fog cuts that sight at 16 m.</p>
+        <p>An unordered soldier shoots only a foe it can see. Thick cloud or fog on the line hides it.</p>
+        <h2>Trench</h2>
+        <p><span class="path">Rules.floor_y</span> gives the depth inside a trench. Where trenches overlap the deepest counts, so a line of them has one floor. A unit on foot stops colliding with the tabletop there and follows that depth. The trench's own body stops only vehicles. <span class="path">Rules.drive_route</span> finds a vehicle's way around them, and <span class="path">trench.gdshader</span> opens the walls where they meet.</p>
         <h2>River</h2>
-        <p><span class="path">stay_dry</span> runs before move_and_slide, so a soldier stays on the bridge deck.</p>
+        <p><span class="path">Rules.river_x</span> gives the middle of the river at each z, and <span class="path">Rules.bank</span> how far a spot lies from it. <span class="path">round_bend</span> plans walks past the bends. <span class="path">dry_velocity</span> runs before move_and_slide, so a unit slides along the bank and stays on the bridge deck. <span class="path">river_view.gd</span> draws the bed along the same line.</p>
       </aside>
     </div>
     <footer>

@@ -1,4 +1,0 @@
-# Eyes of the player head. Z-up meters.
-_left = box(5, 0.8, 4, at=(-5, 8.2, 3.5))
-_right = box(5, 0.8, 4, at=(5, 8.2, 3.5))
-head_eyes = _left | add(_right)

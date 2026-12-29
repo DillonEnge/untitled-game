@@ -1,0 +1,2 @@
+# The heat lamp's bulb. It glows. battlefield/sky_view.gd turns it to face the table, which lies along -Z here. Z-up meters.
+lamp = revolve([(0, -13), (6.5, -11.5), (10.5, -7), (11, -2), (8, 4), (4, 9), (0, 9)], segs=12)

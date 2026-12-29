@@ -1,0 +1,4 @@
+# The heat lamp's reflector and socket, around lamp.sculta and riding on the rail. Open toward the table, along -Z. Z-up meters.
+_shade = revolve([(0, -8), (16, -8), (14.5, 0), (9, 8), (5, 11), (5, 23), (0, 23)], segs=12)
+_bowl = revolve([(0, -9), (15, -9), (13.4, -0.6), (8, 6.8), (4.2, 9.6), (0, 10)], segs=12)
+lamp_hood = _shade | cut(_bowl)

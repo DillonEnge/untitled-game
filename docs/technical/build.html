@@ -59,6 +59,8 @@
         <p><span class="path">python3 tools/serve_web.py 7464</span> serves the game and the docs. It sends COOP, COEP, and no-cache.</p>
         <h2>Docs</h2>
         <p>Design posters live at <span class="path">/docs/</span>. Architecture posters live at <span class="path">/docs/technical/</span>. A poster edit needs no export.</p>
+        <h2>Deploy</h2>
+        <p><span class="path">tools/deploy_web.sh</span> exports the game and swaps it in. The web build is a personal demo of the current working tree. Git hooks run it after each commit, merge, or pull on any branch. Turn them on with <span class="path">git config core.hooksPath .githooks</span>.</p>
         <h2>Auth</h2>
         <p>Auth stays off unless the game starts with <span class="path">--auth</span>. The web build has no auth flag.</p>
       </aside>

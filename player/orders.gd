@@ -1,0 +1,707 @@
+class_name Orders
+extends Node3D
+
+# Table play on this machine: what is selected, what is being placed, and the orders sent for it.
+# Nothing here is part of the match. Every order goes out as a command, one for each unit.
+
+# A click this near a unit on screen counts as on it. A finger is less exact.
+const PICK := 22.0
+const PICK_TOUCH := 34.0
+# A press that moves farther than this draws a box.
+const DRAG := 6.0
+const GAP := 2.2
+const GROUND := Vector3(1.0, 0.0, 1.0)
+const BUILDS := {KEY_B: "B", KEY_P: "P", KEY_M: "M", KEY_T: "T"}
+const TRAINS := {KEY_Z: "W", KEY_X: "S", KEY_C: "H"}
+const EMOTES := {KEY_N: FocusHead.Emote.NOD, KEY_K: FocusHead.Emote.SHAKE, KEY_L: FocusHead.Emote.LAUGH}
+
+# Own soldiers and workers, and humvees and launchers with a driver.
+var selected: Array = []
+var groups := {}
+# The unit under the pointer.
+var hovered: Node3D
+# "" while selecting. Else a plan kind (B P M T), or "aim", "rally" or "ping": the next click on the table places it.
+var placing := "":
+	set(what):
+		placing = what
+		if what != "T":
+			trench_from = Vector3.INF
+# Where the line of trenches being planned starts, or INF. Each click ends one line and starts the next there.
+var trench_from := Vector3.INF
+# How many trenches the line to the pointer would plan, and what keeps the first of the others out.
+var trench_count := 0
+var trench_why := ""
+# Where the press that started a line was on screen, or INF. Let go somewhere else, it ends the line there.
+var _press := Vector2.INF
+# The last line shown and how many trenches stood then, so it is only worked out again when something moved.
+var _drawn := []
+# Where a box began on screen, or INF.
+var box_from := Vector2.INF
+# Rings that show where an order went: {at, color, left}.
+var flashes: Array[Dictionary] = []
+# The last thing that went wrong with an order, shown at the pointer for a moment.
+var refusal := ""
+var _refusal_left := 0.0
+var _last_group := 0
+var _last_group_ms := 0
+var _last_idle: Worker
+var _ghost: Dictionary = {}
+var _reach := Fx.make_ring(Rules.MLRS_RANGE, 0.8, Ui.ACCENT)
+
+@onready var _rig := get_node("../MacroRig")
+@onready var _menu := get_node("../Menu")
+
+
+func _ready() -> void:
+	_reach.visible = false
+	add_child(_reach)
+
+
+func at_table() -> bool:
+	var me := Ui.me()
+	return me != null and me.mode == Commander.Mode.TABLE and not _menu.settings_open
+
+
+func _process(delta: float) -> void:
+	_refusal_left -= delta
+	if _refusal_left <= 0.0:
+		refusal = ""
+	for flash in flashes:
+		flash.left -= delta
+	flashes = flashes.filter(func(flash: Dictionary) -> bool: return flash.left > 0.0)
+	_prune()
+	if not at_table():
+		placing = ""
+		box_from = Vector2.INF
+		hovered = null
+	else:
+		var mouse := get_viewport().get_mouse_position()
+		hovered = null if Ui.covers(get_tree(), mouse) else pick(mouse)
+	_show_ghost()
+
+
+# Drops the dead. A soldier that got into a humvee hands its place to the humvee, and back when it gets out.
+func _prune() -> void:
+	var kept: Array = []
+	for unit in selected:
+		var now: Variant = _now(unit)
+		if now != null and not kept.has(now):
+			kept.append(now)
+	selected = kept
+
+
+func _now(unit: Variant) -> Variant:
+	if not is_instance_valid(unit) or unit.hp <= 0:
+		return null
+	if unit is Soldier and unit.ride != null:
+		return unit.ride
+	if unit is Humvee and unit.driver == null:
+		return null
+	return unit
+
+
+func _input(event: InputEvent) -> void:
+	# Seen before any panel, so a box that ends over one still ends.
+	var button := event as InputEventMouseButton
+	if button != null and not button.pressed and button.button_index == MOUSE_BUTTON_LEFT and _press != Vector2.INF:
+		if trench_from != Vector3.INF and _press.distance_to(button.position) > DRAG:
+			place(button.position)
+		_press = Vector2.INF
+	if button != null and not button.pressed and button.button_index == MOUSE_BUTTON_LEFT and box_from != Vector2.INF:
+		var to := button.position
+		if box_from.distance_to(to) > DRAG:
+			_select_box(Rect2(box_from, Vector2.ZERO).expand(to), button.shift_pressed)
+		else:
+			_select(pick(to), button.shift_pressed)
+		box_from = Vector2.INF
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# A finger also arrives as a mouse. The touch controls send it to tap() instead.
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed or button.device == InputEvent.DEVICE_ID_EMULATION or not at_table():
+		return
+	if button.button_index == MOUSE_BUTTON_LEFT:
+		if placing != "":
+			var fresh := trench_from == Vector3.INF
+			place(button.position)
+			if fresh and trench_from != Vector3.INF:
+				_press = button.position
+		elif button.double_click:
+			_select_kind(pick(button.position))
+		else:
+			box_from = button.position
+	elif button.button_index == MOUSE_BUTTON_RIGHT:
+		if placing != "":
+			placing = ""
+		else:
+			order(button.position)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key.pressed or key.echo or _menu.settings_open or get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	var code := key.physical_keycode
+	if EMOTES.has(code):
+		emote(EMOTES[code])
+	elif code == KEY_V:
+		ping(_rig.pointer())
+	if not at_table():
+		return
+	if BUILDS.has(code):
+		build(BUILDS[code])
+	elif TRAINS.has(code):
+		train(TRAINS[code], 5 if key.shift_pressed else 1)
+	elif code >= KEY_1 and code <= KEY_9:
+		if key.ctrl_pressed or key.shift_pressed:
+			groups[code - KEY_0] = selected.duplicate()
+		else:
+			recall(code - KEY_0)
+	match code:
+		KEY_E:
+			possess(pick(get_viewport().get_mouse_position()))
+		KEY_Q:
+			select_all()
+		KEY_I:
+			idle_worker()
+		KEY_H:
+			hold()
+		KEY_G:
+			get_out()
+		KEY_U:
+			deploy()
+		KEY_R:
+			start("rally")
+		KEY_DELETE, KEY_BACKSPACE:
+			unplan(_rig.pointer())
+
+
+# One finger on the table: place, select, or order whatever is selected.
+func tap(at: Vector2) -> void:
+	if not at_table():
+		return
+	var unit := pick(at, PICK_TOUCH)
+	if placing != "":
+		place(at)
+	elif _commands(unit):
+		_select(unit, false)
+	elif selected.is_empty():
+		return
+	else:
+		order(at)
+
+
+# Esc undoes one step. False when there was nothing to undo.
+func back() -> bool:
+	if placing != "":
+		placing = ""
+	elif not selected.is_empty():
+		selected = []
+	else:
+		return false
+	return true
+
+
+# ---- Selecting
+
+func _commands(unit: Node3D) -> bool:
+	var me := Ui.me()
+	if unit is Soldier:
+		return (unit as Soldier).team_slot == me.slot
+	if unit is Worker:
+		return (unit as Worker).team_slot == me.slot
+	return unit is Humvee and (unit as Humvee).slot == me.slot and (unit as Humvee).driver != null
+
+
+func _own() -> Array:
+	var all: Array = Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.hp > 0 and s.ride == null and _commands(s))
+	all += Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w))
+	return all + Simulated.find_all(Humvee).filter(func(h: Humvee) -> bool: return _commands(h))
+
+
+func _select(unit: Node3D, add: bool) -> void:
+	if not _commands(unit):
+		if not add:
+			selected = []
+	elif not add:
+		selected = [unit]
+	elif selected.has(unit):
+		selected.erase(unit)
+	else:
+		selected.append(unit)
+
+
+func _select_box(box: Rect2, add: bool) -> void:
+	if not add:
+		selected = []
+	var inside := _own().filter(func(unit: Node3D) -> bool: return box.has_point(_on_screen(unit)))
+	# A box around fighters leaves the workers among them to their tasks.
+	var fighters := inside.filter(func(unit: Node3D) -> bool: return not unit is Worker)
+	for unit: Node3D in inside if fighters.is_empty() else fighters:
+		if not selected.has(unit):
+			selected.append(unit)
+
+
+# Every unit of the same kind in view.
+func _select_kind(like: Node3D) -> void:
+	if not _commands(like):
+		return
+	var view := get_viewport().get_visible_rect()
+	selected = _own().filter(func(unit: Node3D) -> bool: return unit.get_script() == like.get_script() and view.has_point(_on_screen(unit)))
+
+
+# Every fighter. A deployed launcher is left out, or moving everyone would pack it up.
+func select_all() -> void:
+	selected = _own().filter(func(unit: Node3D) -> bool: return not unit is Worker and (not unit is Mlrs or not (unit as Mlrs).rooted()))
+
+
+# The next worker with nothing to do, with the view turned to it.
+func idle_worker() -> void:
+	var waiting := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w) and w.idle())
+	if waiting.is_empty():
+		_refuse("No idle worker")
+		return
+	_last_idle = waiting[(waiting.find(_last_idle) + 1) % waiting.size()]
+	selected = [_last_idle]
+	_rig.look_at_table(_last_idle.position)
+
+
+# Twice in a row also turns the view to the group.
+func recall(number: int) -> void:
+	var units: Array = groups.get(number, []).map(_now).filter(func(unit: Variant) -> bool: return unit != null)
+	groups[number] = units
+	if units.is_empty():
+		return
+	selected = units.duplicate()
+	if _last_group == number and Time.get_ticks_msec() - _last_group_ms < 400:
+		_rig.look_at_table(units[0].position)
+	_last_group = number
+	_last_group_ms = Time.get_ticks_msec()
+
+
+func _on_screen(unit: Node3D) -> Vector2:
+	return get_viewport().get_camera_3d().unproject_position(unit.global_position)
+
+
+# The nearest thing to this spot on screen that a click can mean: a unit in sight.
+func pick(at: Vector2, reach := PICK) -> Node3D:
+	var me := Ui.me()
+	if me == null:
+		return null
+	var best: Node3D = null
+	for kind: Script in [Soldier, Worker, Humvee]:
+		for unit: Node3D in Simulated.find_all(kind):
+			if not unit.visible or (unit is Soldier and (unit as Soldier).ride != null) or unit.hp <= 0:
+				continue
+			if unit is Mlrs and not (unit as Mlrs).built():
+				continue
+			var d := _on_screen(unit).distance_to(at)
+			if d < reach:
+				reach = d
+				best = unit
+	return best
+
+
+# What a worker can be put to work on at this spot on screen: metal, or an own plan or leaking pipe.
+func site(at: Vector2) -> Node3D:
+	var ground: Vector3 = _rig.ground(at)
+	var slot := Ui.me().slot
+	# Each with how far to its side the ground still counts as on it.
+	var works: Array = []
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.remaining > 0:
+			works.append([deposit, 2.0])
+	for drop: Pickup in Simulated.find_all(Pickup):
+		if drop.metal > 0:
+			works.append([drop, 1.5])
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.slot == slot and not bridge.built():
+			works.append([bridge, 5.0])
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot == slot and pipe.needs():
+			works.append([pipe, 1.0])
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if mlrs.slot == slot and not mlrs.built():
+			works.append([mlrs, 2.5])
+	for trench: Trench in Simulated.find_all(Trench):
+		if trench.slot == slot and not trench.built():
+			works.append([trench, 5.0])
+	var best: Node3D = null
+	var reach := PICK_TOUCH
+	for work: Array in works:
+		var spot: Vector3 = (work[0] as Pipe).near_point(ground) if work[0] is Pipe else work[0].position
+		var d := get_viewport().get_camera_3d().unproject_position(spot).distance_to(at)
+		var off: Vector3 = (work[0] as Trench).local(ground) if work[0] is Trench else ground - spot
+		if absf(off.x) <= work[1] and absf(off.z) <= 2.5:
+			d = 0.0
+		if d < reach:
+			reach = d
+			best = work[0]
+	return best
+
+
+# ---- Orders
+
+# What a right click on this does for the selection. "" is a plain move.
+func verb(target: Node3D) -> String:
+	if selected.is_empty() or target == null:
+		return ""
+	var me := Ui.me()
+	var walkers := selected.any(func(unit: Node3D) -> bool: return unit is Soldier)
+	if walkers and ((target is Soldier and (target as Soldier).team_slot != me.slot) or (target is Worker and (target as Worker).team_slot != me.slot)):
+		return "Attack"
+	if walkers and target is Humvee and (target as Humvee).slot == me.slot and (target as Humvee).boardable():
+		return "Get in"
+	return ""
+
+
+func order(at: Vector2) -> void:
+	if selected.is_empty():
+		_refuse("Select units first")
+		return
+	var target := pick(at)
+	var what := verb(target)
+	var ground: Vector3 = _rig.ground(at)
+	if what == "":
+		var hands := workers()
+		var work := site(at)
+		if hands.is_empty() or work == null:
+			_move(selected, ground)
+			return
+		_assign(hands, work)
+		var others := selected.filter(func(unit: Node3D) -> bool: return not unit is Worker)
+		if not others.is_empty():
+			_move(others, ground)
+		return
+	var me := Ui.me()
+	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
+	_flash(target.position, Ui.BAD if what == "Attack" else Ui.GOOD)
+	if what == "Attack":
+		for soldier: Soldier in soldiers:
+			Simulated.send_command(me.send_attack if target is Soldier else me.send_attack_worker, [soldier, target])
+		return
+	# One seat: the nearest goes and the others stay as they are.
+	soldiers.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(target.position) < b.flat(target.position))
+	Simulated.send_command(me.send_board, [soldiers[0], target])
+
+
+func workers() -> Array:
+	return selected.filter(func(unit: Node3D) -> bool: return unit is Worker)
+
+
+# What a right click puts the selected workers to there. "" where there is no work.
+func work_verb(work: Node3D) -> String:
+	if work == null or workers().is_empty():
+		return ""
+	if work is Pipe and (work as Pipe).built():
+		return "Patch"
+	return "Mine" if work is Deposit or work is Pickup else "Build"
+
+
+func _assign(hands: Array, work: Node3D) -> void:
+	var me := Ui.me()
+	for hand: Worker in hands:
+		if (work is Deposit or work is Pickup) and not hand.can_reach(work.position):
+			_refuse("No bridge to that side")
+			return
+		if work is Deposit:
+			Simulated.send_command(me.send_mine, [hand, work])
+		elif work is Pickup:
+			Simulated.send_command(me.send_take, [hand, work])
+		elif work is Trench:
+			Simulated.send_command(me.send_dig, [hand, work])
+		else:
+			Simulated.send_command(me.send_build, [hand, "B" if work is Bridge else "P" if work is Pipe else "M"])
+	_flash(work.position, Ui.GOOD)
+
+
+# Units sent to one spot stand side by side there, so they do not push for the same place.
+func _move(units: Array, at: Vector3) -> void:
+	var me := Ui.me()
+	var wide := ceili(sqrt(units.size()))
+	for i in units.size():
+		var spot := at + Vector3(float(i / wide) - (ceilf(float(units.size()) / wide) - 1.0) * 0.5, 0.0, float(i % wide) - (wide - 1.0) * 0.5) * GAP
+		Simulated.send_command(me.send_move if units[i] is Soldier else me.send_walk if units[i] is Worker else me.send_drive, [units[i], spot])
+	_flash(at, Ui.GOOD)
+
+
+func hold() -> void:
+	for unit: Node3D in selected:
+		if unit is Soldier:
+			Simulated.send_command(Ui.me().send_hold, [unit])
+		elif unit is Worker:
+			Simulated.send_command(Ui.me().send_rest, [unit])
+		else:
+			Simulated.send_command(Ui.me().send_drive, [unit, unit.position])
+
+
+func get_out() -> void:
+	for unit: Node3D in selected:
+		if unit is Humvee:
+			Simulated.send_command(Ui.me().send_leave_ride, [unit])
+
+
+func deploy() -> void:
+	for unit: Node3D in selected:
+		if unit is Mlrs:
+			Simulated.send_command(Ui.me().send_deploy, [unit])
+
+
+# Steps into the unit under the pointer, or else the first selected one.
+func possess(unit: Node3D = null) -> void:
+	if not _commands(unit) or unit is Worker:
+		var bodies := selected.filter(func(one: Node3D) -> bool: return not one is Worker)
+		unit = null if bodies.is_empty() else bodies[0]
+	if unit == null:
+		_refuse("Point at a soldier")
+		return
+	Simulated.send_command(Ui.me().take_unit, [(unit as Humvee).driver if unit is Humvee else unit])
+
+
+# ---- Building and training
+
+func train(kind: String, count := 1) -> void:
+	for i in count:
+		Simulated.send_command(Ui.me().order_unit, [kind])
+
+
+# A finished MLRS is aimed instead of planned again.
+func build(kind: String) -> void:
+	start("aim" if kind == "M" and _director().built_mlrs(Ui.me().slot) != null else kind)
+
+
+# The same key or button again puts it away.
+func start(what: String) -> void:
+	placing = "" if placing == what else what
+	box_from = Vector2.INF
+
+
+func place(at: Vector2) -> void:
+	var spot: Vector3 = _rig.ground(at)
+	if placing == "T":
+		_place_trench(spot)
+		return
+	var why := place_error(spot)
+	if why != "":
+		_refuse(why)
+		return
+	var me := Ui.me()
+	match placing:
+		"aim":
+			Simulated.send_command(me.order_aim, [spot])
+		"rally":
+			Simulated.send_command(me.order_rally, [spot])
+		"ping":
+			ping(spot)
+		_:
+			Simulated.send_command(me.order_plan, [placing, spot])
+			# The selected workers start on it.
+			for hand: Worker in workers():
+				Simulated.send_command(me.send_build, [hand, placing])
+	if placing != "ping":
+		_flash(spot, Ui.GOOD)
+	placing = ""
+
+
+# The first click starts a line. Each one after it plans trenches up to there, and goes on from the end of them.
+func _place_trench(at: Vector3) -> void:
+	var me := Ui.me()
+	if trench_from == Vector3.INF:
+		if Rules.bank(at) * (1.0 if me.slot == 0 else -1.0) < Rules.RIVER_HX:
+			_refuse("Your side of the river only")
+		else:
+			trench_from = _director().trench_start(at)
+		return
+	var facing := _director().trench_facing(trench_from, at)
+	var spots := _director().trench_run(me.slot, trench_from, at)
+	_fitting(spots, facing)
+	if trench_count == 0:
+		_refuse(trench_why)
+		return
+	Simulated.send_command(me.order_trench, [trench_from, at])
+	for hand: Worker in workers():
+		if hand.task != "T":
+			Simulated.send_command(me.send_build, [hand, "T"])
+	trench_from = spots[-1] + Vector3(facing.x, 0.0, facing.y) * Rules.TRENCH_STEP * 0.5
+	_flash(trench_from, Ui.GOOD)
+
+
+# Which of these trenches can be planned. Counts them, and keeps the reason of the first that cannot.
+func _fitting(spots: Array[Vector3], facing: Vector2) -> Array[bool]:
+	var fits: Array[bool] = []
+	trench_count = 0
+	trench_why = "No more trenches" if spots.is_empty() else ""
+	for spot in spots:
+		var why := _director().trench_error(Ui.me().slot, spot, facing)
+		fits.append(why == "")
+		if why == "":
+			trench_count += 1
+		elif trench_why == "":
+			trench_why = why
+	return fits
+
+
+# Takes back the trench plan at this spot.
+func unplan(at: Vector3) -> void:
+	var trench := _director().trench_plan(Ui.me().slot, at)
+	if trench == null:
+		_refuse("Point at a trench plan")
+	elif trench.metal > 0:
+		_refuse("Workers already started it")
+	else:
+		Simulated.send_command(Ui.me().order_unplan, [at])
+
+
+func place_error(at: Vector3) -> String:
+	var slot := Ui.me().slot
+	if absf(at.x) > Rules.TABLE_HX or absf(at.z) > Rules.TABLE_HZ:
+		return "Off the table"
+	if placing == "aim":
+		if Rules.bank(at) * (-1.0 if slot == 0 else 1.0) < Rules.RIVER_HX:
+			return "Enemy ground only"
+		var mlrs := _director().built_mlrs(slot)
+		return "" if mlrs != null and mlrs.in_range(at) else "Out of range. Drive the MLRS closer"
+	if placing == "rally" or placing == "ping":
+		return ""
+	if placing == "T":
+		return trench_why
+	return _director().plan_error(slot, placing, at)
+
+
+func ping(at: Vector3) -> void:
+	var me := Ui.me()
+	if me != null:
+		Simulated.send_command(me.show_ping, [at])
+
+
+func emote(kind: FocusHead.Emote) -> void:
+	var me := Ui.me()
+	if me != null:
+		Simulated.send_command(me.show_emote, [int(kind)])
+
+
+func _director() -> MatchDirector:
+	return Simulated.find_all(MatchDirector)[0]
+
+
+func _refuse(why: String) -> void:
+	refusal = why
+	_refusal_left = 1.5
+
+
+func _flash(at: Vector3, color: Color) -> void:
+	flashes.append({"at": at * GROUND, "color": color, "left": 0.6})
+
+
+# The see-through shape of what is being placed, green where it can go and red where it cannot.
+func _show_ghost() -> void:
+	_show_range()
+	for kind: String in _ghost:
+		(_ghost[kind] as Node3D).visible = kind == placing
+	if placing == "" or placing == "ping":
+		return
+	if not _ghost.has(placing):
+		_ghost[placing] = _make_ghost(placing)
+		add_child(_ghost[placing])
+	var ghost := _ghost[placing] as MeshInstance3D
+	var at: Vector3 = _rig.pointer()
+	if placing == "T":
+		_show_line(ghost, at)
+		return
+	var fits := place_error(at) == ""
+	ghost.position = (_director().plan_spot(Ui.me().slot, placing, at) if placing in BUILDS.values() else at) + Vector3(0.0, 0.1, 0.0)
+	if placing == "P":
+		_show_pipe(ghost)
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(Ui.GOOD if fits else Ui.BAD, 0.6)
+
+
+# How far the own launcher reaches, while it is being aimed or is selected.
+func _show_range() -> void:
+	_reach.visible = false
+	var me := Ui.me()
+	if me == null or not at_table():
+		return
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if mlrs.slot == me.slot and mlrs.built() and (placing == "aim" or selected.has(mlrs)):
+			_reach.visible = true
+			_reach.position = mlrs.global_position * GROUND + Vector3(0.0, 0.1, 0.0)
+
+
+# Each trench of the line to the pointer, green where it fits and red where it does not. Before a line starts, only where it would.
+func _show_line(ghost: MeshInstance3D, at: Vector3) -> void:
+	var director := _director()
+	var from := director.trench_start(at) if trench_from == Vector3.INF else trench_from
+	var now := [from, at.snapped(Vector3.ONE * 0.2), Simulated.find_all(Trench).size(), trench_from]
+	if now == _drawn and ghost.position.is_equal_approx(from + Vector3(0.0, 0.1, 0.0)):
+		return
+	_drawn = now
+	ghost.position = from + Vector3(0.0, 0.1, 0.0)
+	trench_count = 0
+	trench_why = "Your side of the river only" if trench_from == Vector3.INF and Rules.bank(at) * (1.0 if Ui.me().slot == 0 else -1.0) < Rules.RIVER_HX else ""
+	var pieces: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	if trench_from != Vector3.INF:
+		var facing := director.trench_facing(from, at)
+		var turn := Basis(Vector3.UP, atan2(-facing.y, facing.x)) * Basis.from_scale(Vector3(Rules.TRENCH_STEP - 0.4, 0.6, Rules.TRENCH_HALF.z * 2.0))
+		var spots := director.trench_run(Ui.me().slot, from, at)
+		var fits := _fitting(spots, facing)
+		for i in spots.size():
+			pieces.append(Transform3D(turn, spots[i] - from))
+			colors.append(Color(Ui.GOOD if fits[i] else Ui.BAD, 0.6))
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(1.0, 1.0, 1.0, 0.8)
+	_lay_ghost(ghost, pieces, colors)
+
+
+# The whole way of a planned pipe. The preview's own block marks the pump.
+func _show_pipe(ghost: MeshInstance3D) -> void:
+	var line: Array[Vector3] = (Simulated.find_all(Rules)[0] as Rules).pipe_route(Ui.me().slot, ghost.position.z)
+	var pieces: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for i in range(1, line.size()):
+		var leg := line[i] - line[i - 1]
+		pieces.append(Transform3D(Basis(Vector3.UP, atan2(-leg.z, leg.x)) * Basis.from_scale(Vector3(leg.length(), 0.6, 1.2)), (line[i] + line[i - 1]) * 0.5 - line[0]))
+		colors.append(Color.WHITE)
+	_lay_ghost(ghost, pieces, colors)
+
+
+# Boxes beside the preview's own block, each in its color.
+func _lay_ghost(ghost: MeshInstance3D, pieces: Array[Transform3D], colors: Array[Color]) -> void:
+	if ghost.get_child_count() == 0:
+		var made := MultiMeshInstance3D.new()
+		made.multimesh = MultiMesh.new()
+		made.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		made.multimesh.use_colors = true
+		made.multimesh.mesh = BoxMesh.new()
+		made.multimesh.instance_count = PipeView.MOST
+		made.material_override = ghost.material_override
+		ghost.add_child(made)
+	var many := (ghost.get_child(0) as MultiMeshInstance3D).multimesh
+	many.visible_instance_count = pieces.size()
+	for i in pieces.size():
+		many.set_instance_transform(i, pieces[i])
+		many.set_instance_color(i, colors[i])
+
+
+func _make_ghost(kind: String) -> MeshInstance3D:
+	if kind == "aim":
+		return Fx.make_ring(Rules.MLRS_SCATTER, 0.6, Ui.GOOD)
+	if kind == "rally":
+		return Fx.make_ring(3.0, 0.6, Ui.GOOD)
+	var ghost := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = {
+		"B": Vector3(Rules.BRIDGE_HX * 2.0, 0.6, Rules.BRIDGE_HZ * 2.0),
+		"P": Vector3(2.4, 1.6, 2.4),
+		"M": Vector3(3.6, 2.2, 2.0),
+		"T": Vector3(1.6, 1.0, 1.6),
+	}[kind]
+	ghost.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = true
+	mat.vertex_color_use_as_albedo = true
+	mat.render_priority = 2
+	ghost.material_override = mat
+	return ghost

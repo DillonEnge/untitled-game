@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 	var deck := $Deck as Node3D
 	deck.visible = metal > 0
 	deck.scale.x = maxf(done, 0.01)
-	var bank := 5.0 if slot == 0 else -5.0
+	var bank := Rules.BRIDGE_HX if slot == 0 else -Rules.BRIDGE_HX
 	deck.position.x = bank * (1.0 - done)
 	var ghost := $Ghost as Node3D
 	ghost.visible = metal < Rules.BRIDGE_COST

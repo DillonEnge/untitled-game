@@ -8,7 +8,7 @@ const TURN_PER_FRAME := 0.12
 func _run() -> void:
 	if not await _boot():
 		return
-	var menu := current_scene.get_node("Menu")
+	var hud := current_scene.get_node("Hud")
 	var mine := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot)
 	var first: Soldier = mine[0]
 	var second: Soldier = mine[1]
@@ -17,7 +17,7 @@ func _run() -> void:
 	await _possess(first)
 	await _ticks(10)
 	_check(me.mode == Commander.Mode.POSSESSING and first.owner_id == 0, "the soldier does not obey during the flight")
-	_check(not (menu.get("_cross") as Label).visible, "there is no crosshair during the flight")
+	_check(not (hud.get("_cross") as Label).visible, "there is no crosshair during the flight")
 	_key(KEY_ESCAPE, true)
 	await _ticks(4)
 	_key(KEY_ESCAPE, false)

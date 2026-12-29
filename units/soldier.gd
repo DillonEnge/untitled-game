@@ -2,7 +2,13 @@ class_name Soldier
 extends SimulatedCharacterBody3D
 
 # HOLD stands and shoots a near enemy. MOVE walks to a point. ATTACK chases one foe.
-enum Duty { HOLD, MOVE, ATTACK }
+# FOLLOW stays beside a possessed soldier and shoots what that soldier hit last.
+enum Duty { HOLD, MOVE, ATTACK, FOLLOW }
+# What a shot met. The effects read it.
+enum Hit { NOTHING, COVER, HURT, HELMET }
+
+# How long after its next shot is ready a soldier in a trench still shows its head.
+const SHOWS := 1.0
 
 var possessed_by := 0
 var hp := 3
@@ -15,6 +21,13 @@ var prey_worker: Worker
 var wind := 0.0
 var ride: Humvee
 var board_for: Humvee
+var helmet := true
+var leader: Soldier
+# Place in the squad's line, in meters to the side of the leader.
+var file := 0.0
+# The spot the leader hit, and how long it stays the target.
+var mark := Vector3.ZERO
+var mark_left := 0.0
 
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
@@ -31,17 +44,53 @@ func apply_hurt(amount: int) -> void:
 	hp = maxi(0, hp - amount)
 
 
+# A head shot knocks the helmet off. On a bare head it kills.
+func take_shot(height: float) -> Hit:
+	if height < Rules.HEAD_Y:
+		apply_hurt(Rules.GUN_DAMAGE)
+		return Hit.HURT
+	if helmet:
+		helmet = false
+		return Hit.HELMET
+	apply_hurt(Rules.HEAD_DAMAGE)
+	return Hit.HURT
+
+
+func follow(who: Soldier, side: float) -> void:
+	board_for = null
+	leader = who
+	file = side
+	mark_left = 0.0
+	change_duty(Duty.FOLLOW)
+
+
+# The squad shoots this next. A unit is tracked as it moves, anything else is a spot.
+func call_target(foe: Soldier, hand: Worker, at: Vector3) -> void:
+	for other: Soldier in Simulated.find_all(Soldier):
+		if other.duty != Duty.FOLLOW or other.leader != self:
+			continue
+		other.prey = foe
+		other.prey_worker = hand
+		# Shots aim a little above the point they are given.
+		other.mark = at - Vector3(0.0, 0.6, 0.0)
+		other.mark_left = Rules.MARK_SEC
+
+
 func change_duty(next: Duty) -> void:
 	duty = next
 	wind = 0.0
 	if next != Duty.ATTACK:
 		prey = null
 		prey_worker = null
+	if next != Duty.FOLLOW:
+		leader = null
 
 
 func order_move(at: Vector3) -> void:
 	board_for = null
 	goal = at
+	for rules: Rules in Simulated.find_all(Rules):
+		goal = rules.settle(at)
 	change_duty(Duty.MOVE)
 
 
@@ -95,7 +144,7 @@ func _step(delta: float, input: PlayInput) -> void:
 		return
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
-		speed = rules.pace(speed)
+		speed = rules.pace(speed, position)
 	var facing := Quaternion(Vector3.UP, input.yaw)
 	var fwd := facing * Vector3(0.0, 0.0, -1.0)
 	var right := facing * Vector3(1.0, 0.0, 0.0)
@@ -116,7 +165,7 @@ func think(delta: float) -> void:
 		Duty.MOVE:
 			if board_for != null and is_instance_valid(board_for):
 				goal = board_for.position
-			if flat(goal) <= 1.2:
+			if flat(goal) <= 1.2 and is_down(goal):
 				change_duty(Duty.HOLD)
 				stand(delta)
 			else:
@@ -128,15 +177,46 @@ func think(delta: float) -> void:
 				stand(delta)
 				return
 			var at := prey_at()
-			if flat(at) > Rules.AI_RANGE * 0.7:
+			if flat(at) > Rules.AI_RANGE * 0.7 or not sees(at):
 				walk_to(at, delta)
 			else:
 				face_at(at)
 				stand(delta)
-			try_shot(at, delta)
+			try_shot(at, Rules.AI_RANGE, delta)
+		Duty.FOLLOW:
+			if leader == null or not is_instance_valid(leader) or leader.hp <= 0 or leader.possessed_by == 0:
+				change_duty(Duty.HOLD)
+				stand(delta)
+				return
+			var spot := leader.position + Vector3(0.0, 0.0, file)
+			if flat(spot) > 1.0:
+				walk_to(spot, delta)
+			else:
+				stand(delta)
+			mark_left = maxf(0.0, mark_left - delta)
+			if mark_left <= 0.0:
+				try_hold_shot(delta)
+				return
+			var aim := prey_at() if prey_alive() else mark
+			face_at(aim)
+			try_shot(aim, Rules.GUN_RANGE, delta)
 		_:
 			stand(delta)
 			try_hold_shot(delta)
+
+
+# A goal in a trench is reached at the bottom, not on its rim.
+func is_down(at: Vector3) -> bool:
+	for rules: Rules in Simulated.find_all(Rules):
+		return rules.floor_y(position) <= rules.floor_y(at) + 0.1
+	return true
+
+
+# Where others look for it. Down in a trench it is out of sight along the ground, until it shoots and its head shows.
+func seen_at() -> Vector3:
+	if position.y < -0.4 and gun_wait > -SHOWS:
+		return position + Vector3(0.0, 0.35, 0.0)
+	return position
 
 
 func prey_alive() -> bool:
@@ -149,7 +229,7 @@ func prey_alive() -> bool:
 
 func prey_at() -> Vector3:
 	if prey != null and is_instance_valid(prey) and prey.hp > 0:
-		return prey.position
+		return prey.seen_at()
 	if prey_worker != null and is_instance_valid(prey_worker) and prey_worker.hp > 0:
 		return prey_worker.position
 	return position
@@ -163,9 +243,9 @@ func try_hold_shot(delta: float) -> void:
 		if foe.team_slot == team_slot or foe.hp <= 0:
 			continue
 		var d := flat(foe.position)
-		if d < best and sees(foe.position):
+		if d < best and sees(foe.seen_at()):
 			best = d
-			at = foe.position
+			at = foe.seen_at()
 			found = true
 	for hand: Worker in Simulated.find_all(Worker):
 		if hand.team_slot == team_slot or hand.hp <= 0:
@@ -179,11 +259,11 @@ func try_hold_shot(delta: float) -> void:
 		wind = 0.0
 		return
 	face_at(at)
-	try_shot(at, delta)
+	try_shot(at, Rules.AI_RANGE, delta)
 
 
-func try_shot(at: Vector3, delta: float) -> void:
-	if flat(at) > Rules.AI_RANGE or not sees(at):
+func try_shot(at: Vector3, reach: float, delta: float) -> void:
+	if flat(at) > reach or not sees(at):
 		wind = 0.0
 		return
 	wind += delta
@@ -201,8 +281,6 @@ func sees(at: Vector3) -> bool:
 	var eye := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var target := at + Vector3(0.0, 0.6, 0.0)
 	for rules: Rules in Simulated.find_all(Rules):
-		if rules.weather == Rules.Weather.FOG and eye.distance_to(target) > Rules.FOG_SIGHT:
-			return false
 		return rules.clear_line(eye, target)
 	return true
 
@@ -229,7 +307,7 @@ func walk_to(at: Vector3, delta: float) -> void:
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
 		dest = rules.way(position, at, 0.4)
-		speed = rules.pace(speed)
+		speed = rules.pace(speed, position)
 	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
 		var dir := to.normalized()
@@ -248,9 +326,18 @@ func step_body(delta: float) -> void:
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.dry_spot(position)
 		velocity = rules.dry_velocity(position, velocity, delta)
+		# In a trench the table's top does not hold it up.
+		if minf(rules.floor_y(position), rules.floor_y(position + velocity * delta)) < 0.0:
+			set_collision_mask_value(4, false)
+		else:
+			set_collision_mask_value(4, true)
 	move_and_slide()
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.on_table(position)
+		var low := rules.floor_y(position)
+		if low < 0.0 or position.y < 0.0:
+			position.y = low
+			velocity.y = 0.0
 
 
 # The first thing on the crosshair's line stops the shot: an enemy is hurt, anything else is cover.
@@ -261,41 +348,68 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 		return
 	var from := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var to := from + facing * Quaternion(Vector3.RIGHT, pitch) * Vector3(0.0, 0.0, -Rules.GUN_RANGE)
-	var query := PhysicsRayQueryParameters3D.create(from, to, 3)
+	var query := PhysicsRayQueryParameters3D.create(from, to, 11)
 	query.exclude = [self]
 	var hit := space.intersect_ray(query)
+	var met := Hit.NOTHING
 	if not hit.is_empty():
 		to = hit.position
+	# A pipe has no body, because it lies at any angle.
+	var pipe: Pipe = null
+	var nearest := 1.0
+	for one: Pipe in Simulated.find_all(Pipe):
+		var part := one.struck(from, to)
+		if part <= nearest:
+			nearest = part
+			pipe = one
+	if pipe != null:
+		to = from.lerp(to, nearest)
+		pipe.hurt(Rules.GUN_DAMAGE)
+		met = Hit.COVER if pipe.slot == team_slot else Hit.HURT
+	elif not hit.is_empty():
+		met = Hit.COVER
+		var foe: Soldier = null
+		var hand: Worker = null
 		if hit.collider is Soldier:
 			if (hit.collider as Soldier).team_slot != team_slot:
-				(hit.collider as Soldier).apply_hurt(Rules.GUN_DAMAGE)
+				foe = hit.collider as Soldier
+				met = foe.take_shot(to.y - foe.position.y)
+		elif hit.collider is Worker:
+			if (hit.collider as Worker).team_slot != team_slot:
+				hand = hit.collider as Worker
+				hand.apply_hurt(Rules.GUN_DAMAGE)
+				met = Hit.HURT
 		elif hit.collider is Machine:
 			if (hit.collider as Machine).slot != team_slot:
 				(hit.collider as Machine).hurt(Rules.GUN_DAMAGE)
+				met = Hit.HURT
 		elif hit.collider is Heart:
 			if (hit.collider as Heart).slot != team_slot:
 				(hit.collider as Heart).hurt(Rules.GUN_DAMAGE)
-		elif hit.collider is Bridge:
-			(hit.collider as Bridge).hurt(Rules.GUN_DAMAGE)
-		elif hit.collider is Pipe:
-			(hit.collider as Pipe).hurt(Rules.GUN_DAMAGE)
-		elif hit.collider is Mortar:
-			(hit.collider as Mortar).hurt(Rules.GUN_DAMAGE)
-		elif hit.collider is Worker:
-			if (hit.collider as Worker).team_slot != team_slot:
-				(hit.collider as Worker).apply_hurt(Rules.GUN_DAMAGE)
+				met = Hit.HURT
 		elif hit.collider is Humvee:
 			if (hit.collider as Humvee).slot != team_slot:
 				(hit.collider as Humvee).hurt(Rules.GUN_DAMAGE)
+				met = Hit.HURT
+		elif hit.collider is Bridge:
+			(hit.collider as Bridge).hurt(Rules.GUN_DAMAGE)
+			if (hit.collider as Bridge).slot != team_slot:
+				met = Hit.HURT
+		if owner_id != 0 and (met == Hit.HURT or met == Hit.HELMET):
+			call_target(foe, hand, to)
 	var muzzle := position + facing * Vector3(0.26, 0.88, -0.8)
+	var shooter := owner_id
 	Simulated.view(func():
 		var streak := _tracer.instantiate() as Tracer
 		get_tree().current_scene.add_child(streak)
 		streak.show_shot(muzzle, to)
+		Fx.live._count("tracer")
+		Fx.live.shot(muzzle, to, met, shooter)
 	)
 
 
 func _process(_delta: float) -> void:
 	var glow := get_node_or_null("Glow") as Node3D
 	if glow:
-		glow.visible = possessed_by != 0
+		# Not for the player inside it, whose view it would fill.
+		glow.visible = possessed_by != 0 and not is_owner

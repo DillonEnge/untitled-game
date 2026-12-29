@@ -1,4 +1,0 @@
-# Pupils of the player head. Z-up meters.
-_left = box(2.2, 0.8, 2.6, at=(-5, 8.6, 3.2))
-_right = box(2.2, 0.8, 2.6, at=(5, 8.6, 3.2))
-head_pupils = _left | add(_right)

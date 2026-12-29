@@ -1,0 +1,3 @@
+# Upper half of the lamp's circle, 360 m in radius, standing across the river, from base to base. Z-up meters.
+_ring = cyl(361.5, 4, segs=128, axis=y) | cut(cyl(358.5, 6, segs=128, axis=y))
+rail = _ring | cut(box(800, 20, 400, at=(0, 0, -200)))

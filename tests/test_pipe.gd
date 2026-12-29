@@ -6,15 +6,13 @@ extends "res://tests/harness.gd"
 func _run() -> void:
 	if not await _boot():
 		return
+	await _dismiss_workers()
 	var bank := Rules.RIVER_HX + 1.0
 	var own := bank if me.slot == 0 else -bank
-	_point_at(Vector3(-own, 0.0, 0.0))
-	await _press(KEY_P)
+	await _place(KEY_P, Vector3(-own, 0.0, 0.0))
 	_check(_pipes().is_empty(), "the enemy bank does not take a pipe plan")
-	_point_at(Vector3(own, 0.0, 8.0))
-	await _press(KEY_P)
-	_point_at(Vector3(own, 0.0, 0.0))
-	await _press(KEY_P)
+	await _place(KEY_P, Vector3(own, 0.0, 8.0))
+	await _place(KEY_P, Vector3(own, 0.0, 0.0))
 	_check(_pipes().size() == 1, "a side has one pipe plan at a time")
 	if _pipes().is_empty():
 		quit(1)
@@ -22,6 +20,13 @@ func _run() -> void:
 	var pipe: Pipe = _pipes()[0]
 	_check(absf(pipe.position.z) < 0.5, "pressing P again moves the plan")
 	_check(not pipe.built(), "the plan starts unfinished")
+	_check(pipe.line.size() >= 4 and pipe.line[0].distance_to(pipe.position) < 0.1, "the pipe starts at its pump")
+	_check(absf(pipe.line[-1].z - Rules.MACHINE_Z) < 0.1 and absf(absf(pipe.line[-1].x) - Rules.BASE_X) < Rules.MACHINE_HALF + 1.0, "it ends at the front of the still")
+	var look := pipe.get_node("Look") as PipeView
+	await _ticks(4)
+	_check(look.laid == 0 and look.count > 10, "a plan has no pipe laid")
+	_check((look.get_node("Ghost").get_child(0) as Node3D).global_position.distance_to(pipe.line[0]) < 0.1, "a moved plan is drawn where it is")
+	var half_laid := false
 	Simulated.send_command(director.debug_store, [me.slot, 1, 1])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	var born := 0
@@ -29,9 +34,11 @@ func _run() -> void:
 		await _ticks(60)
 		born += 1
 	_check(not Simulated.find_all(Worker).is_empty(), "the forge makes a worker to build the pipe")
+	await _put_to_build("P")
 	var built := 0
 	while is_instance_valid(pipe) and not pipe.built() and built < 480:
 		await _ticks(60)
+		half_laid = half_laid or (look.laid > 0 and look.laid < look.count)
 		built += 1
 	if not is_instance_valid(pipe) or not pipe.built():
 		print("pipe metal %s hp %s z %s" % [pipe.metal if is_instance_valid(pipe) else -1, pipe.hp if is_instance_valid(pipe) else -1, pipe.position.z if is_instance_valid(pipe) else 0.0])
@@ -41,6 +48,9 @@ func _run() -> void:
 	if not is_instance_valid(pipe) or not pipe.built():
 		quit(1)
 		return
+	await _ticks(4)
+	_check(half_laid and look.laid == look.count, "each load lays more of the pipe")
+	_check((look.find_child("wheel", true, false) as Node3D).is_visible_in_tree(), "the pump stands at the river")
 	var soldier: Soldier = null
 	for unit: Soldier in Simulated.find_all(Soldier):
 		if unit.team_slot == me.slot:
@@ -55,8 +65,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var stand := pipe.near_point(Vector3(40.0 if me.slot == 0 else -40.0, 0.05, pipe.position.z + 3.0))
-	stand.z = pipe.position.z + 3.0
-	stand.y = 0.05
+	stand += Vector3(0.0, 0.05, 3.0)
 	await _teleport(soldier, stand)
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
 	_mouse(true)
@@ -67,36 +76,34 @@ func _run() -> void:
 	_mouse(false)
 	_check(is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP, "shots damage the pipe")
 	_check(is_instance_valid(pipe) and not pipe.flowing(), "a damaged pipe stops flowing")
-	var held := 0
-	for d: MatchDirector in Simulated.find_all(MatchDirector):
-		held = int(d.oil_bank.get(me.slot, 0))
-	var quiet := 0
-	var leaked := false
-	while quiet < int(Rules.PIPE_FLOW * 120.0) + 30 and is_instance_valid(pipe):
-		if pipe.hp >= Rules.PIPE_HP:
-			_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
-			_mouse(true)
-			var again := 0
-			while is_instance_valid(pipe) and pipe.hp >= Rules.PIPE_HP and again < 40:
-				await _ticks(10)
-				again += 1
-			_mouse(false)
-			for d: MatchDirector in Simulated.find_all(MatchDirector):
-				held = int(d.oil_bank.get(me.slot, 0))
-			quiet = 0
-			continue
+	await _ticks(4)
+	_check(look._burst.visible, "a damaged pipe shows where it is torn")
+	# With nobody left to repair it, the pipe has to stay dry.
+	await _dismiss_workers()
+	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
+	_mouse(true)
+	hurt = 0
+	while is_instance_valid(pipe) and pipe.hp >= Rules.PIPE_HP and hurt < 40:
 		await _ticks(10)
-		quiet += 10
-		var now := 0
-		for d: MatchDirector in Simulated.find_all(MatchDirector):
-			now = int(d.oil_bank.get(me.slot, 0))
-		if now > held:
-			print("oil held %d now %d hp %d flow %.2f" % [held, now, pipe.hp, pipe.flow_left])
-			leaked = true
-			break
-	_check(is_instance_valid(pipe) and quiet >= int(Rules.PIPE_FLOW * 120.0) + 30 and not leaked, "a damaged pipe adds no oil")
+		hurt += 1
+	_mouse(false)
+	await _ticks(4)
+	var held := int(director.oil_bank.get(me.slot, 0))
+	await _ticks(int(Rules.PIPE_FLOW * 120.0) + 30)
+	_check(is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP and int(director.oil_bank.get(me.slot, 0)) == held, "a damaged pipe adds no oil")
+	Simulated.send_command(director.debug_store, [me.slot, 1, 0])
+	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	Simulated.send_command(director.debug_fill_ore, [me.slot])
 	await _ticks(4)
+	await _until(func() -> bool: return _own_worker() != null, 40.0)
+	# Tasks are given from the table. A cloud would shut the way back.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	_look_at(FocusHead.seat(me.slot))
+	await _ticks(4)
+	await _press(KEY_Q)
+	await _land_table()
+	_check(me.mode == Commander.Mode.TABLE, "the player is back at the table")
+	await _put_to_build("P")
 	var patched := 0
 	while is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP and patched < 240:
 		await _ticks(60)
@@ -124,6 +131,8 @@ func _run() -> void:
 	for d: MatchDirector in Simulated.find_all(MatchDirector):
 		after = int(d.oil_bank.get(me.slot, 0))
 	_check(after > oil, "a finished pipe moves oil into the bank")
+	await _possess(soldier)
+	await _land()
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
 	_mouse(true)
 	var deadline := Time.get_ticks_msec() + 40000

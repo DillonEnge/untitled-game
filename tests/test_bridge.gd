@@ -1,8 +1,10 @@
 extends "res://tests/harness.gd"
 
 # Plays the river: blocked without a bridge, crossed over a planned and built one, blocked again once it is shot down.
-# Where the last walk was with the key still held, so a soldier sinking in and snapping back is caught.
-var pushed_x := 0.0
+# How far from the middle of the river the last walk was with the key still held, so a soldier sinking in and snapping back is caught.
+var pushed := 0.0
+# The bridge goes where the river runs at its steepest slant.
+const AT := 90.0
 
 
 func _run() -> void:
@@ -11,16 +13,14 @@ func _run() -> void:
 	var bank := Rules.RIVER_HX + 0.3
 	var left := Simulated.find_all(Deposit).filter(func(d: Deposit) -> bool: return d.position.x > bank).size()
 	_check(left == Rules.DEPOSIT_COUNT / 2, "each bank has half of the metal")
-	_point_at(Vector3(0.0, 0.0, 20.0))
-	await _press(KEY_B)
-	_point_at(Vector3(0.0, 0.0, 10.0))
-	await _press(KEY_B)
+	await _place(KEY_B, Vector3(0.0, 0.0, 70.0))
+	await _place(KEY_B, Vector3(0.0, 0.0, AT))
 	_check(_bridges().size() == 1, "a side has one plan at a time")
 	if _bridges().is_empty():
 		quit(1)
 		return
 	var bridge: Bridge = _bridges()[0]
-	_check(absf(bridge.position.z - 10.0) < 0.5, "pressing B again moves the plan")
+	_check(absf(bridge.position.z - AT) < 0.5 and absf(Rules.bank(bridge.position)) < 0.01, "pressing B again moves the plan")
 	var soldier: Soldier = Simulated.find_all(Soldier)[0]
 	_point_at(soldier.global_position)
 	await _press(KEY_E)
@@ -30,9 +30,9 @@ func _run() -> void:
 		_check(false, "a soldier is possessed")
 		quit(1)
 		return
-	for z: float in [10.0, -Rules.TABLE_HZ + 0.4, Rules.TABLE_HZ - 0.4]:
-		await _walk_from(soldier, Vector3(8.0, 0.05, z), 90)
-		_check(minf(soldier.position.x, pushed_x) >= bank - 0.01, "the oil stops a soldier at z %.0f" % z)
+	for z: float in [AT, 0.0, 30.0, -Rules.TABLE_HZ + 0.4, Rules.TABLE_HZ - 0.4]:
+		await _walk_from(soldier, _by(8.0, z), 90)
+		_check(minf(Rules.bank(soldier.position), pushed) >= bank - 0.01, "the oil stops a soldier at z %.0f" % z)
 	var ore: Deposit = null
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		if deposit.position.x > bank and (ore == null or deposit.remaining > ore.remaining):
@@ -44,15 +44,15 @@ func _run() -> void:
 				ore = deposit
 		await _teleport(soldier, ore.position + Vector3(1.0, 0.05, 0.0))
 		await _press(KEY_F)
-		await _teleport(soldier, Vector3(6.0, 0.05, 10.0))
+		await _teleport(soldier, _by(6.0, AT))
 		await _press(KEY_R)
 	_check(bridge.built() and me.carry_metal == 0, "carried metal finishes the bridge")
-	await _walk_from(soldier, Vector3(8.0, 0.05, 10.0), 200)
-	_check(soldier.position.x < -bank, "a soldier walks over the finished bridge")
-	await _walk_from(soldier, Vector3(8.0, 0.05, 30.0), 90)
-	_check(soldier.position.x >= bank - 0.01, "the oil still blocks away from the bridge")
-	await _teleport(soldier, Vector3(1.0, 0.05, 10.0))
-	_check(absf(soldier.position.x - 1.0) < 0.1, "a soldier can stand on the bridge")
+	await _walk_from(soldier, _by(8.0, AT), 200)
+	_check(Rules.bank(soldier.position) < -bank, "a soldier walks over the finished bridge")
+	await _walk_from(soldier, _by(8.0, AT - 20.0), 90)
+	_check(Rules.bank(soldier.position) >= bank - 0.01, "the oil still blocks away from the bridge")
+	await _teleport(soldier, _by(1.0, AT))
+	_check(absf(soldier.position.x - bridge.position.x - 1.0) < 0.1, "a soldier can stand on the bridge")
 	_key(KEY_A, true)
 	await _ticks(60)
 	_key(KEY_A, false)
@@ -61,9 +61,9 @@ func _run() -> void:
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s != soldier:
 			other = s
-	await _teleport(other, Vector3(-1.0, 0.05, 10.0))
-	await _teleport(soldier, Vector3(10.0, 0.05, 20.0))
-	_look_at(Vector3(3.0, 0.1, 10.0))
+	await _teleport(other, _by(-1.0, AT))
+	await _teleport(soldier, _by(10.0, AT - 10.0))
+	_look_at(bridge.position + Vector3(3.0, 0.1, 0.0))
 	_mouse(true)
 	await _ticks(30)
 	_check(is_instance_valid(bridge) and bridge.hp < Rules.BRIDGE_HP, "shots damage the bridge")
@@ -73,14 +73,19 @@ func _run() -> void:
 	_mouse(false)
 	await _ticks(6)
 	_check(_bridges().is_empty(), "enough shots bring the bridge down")
-	_check(absf(other.position.x) >= bank - 0.01, "a soldier on a falling bridge ends up on a bank")
-	await _walk_from(soldier, Vector3(8.0, 0.05, 10.0), 90)
-	_check(soldier.position.x >= bank - 0.01, "the oil blocks again without the bridge")
+	_check(absf(Rules.bank(other.position)) >= bank - 0.01, "a soldier on a falling bridge ends up on a bank")
+	await _walk_from(soldier, _by(8.0, AT), 90)
+	_check(Rules.bank(soldier.position) >= bank - 0.01, "the oil blocks again without the bridge")
 	_finish("BRIDGE")
 
 
 func _bridges() -> Array:
 	return Simulated.find_all(Bridge)
+
+
+# This far from the middle of the river.
+func _by(off: float, z: float) -> Vector3:
+	return Vector3(Rules.river_x(z) + off, 0.05, z)
 
 
 # Walks toward the enemy side for a while.
@@ -89,6 +94,6 @@ func _walk_from(soldier: Soldier, at: Vector3, ticks: int) -> void:
 	current_scene.get_node("MacroRig").set("_yaw", PI * 0.5)
 	_key(KEY_W, true)
 	await _ticks(ticks)
-	pushed_x = soldier.position.x
+	pushed = Rules.bank(soldier.position)
 	_key(KEY_W, false)
 	await _ticks(4)

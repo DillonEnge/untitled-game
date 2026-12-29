@@ -10,6 +10,13 @@ var fullscreen := false
 var labels := true
 var hints := true
 var ui := 1.0
+var sound := 0.8
+# 0 is the finest, as in AirView.STEPS.
+var clouds := 0
+var fps := false
+var shadows := true
+# Off keeps lightning dim everywhere, for eyes that bright flashes hurt.
+var flashes := true
 
 
 func _ready() -> void:
@@ -27,6 +34,11 @@ func load_prefs() -> void:
 	labels = bool(cfg.get_value("play", "labels", true))
 	hints = bool(cfg.get_value("play", "hints", true))
 	ui = clampf(float(cfg.get_value("play", "ui", 1.0)), 0.8, 1.6)
+	clouds = clampi(int(cfg.get_value("play", "clouds", 0)), 0, 2)
+	fps = bool(cfg.get_value("play", "fps", false))
+	shadows = bool(cfg.get_value("play", "shadows", true))
+	flashes = bool(cfg.get_value("play", "flashes", true))
+	sound = clampf(float(cfg.get_value("play", "sound", 0.8)), 0.0, 1.0)
 
 
 func save_prefs() -> void:
@@ -37,24 +49,40 @@ func save_prefs() -> void:
 	cfg.set_value("play", "labels", labels)
 	cfg.set_value("play", "hints", hints)
 	cfg.set_value("play", "ui", ui)
+	cfg.set_value("play", "sound", sound)
+	cfg.set_value("play", "clouds", clouds)
+	cfg.set_value("play", "fps", fps)
+	cfg.set_value("play", "shadows", shadows)
+	cfg.set_value("play", "flashes", flashes)
 	cfg.save(path)
 
 
 func reset() -> void:
 	look = 1.0
+	clouds = 0
+	fps = false
+	shadows = true
+	flashes = true
 	invert = false
 	fullscreen = false
 	labels = true
 	hints = true
 	ui = 1.0
+	sound = 0.8
 	save_prefs()
 	apply_window()
 
 
 func apply_window() -> void:
+	apply_scale()
 	if OS.has_feature("web"):
 		return
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+# Every canvas size in the game is in plain pixels. This makes them fit the screen and the player.
+func apply_scale() -> void:
+	get_window().content_scale_factor = text_scale()
 
 
 func text_scale() -> float:

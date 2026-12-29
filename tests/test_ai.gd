@@ -6,6 +6,7 @@ extends "res://tests/harness.gd"
 func _run() -> void:
 	if not await _boot():
 		return
+	await _dismiss_workers()
 	var soldier: Soldier = null
 	for unit: Soldier in Simulated.find_all(Soldier):
 		if unit.team_slot == me.slot:
@@ -13,7 +14,7 @@ func _run() -> void:
 			break
 	_check(soldier != null, "a soldier is on the table")
 	await _click(soldier.global_position)
-	_check(me.selected == soldier, "clicking a soldier selects it")
+	_check(orders.selected == [soldier], "clicking a soldier selects it")
 	var start := soldier.position
 	var dest := start + Vector3(-8.0 if me.slot == 0 else 8.0, 0.0, 6.0)
 	await _send(soldier, dest)
@@ -53,6 +54,19 @@ func _run() -> void:
 		await _ticks(60)
 		born += 1
 	_check(not Simulated.find_all(Worker).is_empty(), "the forge makes the ordered worker")
+	var worker := _own_worker()
+	await _ticks(120)
+	_check(worker.idle() and worker.carry_metal == 0, "a new worker waits for a task")
+	var near: Deposit = null
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.position.x * worker.position.x > 0.0 and (near == null or worker.flat(deposit.position) < worker.flat(near.position)):
+			near = deposit
+	await _press(KEY_I)
+	_check(orders.selected == [worker], "I selects the idle worker")
+	current_scene.get_node("MacroRig").look_at_table(near.position)
+	await _ticks(20)
+	await _order(near.global_position)
+	_check(worker.task == "O" and worker.ore == near, "a right click on metal puts it to mining there")
 	var hauled := 0
 	var left := ore
 	while left >= ore and hauled < 120:
@@ -67,4 +81,27 @@ func _run() -> void:
 		await _ticks(60)
 		banked += 1
 	_check(int(director.metal_bank.get(me.slot, 0)) > 0, "the worker delivers metal to the bank")
+	await _until(func() -> bool: return worker.job == Worker.Job.TO_ORE and worker.ore == near, 5.0)
+	_check(worker.job == Worker.Job.TO_ORE and worker.ore == near, "it goes back to the same deposit for more")
+	Simulated.send_command(me.send_rest, [worker])
+	await _ticks(6)
+	_check(worker.idle(), "Hold takes its task away")
+	var spot := worker.position + Vector3(0.0, 0.0, 6.0)
+	Simulated.send_command(me.send_walk, [worker, spot])
+	await _until(func() -> bool: return worker.idle() and worker.flat(spot) < 1.0, 6.0)
+	_check(worker.idle() and worker.flat(spot) < 1.0, "it walks where it is sent and waits there")
+	# A plan placed with the worker selected is its next task. Finished, it waits again.
+	orders.selected = [worker]
+	current_scene.get_node("MacroRig").look_at_table(Vector3(60.0 * signf(near.position.x), 0.0, 0.0))
+	await _ticks(20)
+	var ditch := Vector3(50.0 * signf(near.position.x), 0.0, 0.0)
+	await _trenches([ditch, ditch])
+	_check(worker.task == "T", "a plan placed with a worker selected puts it to work")
+	var plan := worker.trench_job()
+	await _until(func() -> bool: return plan.metal > 0, 60.0)
+	_check(plan.metal > 0, "it carries metal to the plan")
+	# One wait ends after a minute on the clock, which a busy machine can use up.
+	for i in 4:
+		await _until(func() -> bool: return worker.idle(), 60.0)
+	_check(plan.built() and worker.idle() and worker.carry_metal == 0, "a builder with its plan done waits, with empty hands")
 	_finish("AI")

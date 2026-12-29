@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Oil and Iron — gun and shell</title>
+  <title>Oil and Iron — gun and rocket</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
   <article class="sheet">
     <header>
-      <h1>Gun and shell</h1>
-      <p class="date">2026-12-27 · soldier.gd and shell.gd</p>
+      <h1>Gun and rocket</h1>
+      <p class="date">2026-12-27 · soldier.gd and rocket.gd</p>
     </header>
     <div class="board">
       <aside class="call">
@@ -19,10 +19,10 @@
         <h2>Rewind</h2>
         <p>The cast uses <span class="path">Simulated.rewind_3d</span>. Soldiers record rewind. max_rewind is 0.3 s.</p>
         <h2>Hit</h2>
-        <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or mortar does too.</p>
+        <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or MLRS does too.</p>
       </aside>
       <div class="art">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and mortar shell flight on the right">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and MLRS rocket flight on the right">
           <defs>
             <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
@@ -36,24 +36,26 @@
           <text x="190" y="220" text-anchor="middle" font-size="13">damage 1</text>
           <text x="190" y="250" text-anchor="middle" font-size="13">layer 1 and layer 2 both stop it</text>
           <text x="190" y="280" text-anchor="middle" font-size="13">tracer is local only</text>
-          <text x="540" y="36" text-anchor="middle" font-size="16">shell</text>
+          <text x="540" y="36" text-anchor="middle" font-size="16">rocket</text>
           <rect x="430" y="250" width="28" height="22" fill="#6f4e16"/>
           <path d="M444 250 C 500 80, 620 80, 680 250" fill="none" stroke="#1d1914" stroke-width="2"/>
           <circle cx="680" cy="258" r="28" fill="none" stroke="#a33a32" stroke-width="2"/>
           <text x="540" y="70" text-anchor="middle" font-size="13">arc 10 m · speed 28</text>
-          <text x="680" y="310" text-anchor="middle" font-size="13">radius 6 m</text>
-          <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 12</text>
-          <text x="540" y="376" text-anchor="middle" font-size="13">lands inside 10 m unless a debug shot is exact</text>
-          <text x="540" y="402" text-anchor="middle" font-size="13">auto fire 8 s · crew within 3.5 m · reticle on enemy ground</text>
+          <text x="680" y="310" text-anchor="middle" font-size="13">radius 5 m</text>
+          <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 8</text>
+          <text x="540" y="376" text-anchor="middle" font-size="13">6 rockets inside 9 m · a debug shot is one exact rocket</text>
+          <text x="540" y="402" text-anchor="middle" font-size="13">salvo every 16 s · deployed, with a driver · reticle on enemy ground</text>
         </svg>
       </div>
       <aside class="call">
-        <h2>Mortar</h2>
-        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. Auto fire needs a reticle, a nearby crew, and 1 bank metal. M does not fire it.</p>
+        <h2>MLRS</h2>
+        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. <span class="path">mlrs.gd</span> extends <span class="path">humvee.gd</span>, so it is boarded, steered and possessed the same way. Its state is PARKED, DRIVING, DEPLOYING, DEPLOYED or PACKING, and it moves only in the first two. Auto fire needs DEPLOYED, a driver, a reticle inside MLRS_RANGE (165 m), and 2 bank metal. M does not fire it.</p>
         <h2>Dome</h2>
-        <p>An enemy dome within 16 m spends 1 of 8 ammo and frees the shell before it lands.</p>
+        <p>An enemy dome within 45 m spends 1 of 24 ammo and frees the rocket before it lands.</p>
+        <h2>Head</h2>
+        <p><span class="path">take_shot</span> reads the height of the hit. At 1 m or more it is a head shot: the helmet goes first, then 3 damage. Soldiers on their own aim at the body.</p>
         <h2>Blast</h2>
-        <p>A shell can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. Soldiers on either side take 2. Enemy workers take 2. An enemy humvee takes 12, all its hp.</p>
+        <p>A rocket can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. Soldiers on foot on either side take 2. Enemy workers take 2. An enemy humvee takes 8 of its 12 hp.</p>
       </aside>
     </div>
     <footer>
