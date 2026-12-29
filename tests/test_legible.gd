@@ -10,15 +10,25 @@ func _run() -> void:
 	_check(rig != null and rig.position.y >= 12.0, "camera is high enough to read the board")
 	await _ticks(20)
 	await _check_view()
-	_check(_has_tag("YOUR BASE") or _has_tag("ENEMY BASE"), "bases are labeled")
-	_check(_has_tag_prefix("HEART"), "hearts are labeled")
-	_check(_has_tag_prefix("SOLDIER"), "soldiers are labeled")
-	_check(_has_tag_prefix("METAL"), "deposits are labeled")
-	_check(_has_tag("OIL"), "oil river is labeled")
-	_check(_has_tag_prefix("FORGE") and _has_tag_prefix("STILL"), "machines are labeled")
-	_check(_has_tag_prefix("DOME"), "domes are labeled")
-	var menu := current_scene.get_node_or_null("Menu")
-	_check(menu != null and str(menu.get("_help").text) != "", "play help is on screen")
+	await _ticks(4)
+	var marks := current_scene.get_node("MarkLayer/Marks")
+	_check("YOUR BASE" in marks.shown and "ENEMY BASE" in marks.shown, "both bases are named from the seat")
+	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Metal")), "deposits show their metal")
+	rig.look_at_table(Vector3(Rules.BASE_X, 0.0, 0.0))
+	await process_frame
+	rig.zoom(100.0, root.get_visible_rect().size * 0.5)
+	await _ticks(60)
+	for start: String in ["Heart", "Forge", "Still", "Dome", "Soldier"]:
+		_check(marks.shown.any(func(text: String) -> bool: return text.begins_with(start)), "%s is named up close" % start)
+	var hud := current_scene.get_node("Hud")
+	_check(str(hud._help.text) != "" and str(hud._bank.text).begins_with("Metal"), "help and the bank are on screen")
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(844, 390)]:
+		root.size = size
+		for i in 4:
+			await process_frame
+		for panel: Control in [hud._top, hud._bottom, hud._strip]:
+			_check(root.get_visible_rect().encloses(panel.get_global_rect()), "%s fits in %s" % [panel.name, size])
+		_check(not hud._strip.get_global_rect().intersects(hud._bottom.get_global_rect()), "the panels do not overlap in %s" % size)
 	_finish("LEGIBLE")
 
 
@@ -28,10 +38,23 @@ func _check_view() -> void:
 	_check(table.size.y < 2.0 and table.size.x > 20.0 and table.size.z > 10.0, "table lies flat")
 	_check(absf(table.end.y) < 0.01, "table top is at y 0")
 	_check(absf(glass.position.y) < 0.01 and glass.end.y > 4.0, "glass stands on the table")
-	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, OilRiver, Building, BoardTree, Trench, Mortar]:
+	for piece: Script in [Soldier, Machine, Heart, Dome, Deposit, Building, Mlrs]:
 		for node: Node3D in Simulated.find_all(piece):
 			var box := _box(node)
 			_check(box.position.y > -0.1 and box.end.y > 0.05, "%s stands on the table" % node.name)
+	for trench: Trench in Simulated.find_all(Trench):
+		var pit := _box(trench.get_node("Model"))
+		_check(pit.position.y < -Rules.TRENCH_HALF.y and pit.position.y > table.position.y and pit.end.y < 0.35, "a trench is dug into the ground")
+	for river: OilRiver in Simulated.find_all(OilRiver):
+		var bed := _box(river)
+		_check(bed.position.y < -0.7 and bed.position.y >= table.position.y and bed.end.y < 0.1, "the river lies in the ground")
+		_check(bed.size.x > 30.0 and bed.end.x < Rules.RIVER_REACH + 1.0 and bed.size.z >= Rules.TABLE_HZ * 2.0 - 0.1, "the river winds from edge to edge")
+	for heart: Heart in Simulated.find_all(Heart):
+		var panes := heart.get_node("GlassBox").find_children("*", "MeshInstance3D", true, false)
+		if heart.get_node("GlassBox") is MeshInstance3D:
+			panes.append(heart.get_node("GlassBox"))
+		_check(not panes.is_empty() and panes.all(func(pane: MeshInstance3D) -> bool: return pane.material_override is ShaderMaterial), "the heart's case is shaded as glass")
+		_check(_box(heart.get_node("GlassBox")).grow(-0.05).encloses(_box(heart.get_node("Model"))), "the heart fits inside its glass")
 	var cam := root.get_camera_3d()
 	var down := -cam.global_basis.z
 	_check(cam.global_position.y > glass.end.y and down.y < -0.6, "camera looks down from above the glass")
@@ -41,6 +64,7 @@ func _check_view() -> void:
 	var mine := Vector3(Rules.BASE_X, 0, 0)
 	_check(screen.has_point(cam.unproject_position(mine)), "own base is on screen at rest")
 	_check(cam.unproject_position(mine).x < cam.unproject_position(-mine).x, "own base is on the left")
+	_check_body(cam, screen)
 	_check(table.size.x > 80.0 * 1.2, "the table is a battlefield: over 80 soldiers long")
 	var rig := current_scene.get_node("MacroRig")
 	rig.call("_turn_head", -0.35, 0.0)
@@ -52,6 +76,48 @@ func _check_view() -> void:
 	await process_frame
 	var opponent := FocusHead.seat(1)
 	_check(not cam.is_position_behind(opponent) and screen.has_point(cam.unproject_position(opponent)), "looking up shows the opponent's seat")
+	rig.look_at_table(Vector3.ZERO)
+
+
+# The body hangs under the head, out of the resting view, and its cable joins the heart to the chest.
+func _check_body(cam: Camera3D, screen: Rect2) -> void:
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot != me.slot:
+			continue
+		var heart: Heart = null
+		for other: Heart in Simulated.find_all(Heart):
+			if other.slot == me.slot:
+				heart = other
+		var chest := head.global_position + Vector3(18.0 if me.slot == 0 else -18.0, -109.0, 19.0 if me.slot == 0 else -19.0)
+		var to_heart := INF
+		var to_chest := INF
+		var shown := 0
+		for at in _points(head.get_node("Body/HeartCable")):
+			to_heart = minf(to_heart, at.distance_to(heart.global_position + Vector3(0.0, 28.0, 0.0)))
+			to_chest = minf(to_chest, at.distance_to(chest))
+			shown += 1 if not cam.is_position_behind(at) and screen.has_point(cam.unproject_position(at)) else 0
+		_check(to_heart < 8.0 and to_chest < 14.0, "a cable joins your heart to the left of your chest")
+		_check(shown > 0, "you see your own cable leave the heart")
+		# On a person, a heart is about 9 cm tall and the eyes are at 1.67 m, 0.67 m over this table.
+		var tall_heart := _box(heart.get_node("Model")).size.y / head.global_position.y * 0.67
+		_check(tall_heart > 0.07 and tall_heart < 0.12, "the heart is the size of the player's own")
+		var low := INF
+		for at in _points(head.get_node("Body/Model")):
+			low = minf(low, at.y)
+		# On a person, the stomach is a bit over half way up.
+		var tall := head.global_position.y + Rules.HEAD_HALF - low
+		_check(-low / tall > 0.5 and -low / tall < 0.62, "the table is at the player's stomach")
+		var hidden := true
+		for at in _points(head.get_node("Body/Model")):
+			hidden = hidden and (cam.is_position_behind(at) or not screen.has_point(cam.unproject_position(at)))
+		_check(hidden, "your own body stays out of the resting view")
+
+
+func _points(node: Node) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for mesh: MeshInstance3D in ([node] if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false)):
+		out.append_array(mesh.global_transform * mesh.mesh.get_faces())
+	return out
 
 
 func _hits_lid(from: Vector3, dir: Vector3, height: float) -> bool:
@@ -75,23 +141,3 @@ func _box(node: Node3D) -> AABB:
 		out = box if out.size == Vector3.ZERO else out.merge(box)
 	return out
 
-
-func _has_tag(text: String) -> bool:
-	return _find_tag(current_scene, text, false)
-
-
-func _has_tag_prefix(prefix: String) -> bool:
-	return _find_tag(current_scene, prefix, true)
-
-
-func _find_tag(node: Node, text: String, prefix: bool) -> bool:
-	if node is Label3D:
-		var label := (node as Label3D).text
-		if prefix and label.begins_with(text):
-			return true
-		if not prefix and label == text:
-			return true
-	for child in node.get_children():
-		if _find_tag(child, text, prefix):
-			return true
-	return false

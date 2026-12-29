@@ -13,16 +13,35 @@ func _run() -> void:
 	pad.visible = true
 	await process_frame
 	await process_frame
-	_tap(pad._buttons["bridge"].get_global_rect().get_center())
+	var hud := current_scene.get_node("Hud")
+	_tap((hud._build["B"] as Button).get_global_rect().get_center())
 	await _ticks(4)
-	_check(pad.held["bridge"] and Simulated.find_all(Bridge).is_empty(), "Bridge waits for a spot")
+	_check(orders.placing == "B" and Simulated.find_all(Bridge).is_empty(), "Bridge waits for a spot")
 	_tap(root.get_camera_3d().unproject_position(Vector3(0.0, 0.0, 10.0)))
 	await _ticks(12)
-	_check(me.mode == Commander.Mode.TABLE and Simulated.find_all(Bridge).size() == 1 and not pad.held["bridge"], "the next tap plans a bridge there")
-	_tap(root.get_camera_3d().unproject_position(soldier.global_position + Vector3(0.0, 0.6, 0.0)))
+	_check(Simulated.find_all(Bridge).size() == 1 and orders.placing == "", "the next tap plans a bridge there")
+	_tap(root.get_camera_3d().unproject_position(soldier.global_position))
+	await _ticks(6)
+	_check(orders.selected == [soldier] and me.mode == Commander.Mode.TABLE, "tapping a soldier selects it")
+	_tap(root.get_camera_3d().unproject_position(soldier.global_position + Vector3(-40.0, 0.0, 20.0)))
+	await _ticks(12)
+	_check(soldier.duty == Soldier.Duty.MOVE, "tapping the ground sends it there")
+	var fov := root.get_camera_3d().fov
+	_touch(Vector2(500, 300), true, 0)
+	_touch(Vector2(700, 300), true, 1)
+	var spread := InputEventScreenDrag.new()
+	spread.index = 1
+	spread.position = Vector2(900, 300)
+	Input.parse_input_event(spread)
+	Input.flush_buffered_events()
+	_touch(Vector2(500, 300), false, 0)
+	_touch(Vector2(900, 300), false, 1)
+	await _ticks(60)
+	_check(root.get_camera_3d().fov < fov * 0.6, "spreading two fingers zooms in")
+	_tap((hud._picks["possess"] as Button).get_global_rect().get_center())
 	await _ticks(12)
 	await _land()
-	_check(me.mode == Commander.Mode.POSSESSED and me.possessed == soldier, "tapping a soldier possesses it")
+	_check(me.mode == Commander.Mode.POSSESSED and me.possessed == soldier, "Possess steps into the selected soldier")
 	if me.mode != Commander.Mode.POSSESSED:
 		quit(1)
 		return
@@ -53,7 +72,7 @@ func _run() -> void:
 	await process_frame
 	_check(absf(float(rig.get("_pitch")) - pitch) < 0.2, "a wild drag reading does not slam the aim up or down")
 	_touch(Vector2(900, 310), false)
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 12.0, 0.05, 12.0)])
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 28.0, 0.05, 16.0)])
 	await _ticks(6)
 	var heart := _enemy_heart()
 	_look_at(heart.global_position + Vector3(0.0, 1.6, 0.0))
@@ -79,7 +98,7 @@ func _run() -> void:
 	_check(heart.glass_hp == before and heart.hp == heart_hp, "letting go of Fire stops the shooting")
 	# A finger that slid onto the menu before lifting still lets go.
 	_touch(on_fire, true, 1)
-	_touch(current_scene.get_node("Menu")._settings.get_global_rect().get_center(), false, 1)
+	_touch(current_scene.get_node("Hud")._menu_button.get_global_rect().get_center(), false, 1)
 	_check(not pad.held["fire"], "a finger lifted over the menu lets go of Fire")
 	_touch(on_stick, false)
 	_check(not pad._buttons.has("leave"), "there is no Leave button")

@@ -52,14 +52,6 @@ func _process(_delta: float) -> void:
 			glow = commander.possessed.possessed_by != 0
 			owner = commander.possessed.possessed_by
 			reload = commander.possessed.gun_wait
-	var weather := Rules.Weather.CLEAR
-	var weather_left := 0.0
-	var rain_slow := 1.0
-	for rules: Rules in Simulated.find_all(Rules):
-		weather = rules.weather
-		weather_left = rules.weather_left
-		if weather == Rules.Weather.RAIN:
-			rain_slow = Rules.RAIN_SLOW
 	var lines: PackedStringArray = []
 	lines.append("tick %d" % Match.tick)
 	lines.append("player %d" % player)
@@ -76,7 +68,7 @@ func _process(_delta: float) -> void:
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		for slot in director.gen_left.keys():
 			lines.append("gen s%d t %.1f solid_only %s" % [slot, director.gen_left[slot], str(director.solid_only.get(slot, false))])
-			lines.append("bank s%d metal %d oil %d fuel %d queue %s haul %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, "")), director.haul_order(slot)])
+			lines.append("bank s%d metal %d oil %d fuel %d queue %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, ""))])
 	for pile: Pickup in Simulated.find_all(Pickup):
 		lines.append("drop metal %d oil %d at %.1f %.1f" % [pile.metal, pile.oil, pile.position.x, pile.position.z])
 	for bridge: Bridge in Simulated.find_all(Bridge):
@@ -87,22 +79,20 @@ func _process(_delta: float) -> void:
 		lines.append("heart s%d hp %d glass %d" % [heart.slot, heart.hp, heart.glass_hp])
 	for dome: Dome in Simulated.find_all(Dome):
 		lines.append("dome s%d ammo %d intercepts %d" % [dome.slot, dome.ammo, dome.intercepts])
-	for mortar: Mortar in Simulated.find_all(Mortar):
-		var aiming := "no"
-		for commander: Commander in Simulated.find_all(Commander):
-			if commander.slot == mortar.slot and commander.aiming:
-				aiming = "yes"
-		lines.append("mortar s%d metal %d/%d hp %d wait %.1f crew %s aim %s %.1f %.1f aiming %s" % [mortar.slot, mortar.metal, Rules.MORTAR_COST, mortar.hp, mortar.wait, "yes" if mortar.crewed() else "no", "yes" if mortar.aimed else "no", mortar.aim.x, mortar.aim.z, aiming])
-	lines.append("buildings %d trees %d trenches %d shells %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Shell).size()])
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		lines.append(Mlrs.State.find_key(mlrs.state) + " MLRS s%d metal %d/%d hp %d wait %.1f crew %s aim %s %.1f %.1f" % [mlrs.slot, mlrs.metal, Rules.MLRS_COST, mlrs.hp, mlrs.wait, "yes" if mlrs.driver != null else "no", "yes" if mlrs.aimed else "no", mlrs.aim.x, mlrs.aim.z])
+	lines.append("buildings %d trees %d trenches %d rockets %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Rocket).size()])
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		lines.append("soldier s%d %s hp %d" % [soldier.team_slot, Soldier.Duty.find_key(soldier.duty), soldier.hp])
 	for worker: Worker in Simulated.find_all(Worker):
-		lines.append("worker s%d %s carry %d" % [worker.team_slot, Worker.Job.find_key(worker.job), worker.carry_metal])
+		lines.append("worker s%d task %s %s carry %d" % [worker.team_slot, worker.task, Worker.Job.find_key(worker.job), worker.carry_metal])
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		lines.append("humvee s%d hp %d %s driver %s at %.1f %.1f" % [humvee.slot, humvee.hp, Humvee.Duty.find_key(humvee.duty), "yes" if humvee.driver != null else "no", humvee.position.x, humvee.position.z])
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		lines.append("head s%d aim %.1f %.1f" % [head.slot, head.aim.x, head.aim.z])
-	lines.append("weather %s left %.1f move x%.2f" % [Rules.Weather.find_key(weather), weather_left, rain_slow])
+	for air: Air in Simulated.find_all(Air):
+		if not air.warm.is_empty():
+			lines.append("air hour %.0f ponds %.0f of %.0f lamp %.0f high" % [fmod(air.hour, Air.DAY), air.ponds(), Air.WATER, air.lamp().y])
 	if AuthFlag.on():
 		lines.append("auth %s %s" % [AuthMe.email if AuthMe.logged_in() else "none", "in" if AuthMe.logged_in() else "out"])
 	else:

@@ -1,2 +1,0 @@
-# Base mortar. A short tube on a block. Z-up meters.
-mortar = add(box(2.2, 2.2, 1.2, at=(0, 0, 0.6)), cyl(0.35, 1.6, at=(0, 0, 1.6)))

@@ -1,0 +1,6 @@
+# Worker's construction helmet: round dome, full brim, peak along +Y, and a ridge over the top. Z-up meters.
+_dome = revolve([(0, 1.1), (0.36, 1.1), (0.35, 1.22), (0.28, 1.36), (0.15, 1.44), (0, 1.46)], segs=10)
+_brim = cyl(0.43, 0.04, segs=10, at=(0, 0, 1.12))
+_peak = box(0.44, 0.2, 0.04, at=(0, 0.42, 1.12))
+_ridge = revolve([(0, 1.12), (0.4, 1.12), (0.39, 1.24), (0.32, 1.4), (0.17, 1.49), (0, 1.51)], segs=10) | intersect(box(0.12, 1, 1, at=(0, 0, 1.4)))
+hard_hat = _dome | add(_brim) | add(_peak) | add(_ridge) | scale(0.72, 0.72, 1)

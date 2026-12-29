@@ -58,7 +58,7 @@ func _run() -> void:
 	await _press(KEY_F)
 	await _ticks(6)
 	_check(int(me.get("carry_metal")) == 1 and int(me.get("carry_oil")) == 1, "the next soldier can gather again")
-	Simulated.send_command(director.debug_teleport, [soldier, me.call("base_position")])
+	Simulated.send_command(director.debug_teleport, [soldier, me.call("base_position") + Vector3(-26.0 * signf(me.call("base_position").x), 0.0, 0.0)])
 	await _ticks(2)
 	await _press(KEY_R)
 	await _ticks(8)

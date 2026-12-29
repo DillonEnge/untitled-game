@@ -17,9 +17,9 @@
         <h2>Test</h2>
         <p>Sight is a box test, not a physics ray. <span class="path">clear_line</span> is true when <span class="path">blocker</span> returns empty.</p>
         <h2>Order</h2>
-        <p>Buildings, then trees, then built trenches. Weather clouds come after that.</p>
-        <h2>Fog</h2>
-        <p>A line that starts at or below the fog cloud top skips fog clouds. A table camera above them does not.</p>
+        <p>Buildings, then hearts and trees, then the ground, for a target down in a trench: the line must enter through the opening. Cloud and fog come last. <span class="path">Soldier.seen_at</span> is higher just after a shot.</p>
+        <h2>Air</h2>
+        <p><span class="path">Air.depth</span> samples the line about every 3 m under the lid and adds up the sight lost. A loss of 2 hides. The cloud shader uses the same numbers, so what looks solid is what blocks. <span class="path">Air.cover</span> is the same sum for one cell, and shades the small map.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 760 440" role="img" aria-label="Sight blocker order and collision layers">
@@ -27,16 +27,16 @@
           <text x="200" y="64" text-anchor="middle" font-size="18">blocker</text>
           <text x="200" y="110" text-anchor="middle" font-size="15">1 building walls and roof</text>
           <text x="200" y="142" text-anchor="middle" font-size="15">2 tree box</text>
-          <text x="200" y="174" text-anchor="middle" font-size="15">3 built trench box</text>
-          <text x="200" y="206" text-anchor="middle" font-size="15">4 rain or fog cloud</text>
-          <text x="200" y="290" text-anchor="middle" font-size="14">clear weather stops after trenches</text>
+          <text x="200" y="174" text-anchor="middle" font-size="15">3 trench opening</text>
+          <text x="200" y="206" text-anchor="middle" font-size="15">4 cloud and fog on the line</text>
+          <text x="200" y="290" text-anchor="middle" font-size="14">air counts only under the 60 m lid</text>
           <text x="200" y="318" text-anchor="middle" font-size="14">door and viewports do not block</text>
-          <text x="200" y="346" text-anchor="middle" font-size="14">soldier fog sight 16 m</text>
+          <text x="200" y="346" text-anchor="middle" font-size="14">sight in fog: 10 m ÷ its density</text>
           <rect x="400" y="30" width="320" height="380" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
           <text x="560" y="64" text-anchor="middle" font-size="18">collision</text>
           <text x="560" y="110" text-anchor="middle" font-size="15">layer 1 blocks walking</text>
-          <text x="560" y="142" text-anchor="middle" font-size="14">buildings, trees, built trenches</text>
-          <text x="560" y="170" text-anchor="middle" font-size="14">built mortar</text>
+          <text x="560" y="142" text-anchor="middle" font-size="14">buildings, trees, trench rims</text>
+          <text x="560" y="170" text-anchor="middle" font-size="14">built MLRS</text>
           <text x="560" y="214" text-anchor="middle" font-size="15">layer 2 stops shots</text>
           <text x="560" y="246" text-anchor="middle" font-size="14">heart, machine, deposit</text>
           <text x="560" y="274" text-anchor="middle" font-size="14">dome, bridge, pipe</text>
@@ -48,9 +48,9 @@
         <h2>Table</h2>
         <p>Board view hides an enemy soldier when the camera line is blocked. Own soldiers stay marked.</p>
         <h2>Leave</h2>
-        <p>Leaving needs a clear line from the soldier eye to the seat, and weather other than fog.</p>
+        <p>Leaving needs a clear line from the soldier eye to the seat. Thick fog blocks it.</p>
         <h2>Debug</h2>
-        <p>F3 draws a green line when the camera can see a soldier, and a red line when something blocks it.</p>
+        <p>F3 draws a green line when the camera can see a soldier, and a red line when something blocks it. A red cross marks ground that cloud or fog hides.</p>
       </aside>
     </div>
     <footer>

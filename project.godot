@@ -20,6 +20,9 @@ Purr="*res://addons/purr/runtime/purr_runner.gd"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+lights_and_shadows/positional_shadow/atlas_size.mobile=4096
+lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=1
+lights_and_shadows/positional_shadow/atlas_16_bits=false
 textures/vram_compression/import_etc2_astc=true
 
 [editor_plugins]

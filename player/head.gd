@@ -1,8 +1,15 @@
 class_name FocusHead
 extends SimulatedIdentity
 
+enum Emote { NONE, NOD, SHAKE, LAUGH }
+
 var slot := 0
 var aim := Vector3.ZERO
+var ping_at := Vector3.ZERO
+var ping_left := 0.0
+# One of Emote.
+var emote := 0
+var emote_left := 0.0
 
 
 # Slot 0's base is at +X, so it sits at -Z to have that base on the left.

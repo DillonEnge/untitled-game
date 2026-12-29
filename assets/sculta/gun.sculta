@@ -1,2 +1,14 @@
-# Soldier's gun, held at the right side and pointing forward. Z-up meters.
-gun = box(0.07, 0.6, 0.09, at=(0.26, 0.5, 0.88))
+# Soldier's rifle, held at the right side and pointing forward along +Y. The muzzle is at y 0.8. Z-up meters.
+_body = box(0.05, 0.26, 0.075, at=(0.26, 0.31, 0.885))
+_guard = cyl(0.036, 0.2, segs=6, axis=y, at=(0.26, 0.53, 0.89))
+_tube = box(0.03, 0.12, 0.04, at=(0.26, 0.13, 0.895))
+_butt = extrude2d([(0.0, 0.93), (0.09, 0.92), (0.09, 0.87), (0.0, 0.81)], 0.24, 0.28, plane="yz")
+_grip = box(0.036, 0.05, 0.11) | rot(-18, 0, 0) | move(0.26, 0.225, 0.81)
+_mag = box(0.034, 0.065, 0.15) | rot(14, 0, 0) | move(0.26, 0.37, 0.79)
+_rail = box(0.022, 0.24, 0.02, at=(0.26, 0.33, 0.93))
+gun = _body | add(_guard) | add(_tube) | add(_butt) | add(_grip) | add(_mag) | add(_rail)
+_barrel = cyl(0.013, 0.16, segs=6, axis=y, at=(0.26, 0.69, 0.89))
+_brake = cyl(0.022, 0.05, segs=6, axis=y, at=(0.26, 0.775, 0.89))
+_post = box(0.008, 0.02, 0.05, at=(0.26, 0.6, 0.945))
+_optic = cyl(0.024, 0.09, segs=6, axis=y, at=(0.26, 0.32, 0.962))
+steel = _barrel | add(_brake) | add(_post) | add(_optic)

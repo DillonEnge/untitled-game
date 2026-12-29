@@ -28,6 +28,9 @@ func _process(_delta: float) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
+	# Over the clouds.
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = 2
 	im.surface_begin(Mesh.PRIMITIVE_LINES, mat)
 	_box(im, Vector3.ZERO, Vector3(Rules.TABLE_HX, 0.02, Rules.TABLE_HZ))
 	_box(im, Vector3(0.0, Rules.GLASS_H * 0.5, 0.0), Vector3(Rules.TABLE_HX + 0.4, Rules.GLASS_H * 0.5, Rules.TABLE_HZ + 0.4))
@@ -43,10 +46,19 @@ func _process(_delta: float) -> void:
 		for soldier: Soldier in Simulated.find_all(Soldier):
 			var to := soldier.global_position + Vector3(0.0, 0.6, 0.0)
 			var blocked := rules.blocker(cam.global_position, to)
-			if rules.weather == Rules.Weather.FOG and cam.global_position.distance_to(soldier.global_position) > Rules.FOG_SIGHT:
-				blocked = "fog"
 			im.surface_set_color(Color(0.2, 0.9, 0.3) if blocked == "" else Color(0.95, 0.25, 0.2))
 			im.surface_add_vertex(cam.global_position)
 			im.surface_add_vertex(to)
+	# A red cross marks ground that cloud or fog hides from here. It should sit under solid cloud or fog.
+	if cam != null:
+		im.surface_set_color(Color(1.0, 0.1, 0.1))
+		for air: Air in Simulated.find_all(Air):
+			for x in range(-261, 270, 18):
+				for z in range(-135, 144, 18):
+					var at := Vector3(x, 0.6, z)
+					if air.depth(cam.global_position, at) >= Air.HIDES:
+						for arm: Vector3 in [Vector3(2.0, 0.0, 2.0), Vector3(2.0, 0.0, -2.0)]:
+							im.surface_add_vertex(at - arm)
+							im.surface_add_vertex(at + arm)
 	im.surface_end()
 	_mesh.mesh = im

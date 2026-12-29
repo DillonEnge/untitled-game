@@ -15,11 +15,11 @@
     <div class="board">
       <aside class="call">
         <h2>Once</h2>
-        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, clouds, deposits, the river, and both bases.</p>
+        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, deposits, the river, and both bases.</p>
         <h2>Join</h2>
-        <p>A joining player gets the free slot, a commander, a head, empty banks, and two soldiers.</p>
+        <p>A joining player gets the free slot, a commander, a head, empty banks, two soldiers, and a worker.</p>
         <h2>Weather</h2>
-        <p>Clear 45 s, rain 30 s, fog 15 s. <span class="path">change_weather</span> is the only weather write.</p>
+        <p><span class="path">Air</span> steps a water cycle five times a second on a 30 by 16 grid over the whole table. <span class="path">Air.luck</span> is drawn once a match, and the wind and the patches where cloud and fog form follow from it and the hour. No wind blows into the glass. <span class="path">SkyView</span> draws its lamp, light and ponds. <span class="path">AirView</span> draws its clouds, fog and rain. Its shader walks each pixel's line of sight in up to 24 steps and leaves a step early where the air is empty. <span class="path">Air.pour</span> is how hard each cell rains, and <span class="path">Air.charge</span> builds where both cloud and rain are heavy. At 1 it counts up <span class="path">Air.bolts</span>, which <span class="path">Storm</span> shows. <span class="path">Rules.blocker</span> and <span class="path">Rules.pace</span> read it for sight and speed.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 720 460" role="img" aria-label="Order of the match director tick">
@@ -32,10 +32,10 @@
           <text x="360" y="42" text-anchor="middle" font-size="16">ensure_board</text>
           <path d="M360 56 V78" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <rect x="230" y="80" width="260" height="40" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
-          <text x="360" y="106" text-anchor="middle" font-size="16">tick_weather</text>
+          <text x="360" y="106" text-anchor="middle" font-size="16">(Air runs beside this)</text>
           <path d="M360 120 V142" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <rect x="230" y="144" width="260" height="40" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="360" y="170" text-anchor="middle" font-size="16">tick_mortars</text>
+          <text x="360" y="170" text-anchor="middle" font-size="16">tick_mlrs</text>
           <path d="M360 184 V206" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
           <rect x="230" y="208" width="260" height="40" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
           <text x="360" y="234" text-anchor="middle" font-size="16">tick_deaths</text>
@@ -52,7 +52,7 @@
       </div>
       <aside class="call">
         <h2>Requests</h2>
-        <p>Commander flags become store, bridge plan, pipe plan, trench plan, or mortar plan. M on a built mortar starts the aim. A click locks it. A ready mortar fires from tick_mortars.</p>
+        <p>A Commander flag becomes a store. Table orders arrive as commands, one for each unit, and <span class="path">plan_error</span> says why a plan is refused. The preview asks the same function. A ready MLRS fires from tick_mlrs.</p>
         <h2>Deaths</h2>
         <p>A soldier at 0 frees. If a commander held that body, the commander loses it.</p>
         <h2>End</h2>

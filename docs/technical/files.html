@@ -17,9 +17,10 @@
         <h2>Constants</h2>
         <p><span class="path">rules.gd</span> holds the working numbers. Change a table size there and in Sculta and <span class="path">main.tscn</span>.</p>
         <h2>Spawn</h2>
-        <p><span class="path">MatchDirector</span> places the board once, then spawns a commander, a head, and two soldiers when a player joins.</p>
+        <p><span class="path">MatchDirector</span> places the board once, then spawns a commander, a head, two soldiers, and a worker when a player joins.</p>
         <h2>Scene</h2>
-        <p><span class="path">main.tscn</span> instances the table, glass, bases, Rules, MatchDirector, and the local views.</p>
+        <p><span class="path">main.tscn</span> instances the table, glass, bases, Rules, MatchDirector, and the local views. <span class="path">fx.gd</span> plays every sound and flash. Simulated code calls it only inside Simulated.view.</p>
+        <p><span class="path">orders.gd</span> holds the selection and sends orders, and none of it is in the match. <span class="path">hud.gd</span>, <span class="path">minimap.gd</span> and <span class="path">marks.gd</span> only draw. <span class="path">ui.gd</span> is their shared look.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 860 460" role="img" aria-label="Folder map of the match scripts">
@@ -51,8 +52,8 @@
           <text x="430" y="200" text-anchor="middle" font-size="13">match_director</text>
           <text x="430" y="222" text-anchor="middle" font-size="13">board_view</text>
           <text x="430" y="244" text-anchor="middle" font-size="13">building · tree</text>
-          <text x="430" y="266" text-anchor="middle" font-size="13">trench · cloud</text>
-          <text x="430" y="288" text-anchor="middle" font-size="13">weather_view</text>
+          <text x="430" y="266" text-anchor="middle" font-size="13">trench · air</text>
+          <text x="430" y="288" text-anchor="middle" font-size="13">air, sky, storm views</text>
           <text x="430" y="310" text-anchor="middle" font-size="13">glass_view</text>
           <rect x="540" y="140" width="140" height="250" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
           <text x="610" y="168" text-anchor="middle" font-size="16">economy</text>
@@ -63,18 +64,18 @@
           <rect x="700" y="140" width="140" height="250" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
           <text x="770" y="168" text-anchor="middle" font-size="16">combat</text>
           <text x="770" y="210" text-anchor="middle" font-size="13">heart · dome</text>
-          <text x="770" y="234" text-anchor="middle" font-size="13">mortar · shell</text>
+          <text x="770" y="234" text-anchor="middle" font-size="13">MLRS · rocket</text>
           <text x="770" y="258" text-anchor="middle" font-size="13">tracer</text>
           <text x="430" y="430" text-anchor="middle" font-size="14">debug/ holds the F3 overlay · tests/ holds the headless suite</text>
         </svg>
       </div>
       <aside class="call">
         <h2>Seats</h2>
-        <p>Slot 0 base is at +X, 234. Slot 1 is at −X. Each camera sits so that player's base is on the left.</p>
+        <p>Slot 0 base is at +X, 150. Slot 1 is at −X. Each camera sits so that player's base is on the left.</p>
         <h2>Cover</h2>
-        <p>Six buildings, eight trees, four trenches. MatchDirector mirrors them through the middle. Later trenches come from a plan.</p>
+        <p>Six buildings, up to 52 trees, four trenches. MatchDirector mirrors them through the middle, and picks new places for the trees every match. Later trenches come from a plan.</p>
         <h2>Start</h2>
-        <p>Two soldiers a side. No worker, mortar, or planned trench until the forge or a plan makes one.</p>
+        <p>Two soldiers and one worker a side. No MLRS or planned trench until a plan makes one.</p>
       </aside>
     </div>
     <footer>

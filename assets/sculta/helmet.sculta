@@ -1,0 +1,4 @@
+# Soldier's combat helmet. Sits on the 1.2 m body, open at the face, which looks along +Y. Z-up meters.
+_shell = revolve([(0, 1.02), (0.41, 1.02), (0.37, 1.1), (0.36, 1.24), (0.29, 1.38), (0.16, 1.46), (0, 1.48)], segs=8) | rot(0, 0, 22.5)
+_brim = box(0.44, 0.14, 0.04, at=(0, 0.38, 1.15))
+helmet = _shell | cut(box(0.5, 0.4, 0.2, at=(0, 0.42, 1.03))) | add(_brim) | scale(0.72, 0.72, 1)

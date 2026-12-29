@@ -4,6 +4,7 @@ extends SceneTree
 var failed := false
 var me: Commander
 var director: MatchDirector
+var orders: Orders
 
 
 func _initialize() -> void:
@@ -26,6 +27,7 @@ func _boot() -> bool:
 		await process_frame
 	me = Simulated.find_all(Commander)[0]
 	director = Simulated.find_all(MatchDirector)[0]
+	orders = current_scene.get_node("Orders")
 	# Clicks need a real screen size, and a headless window starts tiny.
 	root.size = Vector2i(1280, 720)
 	await process_frame
@@ -83,9 +85,9 @@ func _press(key: Key) -> void:
 	await _ticks(6)
 
 
-func _mouse(pressed: bool) -> void:
+func _mouse(pressed: bool, which := MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = which
 	event.pressed = pressed
 	event.position = root.get_mouse_position()
 	event.global_position = event.position
@@ -132,22 +134,66 @@ func _possess(soldier: Soldier) -> void:
 	await _press(KEY_Q if me.mode == Commander.Mode.POSSESSED else KEY_E)
 
 
-# Selects a soldier, then clicks the ground, enemy, mortar or humvee it is sent to.
+# Selects a soldier, then right-clicks the ground, enemy, MLRS or humvee it is sent to.
 func _send(soldier: Soldier, at: Vector3) -> void:
 	await _click(soldier.global_position)
+	await _order(at)
+
+
+func _order(at: Vector3) -> void:
+	_point_at(at)
+	await _ticks(2)
+	_mouse(true, MOUSE_BUTTON_RIGHT)
+	await _ticks(6)
+	_mouse(false, MOUSE_BUTTON_RIGHT)
+	await _ticks(6)
+
+
+# The key picks what to place, and a click places it. A refused place is put away again.
+func _place(key: Key, at: Vector3) -> void:
+	await _press(key)
 	await _click(at)
+	orders.placing = ""
+
+
+# Plans trenches by clicks, from the first spot past each of the others.
+func _trenches(spots: Array[Vector3]) -> void:
+	await _press(KEY_T)
+	for spot in spots:
+		await _click(spot)
+	orders.placing = ""
+	await _ticks(4)
 
 
 func _drive(humvee: Humvee, at: Vector3) -> void:
-	# A second click on a selected humvee makes the driver leave.
-	if me.selected_ride != humvee:
-		await _click(humvee.global_position)
-	await _click(at)
+	await _click(humvee.global_position)
+	await _order(at)
 
 
 func _teleport(soldier: Soldier, at: Vector3) -> void:
 	Simulated.send_command(director.debug_teleport, [soldier, at])
 	await _ticks(8)
+
+
+# Removes every worker, for tests that count workers or need a bank nobody else fills.
+func _dismiss_workers() -> void:
+	Simulated.send_command(director.debug_kill_workers, [])
+	await _ticks(4)
+	_check(Simulated.find_all(Worker).is_empty(), "no worker is on the table")
+
+
+# This side's first worker.
+func _own_worker() -> Worker:
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot == me.slot and worker.hp > 0:
+			return worker
+	return null
+
+
+# Sends this side's worker to build its plan of this kind.
+func _put_to_build(kind: String) -> void:
+	Simulated.send_command(me.send_build, [_own_worker(), kind])
+	await _ticks(4)
 
 
 # This side's first soldier, or the first one that is not the given one.
@@ -163,3 +209,10 @@ func _enemy_heart() -> Heart:
 		if heart.slot != me.slot:
 			return heart
 	return null
+
+
+func _until(done: Callable, seconds: float) -> void:
+	var end := Match.time + seconds
+	var deadline := Time.get_ticks_msec() + 60000
+	while not done.call() and Match.time < end and Time.get_ticks_msec() < deadline:
+		await process_frame

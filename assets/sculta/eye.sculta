@@ -1,0 +1,4 @@
+# One eye of the player's head, around its own middle so it can roll. It looks along +Y. Z-up meters.
+white = sphere(6.2, segs=12, rings=8)
+iris = sphere(6.4, segs=12, rings=8) | intersect(cyl(3.1, 8, segs=10, axis=y, at=(0, 5, 0)))
+pupil = sphere(6.6, segs=12, rings=8) | intersect(cyl(1.5, 8, segs=8, axis=y, at=(0, 5, 0)))

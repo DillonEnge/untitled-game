@@ -1,0 +1,4 @@
+# A shell hole, one meter in radius, seen from above: burned ground in a ring of thrown earth. The view scales it.
+# The table is flat for units, so the ring stays low enough to hide only a boot. Z-up meters.
+char = cyl(0.76, 0.03, segs=9, at=(0, 0, 0))
+earth = revolve([(0, -0.02), (1.28, -0.02), (0.94, 0.058), (0.8, 0.052), (0.62, 0.005), (0, 0.005)], segs=9) | cut(cyl(0.7, 1, segs=9))

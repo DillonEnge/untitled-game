@@ -1,0 +1,48 @@
+# The match hall: a championship stage, built at the players' scale of 300 to one human meter.
+# The board's top is at 0, the stage at -300, the seats' floor at -480. The players stand at +Y and -Y, the audience sits at +X and -X.
+# Every part keeps the color hall_view.gd has for its name. Z-up meters.
+
+# The table under the board: a rim as wide as a hand, an apron, and four turned legs.
+_leg = cone(17, 26, 266, segs=8)
+_table = box(624, 364, 18, at=(0, 0, -10.2)) | add(box(560, 300, 30, at=(0, 0, -32)))
+_legs = [_leg | move(x, y, -165) for (x, y) in [(-250, -120), (250, -120), (-250, 120), (250, 120)]]
+# Posts that carry the lamp's rail down to the stage.
+_posts = [box(8, 8, 300, at=(x, 0, -150)) for x in [-360, 360]]
+# Slats across the backdrop behind each player, a low panel round the hall, and the arbiter's desk.
+_slats = [box(26, 30, 960, at=(x * 74, y, 180)) for x in range(-13, 14) for y in [-972, 972]]
+_low = [box(5160, 30, 420, at=(0, y, -270)) for y in [-1585, 1585]] + [box(30, 3200, 420, at=(x, 0, -270)) for x in [-2585, 2585]]
+_desk = box(120, 420, 16, at=(-700, 0, -82)) | add(box(12, 400, 212, at=(-650, 0, -192)))
+walnut = _table | add(_legs) | add(_posts) | add(_slats) | add(_low) | add(_desk)
+
+# Thin lines of brass: an inlay in the rim, the carpet's border, the caps of the panels, and the rope posts.
+_inlay = box(598, 338, 1.4, at=(0, 0, -0.9)) | cut(box(592, 332, 6, at=(0, 0, -0.9)))
+_border = box(1400, 1120, 5, at=(0, 0, -297)) | cut(box(1376, 1096, 20, at=(0, 0, -297)))
+_caps = [box(2060, 40, 14, at=(0, y, 668)) for y in [-972, 972]]
+_ropeposts = [cyl(7, 270, segs=8, at=(x, y, -165)) | add(sphere(13, segs=8, at=(x, y, -26))) | add(cyl(34, 10, segs=10, at=(x, y, -296))) for x in [-1180, 1180] for y in [-750, -450, -150, 150, 450, 750]]
+_bell = cone(16, 5, 16, segs=8, at=(-690, 110, -66))
+brass = _inlay | add(_border) | add(_caps) | add(_ropeposts) | add(_bell)
+
+carpet = box(1390, 1110, 6, at=(0, 0, -298)) | add([tube([(x, y, -45), (x, y + 75, -92), (x, y + 150, -106), (x, y + 225, -92), (x, y + 300, -45)], r=8) for x in [-1180, 1180] for y in [-750, -450, -150, 150, 450]])
+stage = box(2600, 2060, 60, at=(0, 0, -332)) | add(box(2720, 2180, 60, at=(0, 0, -392))) | add(box(2840, 2300, 60, at=(0, 0, -452)))
+
+# Walls and seat rows.
+panel = union([box(2040, 40, 1000, at=(0, y, 180)) for y in [-1010, 1010]])
+ivory = union([box(90, 40, 2000, at=(x, y, 480)) for x in [-2100, -1400, 1400, 2100] for y in [-1580, 1580]] + [box(40, 90, 2000, at=(x, y, 480)) for x in [-2580, 2580] for y in [-1200, -400, 400, 1200]])
+# The boards behind the titles, which hall_view.gd letters.
+board = union([box(1120, 20, 190, at=(0, y, 535)) for y in [-952, 952]] + [box(20, 760, 170, at=(x, 0, 620)) for x in [-2575, 2575]])
+navy = union([box(5200, 40, 2000, at=(0, y, 510)) for y in [-1610, 1610]] + [box(40, 3260, 2000, at=(x, 0, 510)) for x in [-2610, 2610]] + [box(5260, 3300, 40, at=(0, 0, 1520))])
+floor = box(5260, 3300, 40, at=(0, 0, -502)) | add([box(260 * (4 - i), 2700, 80, at=(s * (2470 - 130 * (4 - i)), 0, -442 + 80 * i)) for i in range(4) for s in [-1, 1]])
+
+# Light panels in the ceiling, and the lamp on the arbiter's desk.
+light = union([box(1500, 90, 16, at=(0, y, 1490)) for y in [-420, 0, 420]] + [box(90, 1900, 16, at=(x, 0, 1490)) for x in [-1700, 1700]])
+
+# A banner in each player's color on both sides of the backdrop behind them. Slot 0 stands at +Y.
+_banner = extrude2d([(-95, 590), (95, 590), (95, 10), (0, -70), (-95, 10)], -6, 6, plane="xz")
+blue = union([_banner | move(x, 945, 0) for x in [-780, 780]]) | add(box(2, 44, 28, at=(296, 163, 62)))
+red = union([_banner | move(x, -945, 0) for x in [-780, 780]]) | add(box(2, 44, 28, at=(296, -163, 62)))
+
+# On the table: a score sheet, a glass of water and a small flag's pole for each player.
+_side = box(34, 24, 0.8, at=(-236, -162, -0.7)) | add(cyl(1.4, 26, segs=6, axis=x, at=(-206, -162, 0.2)))
+_pole = cyl(1.2, 78, segs=6, at=(296, -141, 38)) | add(cyl(8, 3, segs=10, at=(296, -141, 0.2)))
+paper = _side | add(_side | rot(0, 0, 180)) | add(_pole) | add(_pole | mirror(y))
+water = cyl(9, 26, segs=8, at=(206, -164, 12)) | add(cyl(9, 26, segs=8, at=(-206, 164, 12)))

@@ -6,9 +6,10 @@ extends "res://tests/harness.gd"
 func _run() -> void:
 	if not await _boot():
 		return
-	var menu := current_scene.get_node("Menu")
+	await _dismiss_workers()
+	var hud := current_scene.get_node("Hud")
 	var humvee_button: Button = null
-	for node in menu.find_children("*", "Button", true, false):
+	for node in hud.find_children("*", "Button", true, false):
 		if (node as Button).text == "Humvee":
 			humvee_button = node
 	_check(humvee_button != null, "the table shows a Humvee order")
@@ -72,8 +73,7 @@ func _run() -> void:
 	while (humvee.position.x > 0.0) == (me.slot == 0) and Time.get_ticks_msec() < crossed:
 		await process_frame
 	_check((humvee.position.x > 0.0) != (me.slot == 0), "a built bridge lets the humvee cross")
-	await _click(humvee.global_position)
-	await _ticks(8)
+	await _press(KEY_G)
 	_check(humvee.driver == null and soldier.ride == null, "leaving puts the soldier back on the table")
 	_check(soldier.hp > 0, "the driver is still alive after leaving")
 	_finish("HUMVEE")

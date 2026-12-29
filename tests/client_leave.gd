@@ -20,7 +20,7 @@ func _run() -> void:
 				await process_frame
 			# A guest must not reach the debug commands.
 			var director: MatchDirector = Simulated.find_all(MatchDirector)[0]
-			Simulated.send_command(director.debug_set_weather, [2])
+			Simulated.send_command(director.debug_set_hour, [5000.0])
 			var until := Time.get_ticks_msec() + 1000
 			while Time.get_ticks_msec() < until:
 				await process_frame

@@ -1,10 +1,13 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://player/head.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/head.glb" id="2"]
-[ext_resource type="PackedScene" path="res://assets/sculta/head_eyes.glb" id="3"]
-[ext_resource type="PackedScene" path="res://assets/sculta/head_pupils.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/sculta/eye.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/sculta/neck.glb" id="4"]
 [ext_resource type="Script" path="res://player/head_view.gd" id="5"]
+[ext_resource type="PackedScene" path="res://assets/sculta/body.glb" id="6"]
+[ext_resource type="PackedScene" path="res://assets/sculta/cable.glb" id="7"]
+[ext_resource type="Script" path="res://player/body_view.gd" id="8"]
 
 [node name="FocusHead" type="Node3D"]
 script = ExtResource("1")
@@ -14,6 +17,19 @@ script = ExtResource("5")
 
 [node name="Model" parent="View" instance=ExtResource("2")]
 
-[node name="Eyes" parent="View" instance=ExtResource("3")]
+[node name="Eyes" type="Node3D" parent="View"]
 
-[node name="Pupils" parent="View" instance=ExtResource("4")]
+[node name="Left" parent="View/Eyes" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 7.5, -16.6)
+
+[node name="Right" parent="View/Eyes" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.5, 7.5, -16.6)
+
+[node name="Neck" parent="View" instance=ExtResource("4")]
+
+[node name="Body" type="Node3D" parent="."]
+script = ExtResource("8")
+
+[node name="Model" parent="Body" instance=ExtResource("6")]
+
+[node name="HeartCable" parent="Body" instance=ExtResource("7")]

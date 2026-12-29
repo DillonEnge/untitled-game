@@ -1,2 +1,16 @@
-# Low bank. Soldiers hide behind it. The table still looks over it. Z-up meters.
-trench = box(10, 2, 1.5, at=(0, 0, 0.75))
+# A trench dug into the ground, 10 by 2.4 at the top and 0.8 deep: earth walls held by planks, duckboards, a ladder, and one row of sandbags along each side.
+# The ground's shader leaves the opening for it. Rules.TRENCH_HALF and floor_y follow this shape. Z-up meters.
+earth = loft([(-0.92, [(-5.5, -1.95), (5.5, -1.95), (5.5, 1.95), (-5.5, 1.95)]), (-0.1, [(-5.5, -1.95), (5.5, -1.95), (5.5, 1.95), (-5.5, 1.95)]), (0.04, [(-5.3, -1.7), (5.3, -1.7), (5.3, 1.7), (-5.3, 1.7)])]) | cut(loft([(-0.86, [(-4.1, -0.75), (4.1, -0.75), (4.1, 0.75), (-4.1, 0.75)]), (0.05, [(-5, -1.2), (5, -1.2), (5, 1.2), (-5, 1.2)])]))
+_board = box(8.5, 0.07, 0.2)
+_post = box(0.14, 0.12, 1.05)
+_wall = union([_board | rot(-27, 0, 0) | move(0.04 * i, 0.78 + 0.14 * i, -0.7 + 0.27 * i) for i in range(3)]) | add([_post | rot(-27, 0, 0) | move(x, 0.88, -0.4) for x in [-3.9, -2, 0.1, 2.1, 3.9]])
+_slats = [box(0.3, 1.1, 0.05, at=(-3.8 + i * 0.4, 0, -0.81)) for i in range(20)]
+_runner = box(8, 0.08, 0.05, at=(0, 0.35, -0.85))
+plank = _wall | add(_wall | mirror(y)) | add(_slats) | add(_runner) | add(_runner | mirror(y))
+_bag = loft([(0, [(-0.7, -0.24), (0.7, -0.24), (0.7, 0.24), (-0.7, 0.24)]), (0.13, [(-0.76, -0.31), (0.76, -0.31), (0.76, 0.31), (-0.76, 0.31)]), (0.26, [(-0.62, -0.2), (0.62, -0.2), (0.62, 0.2), (-0.62, 0.2)])])
+_row = union([_bag | rot(0, 0, 4 * (i % 2) - 2) | move(-3.9 + i * 1.56, 1.52, 0.02) for i in range(6)])
+trench = _row | add(_row | rot(0, 0, 180))
+_rung = [box(0.42, 0.06, 0.06, at=(0, 0, 0.12 + i * 0.24)) for i in range(5)]
+_ladder = box(0.07, 0.07, 1.3, at=(-0.22, 0, 0.6)) | add(box(0.07, 0.07, 1.3, at=(0.22, 0, 0.6))) | add(_rung)
+_crate = box(0.6, 0.36, 0.3, at=(-3.3, 0.5, -0.64))
+dark = _ladder | rot(-27, 0, 0) | move(1.1, 0.62, -0.8) | add(_crate)

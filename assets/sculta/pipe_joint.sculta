@@ -1,0 +1,3 @@
+# Where the oil pipeline turns: a round joint on a concrete block, the same from every side, so the pipe can leave it at any angle. Z-up meters.
+steel = sphere(0.5, segs=10, rings=6) | move(0, 0, 0.42)
+concrete = cyl(0.75, 0.24, segs=8, at=(0, 0, 0.12))

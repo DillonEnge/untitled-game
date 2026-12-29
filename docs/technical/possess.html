@@ -19,7 +19,9 @@
         <h2>Flight</h2>
         <p>POSSESSING and LEAVING last 0.8 s. The soldier obeys only after POSSESSED gives it ownership.</p>
         <h2>Pick</h2>
-        <p>From the table, a soldier within 6 m of the focus can be possessed.</p>
+        <p>From the table, <span class="path">take_unit</span> possesses the soldier it names, a driver included. The player then owns the humvee too, and <span class="path">steer</span> moves it.</p>
+        <p>While a player is in a soldier, the eyes of that player's head roll back and show only white. <span class="path">head_view.gd</span> reads the commander's mode.</p>
+        <p>When the game opens, <span class="path">macro_rig.gd</span> draws the views from the ground and from the flight once behind a cover. Their shaders compile there, not during the first flight.</p>
       </aside>
       <div class="art">
         <svg viewBox="0 0 760 440" role="img" aria-label="Commander mode flowchart">
@@ -58,7 +60,7 @@
       </div>
       <aside class="call">
         <h2>Leave</h2>
-        <p>A hop aimed at your own head leaves, if weather is not fog and the line to the seat is clear. A blocked leave shows for 2 s.</p>
+        <p>A hop aimed at your own head leaves, if the line to the seat is clear of walls, thick cloud and thick fog. A blocked leave shows for 2 s.</p>
         <h2>Hop</h2>
         <p>A hop keeps the new soldier's facing. The head stays at the seat and locks onto the body.</p>
         <h2>Death</h2>

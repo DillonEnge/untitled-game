@@ -1,0 +1,4 @@
+# A torn run of barbed wire on leaning stakes, 6 m long and knee high. Z-up meters.
+_stake = box(0.09, 0.09, 1.0)
+char = union([_stake | rot(a, 6, 0) | move(x, 0, 0.42) for (x, a) in [(-2.9, 8), (-0.9, -10), (1.2, 7), (2.9, -14)]])
+rust = tube([(-3 + i * 0.2, 0.3 * cos(i * 1.5708), 0.34 + 0.3 * sin(i * 1.5708)) for i in range(31)], r=0.018)

@@ -1,0 +1,18 @@
+# The player's body, standing at the table under the giant head. It has the same origin and facing as cable.sculta.
+# One human meter is 300 here: the board is at 1.0, the stomach, the eyes at 1.67 and the floor at 0.
+# It stands a little behind the eyes, so a player at rest does not see it. Z-up meters.
+_trunk = loft([(-48, [(49, -250.2), (49, -227.8), (32.2, -211), (-32.2, -211), (-49, -227.8), (-49, -250.2), (-32.2, -267), (32.2, -267)]), (0, [(45, -249.4), (45, -228.6), (29.4, -213), (-29.4, -213), (-45, -228.6), (-45, -249.4), (-29.4, -265), (29.4, -265)]), (60, [(60, -251.8), (60, -226.2), (40.8, -207), (-40.8, -207), (-60, -226.2), (-60, -251.8), (-40.8, -271), (40.8, -271)]), (112, [(69, -252.2), (69, -225.8), (49.2, -206), (-49.2, -206), (-69, -225.8), (-69, -252.2), (-49.2, -272), (49.2, -272)]), (140, [(46, -248.6), (46, -229.4), (31.6, -215), (-31.6, -215), (-46, -229.4), (-46, -248.6), (-31.6, -263), (31.6, -263)])])
+_arm = tube([(58, -239, 126), (77, -239, 116), (92, -241, 25), (88, -227, -62)], r=14)
+_leg = tube([(26, -239, -40), (28, -235, -165), (27, -239, -285)], r=19) | add(box(34, 62, 20, at=(27, -228, -290)))
+body = _trunk | add(_arm) | add(_arm | mirror(x)) | add(_leg) | add(_leg | mirror(x))
+# Dressed for the match: a white shirt front, a dark tie and lapels, each a thin layer over the chest.
+shirt = _trunk | move(0, 0.8, 0) | intersect(extrude2d([(-17, 139), (17, 139), (9, 92), (0, 52), (-9, 92)], -230, -190, plane="xz"))
+_lapel = extrude2d([(17, 139), (29, 139), (24, 100), (2, 46), (10, 92)], -230, -190, plane="xz")
+_tie = extrude2d([(-4, 139), (4, 139), (6, 78), (0, 66), (-6, 78)], -230, -190, plane="xz")
+dark = _trunk | move(0, 1.6, 0) | intersect(union([_lapel, _lapel | mirror(x), _tie]))
+# Bare skin: hands hanging with the thumb to the front.
+_palm = loft([(-84, [(82, -238), (93, -238), (95, -216), (83, -216)]), (-62, [(82, -235), (94, -235), (94, -219), (82, -219)])])
+_fingers = [box(8, 5, 22, at=(88, -235.2 + i * 5.6, -94), rot=(0, 5, 0)) for i in range(4)]
+_thumb = tube([(86, -217, -70), (84, -209, -80), (84, -207, -90)], r=3)
+_hand = _palm | add(_fingers) | add(_thumb)
+skin = _hand | add(_hand | mirror(x))

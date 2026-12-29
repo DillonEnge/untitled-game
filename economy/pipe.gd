@@ -1,14 +1,14 @@
 class_name Pipe
-extends SimulatedAnimatableBody3D
+extends SimulatedIdentity
 
-# A plan until workers carry enough metal, then a surface run from the river to the base.
-# Damage stops the flow until a worker patches it. Zero hp takes the pipe down.
+# A plan until workers carry enough metal, then a surface run from the river to the still, round whatever is in the way.
+# It stands at its pump. Damage stops the flow until a worker patches it. Zero hp takes the pipe down.
 var slot := 0
 var metal := 0
 var hp := 12
 var flow_left := 4.0
-
-@onready var shape: CollisionShape3D = $CollisionShape3D
+# The line it follows, on the ground: the pump, each turn, and the still. Rules.pipe_route() finds it.
+var line: Array[Vector3] = []
 
 
 func built() -> bool:
@@ -25,7 +25,6 @@ func needs() -> bool:
 
 func add_metal(amount: int) -> void:
 	metal = mini(Rules.PIPE_COST, metal + amount)
-	shape.disabled = metal < Rules.PIPE_COST
 	if built():
 		hp = Rules.PIPE_HP
 		flow_left = Rules.PIPE_FLOW
@@ -45,9 +44,15 @@ func hurt(amount: int) -> void:
 
 
 func near_point(from: Vector3) -> Vector3:
-	var inner := Rules.RIVER_HX if slot == 0 else -Rules.BASE_X
-	var outer := Rules.BASE_X if slot == 0 else -Rules.RIVER_HX
-	return Vector3(clampf(from.x, inner, outer), 0.0, position.z)
+	var flat := Vector3(from.x, 0.0, from.z)
+	var best := position
+	for i in range(1, line.size()):
+		var leg := line[i] - line[i - 1]
+		var part := clampf((flat - line[i - 1]).dot(leg) / leg.length_squared(), 0.0, 1.0)
+		var spot := line[i - 1] + leg * part
+		if spot.distance_to(flat) < best.distance_to(flat):
+			best = spot
+	return best
 
 
 func covers(at: Vector3, reach: float) -> bool:
@@ -55,20 +60,24 @@ func covers(at: Vector3, reach: float) -> bool:
 	return Vector2(at.x - spot.x, at.z - spot.z).length() <= reach
 
 
-# The run grows from the river bank in place of the see-through plan.
-func _process(_delta: float) -> void:
-	var done := float(metal) / Rules.PIPE_COST
-	var run := $Run as Node3D
-	run.visible = metal > 0
-	run.scale.x = maxf(done, 0.01)
-	var half := (Rules.BASE_X - Rules.RIVER_HX) * 0.5
-	var bank := -half if slot == 0 else half
-	run.position.x = bank * (1.0 - done)
-	var ghost := $Ghost as Node3D
-	ghost.visible = metal < Rules.PIPE_COST
-	ghost.scale.x = maxf(1.0 - done, 0.01)
-	ghost.position.x = -bank * done
-	if built() and hp < Rules.PIPE_HP:
-		run.scale.y = 0.55
-	else:
-		run.scale.y = 1.0
+# How far along a shot it meets the pipe, from 0 to 1, or 2 when it misses. The pipe lies at any angle, so each leg turns the shot into its own frame.
+func struck(from: Vector3, to: Vector3) -> float:
+	var first := 2.0
+	if not built():
+		return first
+	for i in range(1, line.size()):
+		var leg := line[i] - line[i - 1]
+		var long := leg.length()
+		var along := leg / long
+		var across := Vector3(-along.z, 0.0, along.x)
+		var a := from - line[i - 1]
+		var b := to - line[i - 1]
+		var start := Vector3(a.dot(along), a.y, a.dot(across))
+		var way := Vector3(b.dot(along), b.y, b.dot(across)) - start
+		for rules: Rules in Simulated.find_all(Rules):
+			var span := rules.slab(Vector2(0.0, 1.0), start.x - long * 0.5, way.x, long * 0.5)
+			span = rules.slab(span, start.y - Rules.PIPE_HZ, way.y, Rules.PIPE_HZ)
+			span = rules.slab(span, start.z, way.z, Rules.PIPE_HZ)
+			if span.x <= span.y:
+				first = minf(first, span.x)
+	return first

@@ -1,0 +1,9 @@
+# The base end of the pipeline, 6 m from X -6 to -1: a stop valve with a red wheel, a riser, and a small tank with its gauge. Z-up meters.
+pipe = tube([(-6, 0, 0.42), (-3.6, 0, 0.42)], r=0.3) | add(tube([(-3.9, 0, 0.42), (-3.9, 0, 1.9), (-2.7, 0, 1.9)], r=0.24))
+_body = cyl(0.42, 0.6, segs=8, axis=x, at=(-4.9, 0, 0.42)) | add(cyl(0.2, 0.5, segs=6, at=(-4.9, 0, 0.9)))
+_flange = cyl(0.44, 0.12, segs=8, axis=x, at=(-5.94, 0, 0.42)) | add(cyl(0.5, 0.12, segs=8, axis=x, at=(-5.25, 0, 0.42))) | add(cyl(0.5, 0.12, segs=8, axis=x, at=(-4.55, 0, 0.42)))
+_bands = cyl(1.16, 0.14, segs=10, at=(-2.4, 0, 0.7)) | add(cyl(1.16, 0.14, segs=10, at=(-2.4, 0, 1.7)))
+steel = _body | add(_flange) | add(_bands)
+valve = cyl(0.5, 0.1, segs=8, at=(-4.9, 0, 1.2)) | cut(cyl(0.36, 0.3, segs=8, at=(-4.9, 0, 1.2))) | add(box(0.9, 0.1, 0.08, at=(-4.9, 0, 1.2))) | add(box(0.1, 0.9, 0.08, at=(-4.9, 0, 1.2)))
+dark = revolve([(0, 0.2), (1.1, 0.2), (1.1, 2.1), (0.7, 2.4), (0, 2.4)], segs=10) | move(-2.4, 0, 0)
+concrete = box(2.6, 2.8, 0.2, at=(-2.4, 0, 0.1)) | add(box(0.8, 1.1, 0.2, at=(-4.9, 0, 0.1)))

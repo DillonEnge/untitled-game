@@ -1,0 +1,78 @@
+extends "res://tests/harness.gd"
+
+# Every event makes its sound and picture. A rocket marks where it lands. Heads ping and gesture, with limits.
+
+
+func _run() -> void:
+	if not await _boot():
+		return
+	await _dismiss_workers()
+	var fx := current_scene.get_node("Fx") as Fx
+	for name: String in Fx.SOUNDS:
+		_check((Fx.SOUNDS[name] as AudioStream).get_length() > 0.05, "the %s sound is there" % name)
+	_check(int(fx.played.get("death", 0)) == 1, "a death is heard")
+
+	Simulated.send_command(director.debug_plant_mlrs, [1 - me.slot])
+	Simulated.send_command(director.debug_store, [1 - me.slot, Rules.SALVO_METAL, 0])
+	await _ticks(6)
+	var side := 1.0 if me.slot == 0 else -1.0
+	var spot := Vector3(60.0 * side, 0.0, 6.0)
+	Simulated.send_command(director.debug_fire_mlrs, [1 - me.slot, spot])
+	await _ticks(30)
+	_check(int(fx.played.get("launch", 0)) == 1, "a launch is heard")
+	_check(fx._rings.size() == 1, "an enemy rocket in flight marks its landing")
+	if fx._rings.size() == 1:
+		var ring := fx._rings.values()[0] as Node3D
+		_check(Vector2(ring.position.x - spot.x, ring.position.z - spot.z).length() < 0.5, "the mark is where it lands")
+	var deadline := Time.get_ticks_msec() + 20000
+	while not Simulated.find_all(Rocket).is_empty() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await _ticks(6)
+	_check(int(fx.played.get("whistle", 0)) == 1 and int(fx.played.get("boom", 0)) == 1, "the rocket whistles down and explodes")
+	_check(fx._rings.is_empty(), "the landing mark goes with the rocket")
+
+	var head: FocusHead = null
+	for other: FocusHead in Simulated.find_all(FocusHead):
+		if other.slot == me.slot:
+			head = other
+	_point_at(Vector3(20.0 * side, 0.0, 10.0))
+	await _press(KEY_V)
+	_check(head.ping_left > 0.0 and head.ping_at.distance_to(Vector3(20.0 * side, 0.0, 10.0)) < 1.0, "V pings the spot under the pointer")
+	await process_frame
+	_check((current_scene.get_node("Ping%d" % me.slot) as Node3D).visible, "the ping stands on the table")
+	var pings := int(fx.played.get("ping", 0))
+	await _press(KEY_V)
+	_check(int(fx.played.get("ping", 0)) == pings, "a ping cannot be spammed")
+	Simulated.send_command(me.show_ping, [Vector3(NAN, 0.0, 0.0)])
+	Simulated.send_command(me.show_emote, [9])
+	await _ticks(180 + int(Rules.PING_SEC * 60.0))
+	_check(head.ping_left <= 0.0 and head.emote == 0, "a bad ping or gesture is ignored")
+	await _press(KEY_L)
+	_check(head.emote == FocusHead.Emote.LAUGH and head.emote_left > 0.0, "L makes the head laugh")
+	_check(int(fx.played.get("laugh", 0)) == 1 and fx._notice.visible, "the laugh is heard and told")
+
+	# Your own hit shows a mark, and a hurt body flashes red.
+	var soldier := _own_soldier()
+	await _teleport(soldier, Vector3(70.0 * side, 0.05, 0.0))
+	await _possess(soldier)
+	await _land()
+	Simulated.send_command(director.debug_spawn_soldier, [1 - me.slot])
+	await _ticks(6)
+	var foe: Soldier = null
+	for other: Soldier in Simulated.find_all(Soldier):
+		if other.team_slot != me.slot:
+			foe = other
+	await _teleport(foe, soldier.position + Vector3(-12.0 * side, 0.0, 0.0))
+	_look_at(foe.global_position + Vector3(0.0, 0.6, 0.0))
+	await _ticks(4)
+	_mouse(true)
+	await _ticks(4)
+	_mouse(false)
+	await _ticks(4)
+	_check(int(fx.played.get("shot", 0)) >= 1 and int(fx.played.get("mark", 0)) >= 1, "a hit of your own shows a hit mark")
+	_check(int(fx.played.get("tracer", 0)) >= 1, "a round flies from the gun")
+	deadline = Time.get_ticks_msec() + 8000
+	while int(fx.played.get("hurt", 0)) == 0 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	_check(int(fx.played.get("hurt", 0)) >= 1, "being hit is heard")
+	_finish("FEEDBACK")

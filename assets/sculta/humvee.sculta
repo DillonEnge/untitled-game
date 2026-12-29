@@ -1,2 +1,18 @@
-# Placeholder humvee. Z-up meters. Fits the 4 m bridge deck.
-humvee = box(1.2, 2.4, 1.4, at=(0, 0, 0.7))
+# Humvee, 1.2 wide and 2.4 long. The nose points along +Y. It fits the 4 m bridge deck. Z-up meters.
+_side = [(-1.2, 0.34), (1.2, 0.34), (1.2, 0.72), (1.1, 0.8), (0.42, 0.86), (0.2, 1.32), (-0.72, 1.32), (-0.8, 0.88), (-1.2, 0.84)]
+_hull = extrude2d(_side, 0, 1.04) | rot(90, 0, 90) | move(-0.52, 0, 0)
+_arch = box(1.2, 0.72, 0.08, at=(0, 0.72, 0.72))
+_arch2 = box(1.2, 0.72, 0.08, at=(0, -0.76, 0.72))
+_rack = box(0.7, 0.5, 0.06, at=(0, -0.28, 1.35))
+humvee = _hull | add(_arch) | add(_arch2) | add(_rack)
+_wheel = cyl(0.3, 0.22, segs=10, axis=x, at=(0.49, 0.72, 0.3))
+_wheel2 = cyl(0.3, 0.22, segs=10, axis=x, at=(0.49, -0.76, 0.3))
+_bumper = box(1.1, 0.1, 0.14, at=(0, 1.24, 0.46))
+_grille = box(0.6, 0.04, 0.2, at=(0, 1.21, 0.63))
+dark = _wheel | add(_wheel | mirror(x)) | add(_wheel2) | add(_wheel2 | mirror(x)) | add(_bumper) | add(_grille)
+_door = box(1.08, 0.36, 0.26, at=(0, 0.0, 1.08))
+_door2 = box(1.08, 0.32, 0.26, at=(0, -0.44, 1.08))
+_wind = box(0.86, 0.03, 0.34, at=(0, 0, 0)) | rot(25.6, 0, 0) | move(0, 0.325, 1.09)
+pane = _door | add(_door2) | add(_wind)
+_lamp = box(0.14, 0.05, 0.12, at=(0.42, 1.21, 0.63))
+light = _lamp | add(_lamp | mirror(x))

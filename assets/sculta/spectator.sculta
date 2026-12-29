@@ -1,0 +1,10 @@
+# One of the audience, seated, hands folded, at the players' scale of 300 to one human meter. Faces +Y. Z-up meters.
+_torso = loft([(128, [(-46, -30), (46, -30), (46, 28), (-46, 28)]), (250, [(-62, -34), (62, -34), (58, 26), (-58, 26)]), (292, [(-22, -20), (22, -20), (20, 14), (-20, 14)])])
+_thigh = box(38, 130, 38, at=(26, 72, 146))
+_shin = box(30, 34, 140, at=(26, 122, 72)) | add(box(30, 62, 16, at=(26, 134, 8)))
+_arm = tube([(62, -4, 252), (70, 6, 190), (24, 62, 176)], r=13)
+suit = _torso | add(_thigh) | add(_thigh | mirror(x)) | add(_shin) | add(_shin | mirror(x)) | add(_arm) | add(_arm | mirror(x))
+skin = box(46, 54, 62, at=(0, 2, 332)) | add(cyl(13, 40, segs=6, at=(0, -2, 296))) | add(box(34, 24, 18, at=(0, 74, 176)))
+hair = box(50, 58, 20, at=(0, -1, 362)) | add(box(50, 18, 46, at=(0, -22, 344)))
+paper = extrude2d([(-13, 286), (13, 286), (0, 214)], 16, 29, plane="xz")
+chair = box(118, 110, 16, at=(0, 8, 120)) | add(box(118, 16, 190, at=(0, -46, 205))) | add([box(12, 90, 118, at=(x, 4, 57)) for x in [-50, 50]])

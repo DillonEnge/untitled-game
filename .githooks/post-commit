@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Puts the working tree live after every commit, merge, or pull, on any branch. The web build is a personal demo and always
+# shows the current game. Turn on once per clone: git config core.hooksPath .githooks
+"$(git rev-parse --show-toplevel)/tools/deploy_web.sh"
