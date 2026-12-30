@@ -52,7 +52,7 @@ func _gather(me: Commander) -> void:
 			_add(worker, "Worker" + (", metal" if worker.carry_metal > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, ("Humvee" if humvee.driver != null else "Humvee, empty") + ", %d rounds" % humvee.arms, 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
+			_add(humvee, ("Humvee" if humvee.driver != null else "Humvee, empty") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
@@ -62,7 +62,7 @@ func _gather(me: Commander) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.built():
 			if me.possessed == null or me.possessed.ride != mlrs:
-				_add(mlrs, "MLRS" + ", " + Ui.mlrs_status(mlrs).to_lower(), 4, Ui.team(mlrs.slot), "square", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
+				_add(mlrs, "MLRS, %s, arms %d" % [Ui.mlrs_status(mlrs).to_lower(), mlrs.arms] + _fuel(mlrs), 4, Ui.team(mlrs.slot), "square", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
 			continue
 		_plan(mlrs, "MLRS", mlrs.slot, mlrs.metal, Rules.MLRS_COST, float(mlrs.hp) / Rules.MLRS_HP)
 	for bridge: Bridge in Simulated.find_all(Bridge):
@@ -87,6 +87,10 @@ func _gather(me: Commander) -> void:
 
 
 # Only what needs a look: a soldier that runs low.
+func _fuel(humvee: Humvee) -> String:
+	return "" if humvee.tank > Rules.TANK * 0.25 else ", low fuel" if humvee.tank > 0.0 else ", out of fuel"
+
+
 func _rounds(soldier: Soldier) -> String:
 	if soldier.duty == Soldier.Duty.FETCH:
 		return ", fetching rounds"

@@ -20,6 +20,7 @@ extends SimulatedIdentity
 @export var interceptor_scene: PackedScene
 @export var worker_scene: PackedScene
 @export var humvee_scene: PackedScene
+@export var arms_box_scene: PackedScene
 
 var host_player := 0
 var has_host := false
@@ -31,7 +32,7 @@ var fuel_bank: Dictionary[int, int] = {}
 var gen_left: Dictionary[int, float] = {}
 # Whether the unit now building started without fuel.
 var solid_only: Dictionary[int, bool] = {}
-# Front of the string is the unit now building. W worker, S soldier.
+# Front of the string is what is now building. W worker, S soldier, H humvee, A a box of arms.
 var forge_queue: Dictionary[int, String] = {}
 static var winner := 0
 # Where each side's new soldiers walk to. A side without an entry has not set one.
@@ -68,6 +69,7 @@ func _ready() -> void:
 	Simulated.command(debug_fire_mlrs).with_sender().dev()
 	Simulated.command(debug_store).with_sender().dev()
 	Simulated.command(debug_empty).with_sender().dev()
+	Simulated.command(debug_ride).with_sender().dev()
 	Simulated.command(debug_order).with_sender().dev()
 	Simulated.command(debug_arm).with_sender().dev()
 	Simulated.command(debug_level).with_sender().dev()
@@ -272,7 +274,7 @@ func spawn_deposits(trees: Array[Vector3]) -> void:
 
 
 func enqueue(slot: int, kind: String) -> void:
-	if kind != "W" and kind != "S" and kind != "H":
+	if kind != "W" and kind != "S" and kind != "H" and kind != "A":
 		return
 	var queued: String = str(forge_queue.get(slot, ""))
 	if queued.length() >= Rules.FORGE_MAX:
@@ -319,6 +321,7 @@ func spawn_soldier(slot: int, index: int, rides: bool) -> void:
 		soldier.belt = Rules.BELT_SEC
 		soldier.goal = belt_place(slot, index, 1.0)
 		soldier.duty = Soldier.Duty.MOVE
+		soldier.fresh = true
 	if rally.has(slot):
 		soldier.goal = rally[slot]
 		soldier.duty = Soldier.Duty.MOVE
@@ -341,14 +344,25 @@ func spawn_humvee(slot: int, index: int, rides: bool) -> void:
 		humvee.position = belt_start(slot)
 		humvee.belt = Rules.BELT_SEC
 		humvee.rolls = true
-		humvee.goal = Vector3(humvee.position.x + float(index % 4) * 5.0 - 7.5, 0.0, -Rules.BELT_END - 14.0 - 6.0 * float(index / 4 % 2))
+# The place nearest the river fills first, and the far row before the near one, so nobody parks in the way.
+		var river := -1.0 if slot == 0 else 1.0
+		humvee.onward = Vector3(humvee.position.x + (7.5 - float(index % 4) * 5.0) * river, 0.0, -Rules.BELT_END - 20.0 + 6.0 * float(index / 4 % 2))
+		humvee.goal = humvee.onward - Vector3(6.0 * river, 0.0, 0.0)
 		humvee.duty = Humvee.Duty.MOVE
 	add_sibling(humvee)
 	spawned_humvees += 1
 
 
+func spawn_box(slot: int) -> void:
+	var box := arms_box_scene.instantiate() as ArmsBox
+	box.slot = slot
+	box.position = belt_start(slot)
+	add_sibling(box)
+
+
 # A new unit rides the belt out of the forge and drops off outside the base. Then it makes room for the next one: soldiers gather
-# on the side of the river or go to the rally point, workers wait on the other side, and humvees roll straight ahead.
+# on the side of the river or go to the rally point, workers wait on the other side, and humvees roll on ahead.
+# There they all turn to the enemy.
 func belt_start(slot: int) -> Vector3:
 	return Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, Rules.BELT_TOP, -Rules.BELT_FROM)
 
@@ -377,6 +391,8 @@ func cancel(slot: int, index: int) -> void:
 func unit_cost(kind: String) -> int:
 	if kind == "H":
 		return Rules.HUMVEE_METAL
+	if kind == "A":
+		return Rules.BOX_METAL
 	return Rules.UNIT_METAL
 
 
@@ -714,12 +730,10 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 
 
 func load_salvo(mlrs: Mlrs, exact: bool) -> bool:
-	# The last arms are kept for the guns.
 	var salvo := 1 if exact else Rules.SALVO
-	var arms: int = arms_bank.get(mlrs.slot, 0)
-	if arms < salvo * Rules.ROCKET_ARMS + (0 if exact else Rules.ARMS_KEEP):
+	if mlrs.arms < salvo * Rules.ROCKET_ARMS:
 		return false
-	arms_bank[mlrs.slot] = arms - salvo * Rules.ROCKET_ARMS
+	mlrs.arms -= salvo * Rules.ROCKET_ARMS
 	mlrs.left = salvo
 	return true
 
@@ -892,6 +906,8 @@ func tick_generation(delta: float) -> void:
 			spawn_worker(slot, spawned_workers, true)
 		elif queued.substr(0, 1) == "H":
 			spawn_humvee(slot, spawned_humvees, true)
+		elif queued.substr(0, 1) == "A":
+			spawn_box(slot)
 		else:
 			spawn_soldier(slot, spawned_soldiers, true)
 		forge_queue[slot] = queued.substr(1)
@@ -921,16 +937,34 @@ func tick_press(delta: float) -> void:
 			arms_bank[slot] = mini(Rules.ARMS_CAP, arms + (Rules.ARMS_OIL if press_oil.get(slot, false) else Rules.ARMS_SOLID))
 
 
-# Rounds go out by themselves: from the base to whoever is near it, and from a humvee's crate to the soldiers round it.
+# Arms and fuel go out by themselves: from the base to whoever is near it, and from a humvee's crate to the launcher and the
+# soldiers round it. The base keeps the last arms for the guns.
 func tick_supply() -> void:
-	for humvee: Humvee in Simulated.find_all(Humvee):
-		var arms: int = arms_bank.get(humvee.slot, 0)
-		if humvee is Mlrs or humvee.hp <= 0 or arms <= Rules.ARMS_KEEP or not near_base(humvee.slot, humvee.position):
+	for box: ArmsBox in Simulated.find_all(ArmsBox):
+		if box.belt <= -ArmsBox.STANDS:
+			arms_bank[box.slot] = arms_bank.get(box.slot, 0) + Rules.BOX_ARMS
+			box.queue_free()
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if not mlrs.built() or mlrs.hp <= 0:
 			continue
-		var load := mini(Rules.HUMVEE_ARMS - humvee.arms, arms - Rules.ARMS_KEEP)
-		if load > 0:
-			humvee.arms += load
-			arms_bank[humvee.slot] = arms - load
+		if not mlrs.stocked:
+			mlrs.stocked = true
+			load_up(mlrs, Rules.SALVO_ARMS)
+		for humvee: Humvee in Simulated.find_all(Humvee):
+			if humvee is Mlrs or humvee.slot != mlrs.slot or humvee.arms <= 0 or mlrs.arms >= mlrs.hold() or mlrs.flat(humvee.position) > Rules.SUPPLY_RIDE:
+				continue
+			var load := mini(mlrs.hold() - mlrs.arms, humvee.arms)
+			mlrs.arms += load
+			humvee.arms -= load
+			var at := mlrs.position
+			Simulated.view(func(): Fx.live.play("thud", at, -8.0))
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.hp <= 0 or not near_base(humvee.slot, humvee.position):
+			continue
+		if humvee is Mlrs and not (humvee as Mlrs).built():
+			continue
+		load_up(humvee, humvee.hold())
+		refuel(humvee)
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.rounds >= Rules.ROUNDS or soldier.hp <= 0:
 			continue
@@ -940,10 +974,38 @@ func tick_supply() -> void:
 			soldier.rounds += load
 			arms_bank[soldier.team_slot] = arms - load
 		for humvee: Humvee in Simulated.find_all(Humvee):
-			if humvee.slot == soldier.team_slot and humvee.arms > 0 and soldier.flat(humvee.position) <= Rules.SUPPLY_RIDE:
+			if not humvee is Mlrs and humvee.slot == soldier.team_slot and humvee.arms > 0 and soldier.flat(humvee.position) <= Rules.SUPPLY_RIDE:
 				var load := mini(Rules.ROUNDS - soldier.rounds, humvee.arms)
 				soldier.rounds += load
 				humvee.arms -= load
+
+
+func load_up(humvee: Humvee, most: int) -> void:
+	var arms: int = arms_bank.get(humvee.slot, 0)
+	var load := mini(most - humvee.arms, arms - Rules.ARMS_KEEP)
+	if load > 0:
+		humvee.arms += load
+		arms_bank[humvee.slot] = arms - load
+
+
+func refuel(humvee: Humvee) -> void:
+	var fuel: int = fuel_bank.get(humvee.slot, 0)
+	var oil: int = oil_bank.get(humvee.slot, 0)
+	var load := mini(floori(Rules.TANK - humvee.tank), fuel + oil)
+	if load <= 0:
+		return
+	humvee.tank += float(load)
+	var first := mini(load, fuel)
+	fuel_bank[humvee.slot] = fuel - first
+	oil_bank[humvee.slot] = oil - (load - first)
+
+
+# The finished launcher of this side that this spot is beside, or null.
+func launcher_at(slot: int, at: Vector3) -> Mlrs:
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if mlrs.slot == slot and mlrs.built() and mlrs.hp > 0 and mlrs.flat(at) <= Rules.SUPPLY_RIDE:
+			return mlrs
+	return null
 
 
 func near_base(slot: int, at: Vector3) -> bool:
@@ -1135,6 +1197,19 @@ func debug_arm(sender: int, slot: int, amount: int) -> void:
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == slot:
 			soldier.rounds = Rules.ROUNDS
+	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if mlrs.slot == slot:
+			mlrs.stocked = true
+			mlrs.arms = mini(amount, mlrs.hold())
+
+
+# Puts a vehicle here with this much fuel.
+func debug_ride(sender: int, humvee: Humvee, at: Vector3, tank: float) -> void:
+	if sender != host_player or humvee == null:
+		return
+	humvee.position = at
+	humvee.tank = tank
+	Simulated.snap(humvee)
 
 
 func debug_empty(sender: int, soldier: Soldier) -> void:

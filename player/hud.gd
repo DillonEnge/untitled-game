@@ -2,12 +2,12 @@ extends CanvasLayer
 
 # The match on screen: banks and hearts on top, map and command cards below, prompts while on foot, and alerts.
 
-const KINDS := {"W": "Worker", "S": "Soldier", "H": "Humvee"}
+const KINDS := {"W": "Worker", "S": "Soldier", "H": "Humvee", "A": "Arms"}
 const REFUSED := "Thick cloud or fog cuts the signal to that soldier"
 const PLANS := {"B": "Bridge", "P": "Pipe", "M": "MLRS", "T": "Trench"}
 const PLAN_COSTS := {"B": Rules.BRIDGE_COST, "P": Rules.PIPE_COST, "M": Rules.MLRS_COST, "T": Rules.TRENCH_COST}
 # Which key each command has, shown on its button.
-const KEYS := {"W": "Z", "S": "X", "H": "C"}
+const KEYS := {"W": "Z", "S": "X", "H": "C", "A": "J"}
 const ALERT_SEC := 4.0
 # The same alert stays quiet this long after it was shown.
 const QUIET_SEC := 8.0
@@ -39,7 +39,7 @@ var _help: Label
 var _foot: PanelContainer
 var _body: Label
 var _prompts: Label
-var _cross: Label
+var _cross: Control
 var _alerts: VBoxContainer
 var _said := {}
 # What the last frame saw, to tell what changed: unit to health, plan to finished, and the hearts.
@@ -77,7 +77,7 @@ func _build_top() -> void:
 	_bank = Ui.label(row)
 	_arms = Ui.label(row)
 	_arms.mouse_filter = Control.MOUSE_FILTER_STOP
-	_arms.tooltip_text = "Rounds for guns, rockets and the dome. The forge makes more by itself from any metal over %d, and twice as much with oil.\nSoldiers fill up near your base or beside a humvee, and go for rounds on their own when they run out." % Rules.METAL_KEEP
+	_arms.tooltip_text = "The stock at your base: rounds for guns, rockets, and shots for the dome.\nThe forge makes more by itself from any metal over %d, up to %d. Order a box for more.\nSoldiers get theirs on their own. An MLRS needs a humvee sent to it, which then keeps bringing arms." % [Rules.METAL_KEEP, Rules.ARMS_CAP]
 	_army = Ui.label(row, "", Ui.MUTED)
 	_gap(row)
 	for who: String in ["You", "Enemy"]:
@@ -121,9 +121,9 @@ func _build_bottom() -> void:
 	_forge_line = Ui.label(head, "", Ui.MUTED, Ui.SMALL)
 	var units := Ui.row(forge)
 	for kind: String in KINDS:
-		var cost := Rules.HUMVEE_METAL if kind == "H" else Rules.UNIT_METAL
+		var cost := Rules.HUMVEE_METAL if kind == "H" else Rules.BOX_METAL if kind == "A" else Rules.UNIT_METAL
 		_train[kind] = Ui.card(units, KINDS[kind], func() -> void: _orders.train(kind, 5 if Input.is_key_pressed(KEY_SHIFT) else 1),
-			"Costs %d metal, taken when it is done. Fuel makes it faster. Shift queues 5." % cost)
+			("A box of %d arms for the base.\n" % Rules.BOX_ARMS if kind == "A" else "") + "Costs %d metal, taken when it is done. Fuel makes it faster. Shift queues 5." % cost)
 		(_train[kind].get_node("Sub") as Label).text = _key(KEYS[kind]) + "%d metal" % cost
 	_forge_bar = ProgressBar.new()
 	_forge_bar.max_value = 1.0
@@ -145,7 +145,7 @@ func _build_bottom() -> void:
 		_build[kind] = Ui.card(plans, PLANS[kind], func() -> void: _orders.build(kind), {
 			"B": "The only way over the river.",
 			"P": "Brings oil to the base. Oil becomes fuel, and fuel makes units faster.",
-			"M": "Fires %d rockets at the enemy side while deployed with a soldier in it. A salvo costs %d arms, and the last %d are kept for guns. It drives when packed up." % [Rules.SALVO, Rules.SALVO * Rules.ROCKET_ARMS, Rules.ARMS_KEEP],
+			"M": "Fires %d rockets at the enemy side while deployed with a soldier in it. A salvo costs %d arms from its own rack, which holds %d. Send a humvee to it, and it keeps bringing more. It drives when packed up." % [Rules.SALVO, Rules.SALVO_ARMS, Rules.MLRS_ARMS],
 			"T": "Low cover on your side.",
 		}[kind])
 	Ui.label(build, "Workers build and mine what you send them to", Ui.MUTED, Ui.SMALL)
@@ -190,8 +190,10 @@ func _build_foot() -> void:
 	_body = Ui.label(_foot)
 	_prompts = Ui.label(_root, "", Ui.INK, 16)
 	_prompts.add_theme_stylebox_override("normal", Ui.box(Color(Ui.PANEL, 0.75), 6, 10, 3, Color.TRANSPARENT))
-	_cross = Ui.label(_root, "+", Ui.INK, 22)
-	_outline(_cross)
+	_cross = Control.new()
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cross.draw.connect(_draw_cross)
+	_root.add_child(_cross)
 	_alerts = VBoxContainer.new()
 	_alerts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_alerts)
@@ -202,6 +204,19 @@ func _outline(label: Label) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
+
+
+# Four short lines round a dot. They part a little with each shot. Aimed, only the dot in the sight is left.
+func _draw_cross() -> void:
+	var hands: Node = _rig.get("hands")
+	var aimed: float = hands.get("aimed")
+	var middle := _cross.size * 0.5
+	var gap := 6.0 + 7.0 * float(hands.get("kick"))
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_cross.draw_line(middle + way * (gap - 1.0), middle + way * (gap + 8.0), Color(0.0, 0.0, 0.0, 0.6 * (1.0 - aimed)), 4.0)
+		_cross.draw_line(middle + way * gap, middle + way * (gap + 7.0), Color(Ui.INK, 1.0 - aimed), 2.0)
+	_cross.draw_circle(middle, 2.6, Color(0.0, 0.0, 0.0, 0.5))
+	_cross.draw_circle(middle, 1.6 + 0.6 * aimed, Ui.INK.lerp(Color(1.0, 0.2, 0.12), aimed))
 
 
 func _touching() -> bool:
@@ -268,6 +283,7 @@ func _place(foot: bool) -> void:
 	_foot.position = Vector2((view.x - _foot.size.x) * 0.5, view.y - edge - _foot.size.y)
 	_cross.size = Vector2(40, 40)
 	_cross.position = (view - _cross.size) * 0.5
+	_cross.queue_redraw()
 	for text: Label in [_help, _prompts]:
 		text.size = Vector2.ZERO
 	_help.position = Vector2((view.x - _help.size.x) * 0.5, _strip.position.y - _help.size.y - 6.0 if _strip.visible else view.y * 0.5 + 40.0)
@@ -289,7 +305,7 @@ func _refresh_top(me: Commander, director: MatchDirector) -> void:
 	var narrow := _root.size.x < 700.0
 	_bank.text = "Metal %d   Oil %d L" % [director.metal_bank.get(me.slot, 0), director.oil_bank.get(me.slot, 0)] + ("" if narrow else "   Fuel %d L" % director.fuel_bank.get(me.slot, 0))
 	var arms: int = director.arms_bank.get(me.slot, 0)
-	_write(_arms, "Arms %d" % arms if narrow else "Arms %d/%d" % [arms, Rules.ARMS_CAP], Ui.BAD if arms < Rules.ARMS_KEEP else Ui.INK)
+	_write(_arms, "Arms %d" % arms, Ui.BAD if arms < Rules.ARMS_KEEP else Ui.INK)
 	if arms < Rules.ARMS_KEEP and director.arms_bank.has(me.slot):
 		if not _low:
 			_alert("Arms are low. The forge needs spare metal", Ui.BAD)
@@ -474,7 +490,7 @@ func _refresh_help(me: Commander) -> void:
 				if me.refused > 0.0:
 					_help.text = REFUSED
 				elif me.fogged:
-					_help.text = "Thick cloud or fog cuts your signal: %d%% left" % ceili(me.link * 100.0)
+					_help.text = "Thick cloud or fog cuts your signal"
 	_help.visible = _help.text != "" and not _menu.settings_open
 	_prompts.visible = _prompts.text != "" and not _menu.settings_open
 
@@ -552,8 +568,6 @@ func _prompt(key: String, button: String, what: String) -> String:
 func _refresh_body(me: Commander) -> void:
 	var body := me.possessed
 	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Rounds %d/%d" % [body.rounds, Rules.ROUNDS], "Helmet on" if body.helmet else "No helmet"]
-	if me.link < 1.0:
-		words.append("Signal %d%%" % ceili(me.link * 100.0))
 	if me.carry_metal > 0:
 		words.append("Metal %d" % me.carry_metal)
 	if me.carry_oil > 0:
@@ -568,9 +582,13 @@ func _refresh_body(me: Commander) -> void:
 	if body.ride is Mlrs:
 		words.append("MLRS %d/%d" % [body.ride.hp, Rules.MLRS_HP])
 		words.append(Ui.mlrs_status(body.ride))
+		words.append("Arms %d/%d" % [body.ride.arms, Rules.MLRS_ARMS])
 	elif body.ride != null:
 		words.append("Humvee %d/%d" % [body.ride.hp, Rules.HUMVEE_HP])
-	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 or me.link < 0.5 else Ui.INK)
+		words.append("Arms %d/%d" % [body.ride.arms, Rules.HUMVEE_ARMS])
+	if body.ride != null:
+		words.append("Fuel %d%%" % ceili(100.0 * body.ride.tank / Rules.TANK))
+	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 else Ui.INK)
 
 
 # ---- Alerts

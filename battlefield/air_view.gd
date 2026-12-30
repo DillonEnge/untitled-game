@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 		_blend = minf(1.0, _blend + delta / Air.STEP)
 		_mat.set_shader_parameter("blend", _blend)
 		_mat.set_shader_parameter("steps", STEPS[int(Prefs.now("clouds"))])
-		_mat.set_shader_parameter("lamp", air.lamp() if air.lamp().y > 0.0 else Vector3(90.0, 300.0, 160.0))
+		_mat.set_shader_parameter("lamp", air.shine())
 		var day := smoothstep(0.0, SkyView.FULL, air.lamp().y)
 		_mat.set_shader_parameter("day", day)
 		var swirls := Vector4(air.swirl(0), air.swirl(1), air.swirl(2), air.swirl(3))

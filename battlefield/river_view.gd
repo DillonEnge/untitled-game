@@ -76,4 +76,4 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	for air: Air in Simulated.find_all(Air):
-		_oil.set_shader_parameter("lamp", air.lamp() if air.lamp().y > 0.0 else Vector3(90.0, 300.0, 160.0))
+		_oil.set_shader_parameter("lamp", air.shine())

@@ -40,8 +40,8 @@ func _process(_delta: float) -> void:
 		for heart: Heart in Simulated.find_all(Heart):
 			(heart.get_meta("fluid") as ShaderMaterial).set_shader_parameter("day", smoothstep(-SkyView.BULB, SkyView.FULL * 0.5, at.y))
 		for mat: ShaderMaterial in [_case, _box]:
-			mat.set_shader_parameter("lamp", Vector4(at.x, at.y, at.z, smoothstep(-SkyView.BULB, SkyView.FULL * 0.5, at.y)))
-			mat.set_shader_parameter("lamp_color", SkyView.LOW_LIGHT.lerp(SkyView.DAY_LIGHT, smoothstep(0.0, SkyView.FULL, at.y)))
+			mat.set_shader_parameter("lamp", SkyView.shine(air))
+			mat.set_shader_parameter("lamp_color", SkyView.shade(air))
 
 
 func _glass(low: Vector3, high: Vector3, pane: float, edge: float, dense: float) -> ShaderMaterial:

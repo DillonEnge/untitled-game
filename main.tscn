@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3]
+[gd_scene load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://player/ambience.gd" id="45"]
 [ext_resource type="Script" path="res://player/signal_view.gd" id="46"]
@@ -25,6 +25,7 @@
 [ext_resource type="PackedScene" path="res://combat/mlrs.tscn" id="26"]
 [ext_resource type="PackedScene" path="res://combat/rocket.tscn" id="27"]
 [ext_resource type="PackedScene" path="res://combat/interceptor.tscn" id="44"]
+[ext_resource type="PackedScene" path="res://economy/arms_box.tscn" id="arms_box"]
 [ext_resource type="PackedScene" path="res://units/worker.tscn" id="28"]
 [ext_resource type="PackedScene" path="res://units/humvee.tscn" id="32"]
 [ext_resource type="Script" path="res://player/macro_rig.gd" id="16"]
@@ -110,6 +111,7 @@ trench_scene = ExtResource("25")
 mlrs_scene = ExtResource("26")
 rocket_scene = ExtResource("27")
 interceptor_scene = ExtResource("44")
+arms_box_scene = ExtResource("arms_box")
 worker_scene = ExtResource("28")
 humvee_scene = ExtResource("32")
 

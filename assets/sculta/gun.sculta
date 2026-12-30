@@ -11,7 +11,8 @@ gun = _body | add(_guard) | add(_tube) | add(_butt) | add(_grip) | add(_mag) | a
 _barrel = cyl(0.013, 0.16, segs=6, axis=y, at=(0.26, 0.69, 0.89))
 _brake = cyl(0.022, 0.05, segs=6, axis=y, at=(0.26, 0.775, 0.89))
 _post = box(0.008, 0.02, 0.05, at=(0.26, 0.6, 0.945))
-_optic = cyl(0.024, 0.09, segs=6, axis=y, at=(0.26, 0.32, 0.962))
+# A ring to aim through, over the post.
+_optic = cyl(0.034, 0.05, segs=12, axis=y, at=(0.26, 0.32, 0.985)) | cut(cyl(0.027, 0.2, segs=12, axis=y, at=(0.26, 0.32, 0.985)))
 _plate = cyl(0.055, 0.03, segs=8, axis=y, at=(0.26, 0.1, 0.885))
 steel = _barrel | add(_brake) | add(_post) | add(_optic) | add(_plate)
 # The belt runs from the pack over the shoulder.

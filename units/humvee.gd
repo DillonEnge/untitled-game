@@ -16,8 +16,14 @@ var driver: Soldier
 var belt := 0.0
 # True while a new one rolls clear of the belt on its own.
 var rolls := false
-# Rounds in its crate, for the soldiers beside it.
+# Where it rolls last, so that it ends up facing the enemy. Zero once it is on the way there.
+var onward := Vector3.ZERO
+# Rounds in its crate, for the soldiers and the launcher beside it. A launcher keeps those for its own rockets here.
 var arms := 0
+# Liters.
+var tank: float = Rules.TANK
+# The launcher it brings arms to, back and forth, until it is sent somewhere else.
+var serves: Humvee
 var duty: Duty = Duty.HOLD
 var goal := Vector3.ZERO
 # Forward speed while a player steers. The engine sound follows it.
@@ -49,9 +55,24 @@ func top_speed() -> float:
 	return Rules.HUMVEE_SPEED
 
 
-# The driver's view, from the middle of the vehicle. Over the roof.
+# How much arms it takes on.
+func hold() -> int:
+	return Rules.HUMVEE_ARMS
+
+
+# A dry engine still limps home.
+func pull(rate: float) -> float:
+	return rate if tank > 0.0 else rate * Rules.LIMP
+
+
+# The driver's eyes, on the left seat.
 func eye() -> Vector3:
-	return Vector3(0.0, Rules.HUMVEE_EYE, 0.0)
+	return Vector3(-0.27, 1.13, 0.08)
+
+
+# How much smaller than cab.sculta its cab is.
+func cab() -> float:
+	return 0.56
 
 
 # True while it cannot move. A deployed launcher overrides it.
@@ -110,17 +131,38 @@ func _step(delta: float, input: PlayInput) -> void:
 		stand(delta)
 		return
 	if driver != null and owner_id != 0:
+		serves = null
 		steer(input.move, delta)
 		return
+	if driver != null and duty == Duty.HOLD:
+		supply()
 	if (driver == null and not rolls) or duty != Duty.MOVE:
 		stand(delta)
 		return
+	if rolls and onward != Vector3.ZERO and flat(goal) <= 1.6:
+		goal = onward
+		onward = Vector3.ZERO
 	if flat(goal) <= 1.6:
 		duty = Duty.HOLD
 		rolls = false
 		stand(delta)
 		return
 	drive_to(goal, delta)
+
+
+# Between its base, where the crate fills, and the launcher it serves. Both fill by themselves, see MatchDirector.tick_supply().
+func supply() -> void:
+	if serves == null:
+		return
+	if not is_instance_valid(serves) or serves.hp <= 0:
+		serves = null
+		return
+	var home := 1.0 if slot == 0 else -1.0
+	var stop := Vector3((Rules.BASE_X - 32.0) * home, 0.0, 12.0)
+	if arms >= Rules.SALVO_ARMS:
+		stop = serves.position + Vector3(5.0 * home, 0.0, 0.0)
+	if flat(stop) > 3.0:
+		order_drive(stop)
 
 
 # On the belt of its forge. Orders wait until it stands on the ground.
@@ -156,7 +198,7 @@ func steer(wheel: Vector2, delta: float) -> void:
 	if want < 0.0:
 		want *= 0.5
 	# A wall or the oil has already taken its part of the speed out of the velocity.
-	speed = move_toward(velocity.x * fwd.x + velocity.z * fwd.z, want, Rules.HUMVEE_ACCEL * delta)
+	speed = move_toward(velocity.x * fwd.x + velocity.z * fwd.z, pull(want), Rules.HUMVEE_ACCEL * delta)
 	var turn := -wheel.x * Rules.HUMVEE_TURN * clampf(speed / 4.0, -1.0, 1.0) * delta
 	quaternion = (Quaternion(Vector3.UP, turn) * quaternion).normalized()
 	fwd = quaternion * Vector3(0.0, 0.0, -1.0)
@@ -186,7 +228,7 @@ func drive_to(at: Vector3, delta: float) -> void:
 		rest = rules.rested(rest, position, at, delta)
 		if rules.stuck(rest):
 			dest = rules.way(position, rules.aside(rest, at), 1.5)
-		rate = rules.pace(rate, position)
+		rate = pull(rules.pace(rate, position))
 	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
 		var dir := to.normalized()
@@ -206,6 +248,7 @@ func step_body(delta: float) -> void:
 		velocity = rules.dry_velocity(position, velocity, delta)
 	var was := position
 	move_and_slide()
+	tank = maxf(0.0, tank - Vector2(velocity.x, velocity.z).length() * delta * Rules.BURN)
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.on_table(rules.off_rails(was, rules.off_pipes(was, position, 1.5), 0.8))
 		position.y = rules.ground(position) + rules.deck(position) + rules.climb(position)

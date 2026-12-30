@@ -67,6 +67,20 @@ func near_point(from: Vector3) -> Vector3:
 	return best
 
 
+# Where a leaking pipe is torn open: halfway from the pump to the tap. pipe_view.gd shows it there, at most a length off.
+func tear() -> Vector3:
+	var long := 0.0
+	for i in range(2, line.size() - 1):
+		long += line[i - 1].distance_to(line[i])
+	var left := long * 0.5
+	for i in range(2, line.size() - 1):
+		var leg := line[i - 1].distance_to(line[i])
+		if left <= leg:
+			return line[i - 1].lerp(line[i], left / maxf(leg, 0.01))
+		left -= leg
+	return position
+
+
 func covers(at: Vector3, reach: float) -> bool:
 	var spot := near_point(at)
 	return Vector2(at.x - spot.x, at.z - spot.z).length() <= reach

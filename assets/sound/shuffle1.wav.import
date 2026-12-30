@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dbwaowsircqx7"
-path="res://.godot/imported/clank.wav-e83a914529cecfc1457310dd988449ea.sample"
+uid="uid://dqtxs4fsetwoh"
+path="res://.godot/imported/shuffle1.wav-e49d9daad8905b85554173b2e999bac3.sample"
 
 [deps]
 
-source_file="res://assets/sound/clank.wav"
-dest_files=["res://.godot/imported/clank.wav-e83a914529cecfc1457310dd988449ea.sample"]
+source_file="res://assets/sound/shuffle1.wav"
+dest_files=["res://.godot/imported/shuffle1.wav-e49d9daad8905b85554173b2e999bac3.sample"]
 
 [params]
 

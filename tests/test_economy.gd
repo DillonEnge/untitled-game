@@ -55,8 +55,8 @@ func _run() -> void:
 	await _ticks(4)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
 	await _ticks(6)
-	_check(Simulated.find_all(Rocket).size() == 1, "an MLRS shot fires when the bank holds enough arms")
-	_check(int(director.arms_bank.get(me.slot, 0)) == 0, "the shot spends those arms")
+	_check(Simulated.find_all(Rocket).size() == 1, "an MLRS shot fires when its rack holds enough arms")
+	_check((Simulated.find_all(Mlrs)[0] as Mlrs).arms == 0 and int(director.arms_bank.get(me.slot, 0)) == Rules.ROCKET_ARMS, "the shot spends those arms, and the base keeps its last ones")
 	_finish("ECONOMY")
 
 

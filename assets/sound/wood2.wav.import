@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cvwah7bvw08lp"
-path="res://.godot/imported/dirt.wav-8cb900ffb1f635d2572a2ae9845f7574.sample"
+uid="uid://bpf7ahhfacelq"
+path="res://.godot/imported/wood2.wav-df388a35be3f1e91961b26a7189e8042.sample"
 
 [deps]
 
-source_file="res://assets/sound/dirt.wav"
-dest_files=["res://.godot/imported/dirt.wav-8cb900ffb1f635d2572a2ae9845f7574.sample"]
+source_file="res://assets/sound/wood2.wav"
+dest_files=["res://.godot/imported/wood2.wav-df388a35be3f1e91961b26a7189e8042.sample"]
 
 [params]
 

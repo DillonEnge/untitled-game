@@ -38,6 +38,9 @@ func _run() -> void:
 		clear = clear and not (absf(unit.position.x - home) < 2.0 and unit.position.z > -Rules.BELT_END - Rules.BELT_REACH - 1.5 and unit.position.z < -Rules.PAD.z)
 		for other: Node3D in out:
 			clear = clear and (other == unit or unit.position.distance_to(other.position) > 0.8)
+	for unit: Node3D in out:
+		var ahead := -unit.global_basis.z
+		_check(ahead.x * -signf(home) > 0.95 or unit == worker, "it faces the enemy: %s %.2f" % [unit.name, ahead.x])
 	_check(clear, "they make room for the next one")
 	var humvee: Humvee = Simulated.find_all(Humvee)[0]
 	_check(not humvee.rolls and humvee.boardable(), "a humvee rolls clear by itself and can be boarded")

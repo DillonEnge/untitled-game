@@ -246,6 +246,11 @@ func send_board(sender: int, soldier: Soldier, humvee: Humvee) -> void:
 func send_drive(sender: int, humvee: Humvee, at: Vector3) -> void:
 	if can_drive(sender, humvee):
 		humvee.order_drive(on_table(at))
+		humvee.serves = null
+		# Sent to a launcher, it keeps bringing it arms.
+		if not humvee is Mlrs and humvee.flat(at) > 1.0:
+			for director: MatchDirector in Simulated.find_all(MatchDirector):
+				humvee.serves = director.launcher_at(slot, at)
 
 
 func send_leave_ride(sender: int, humvee: Humvee) -> void:

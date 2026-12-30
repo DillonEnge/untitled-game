@@ -226,6 +226,11 @@ func lamp() -> Vector3:
 	return Vector3(cos(turn) * LAMP_R, sin(turn) * LAMP_R, 0.0)
 
 
+# The one of the two lamps that is up. The moon sits across from the heat lamp, and rises as that one sets.
+func shine() -> Vector3:
+	return lamp() if lamp().y > 0.0 else -lamp()
+
+
 # Each pond on the +X half, with its full radius in y. They sit clear of buildings, cover, bases and deposits.
 static func pond_spots() -> Array[Vector3]:
 	return [Vector3(77.0, 20.0, 35.0), Vector3(77.0, 20.0, -35.0), Vector3(217.0, 25.0, 0.0)]

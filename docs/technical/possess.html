@@ -40,7 +40,7 @@
       <section>
         <h2>Flight</h2>
         <div>
-        <p>POSSESSING and LEAVING last 0.8 s. The soldier obeys only after POSSESSED gives it ownership.</p>
+        <p>POSSESSING and LEAVING last 1.1 s. The camera does not travel. It closes in on the goal for the first half, jumps, and opens up again from there. <span class="path">signal_view.gd</span> draws the way with <span class="path">mind.gdshader</span>, and its rush covers the whole view when the camera jumps. The soldier obeys only after POSSESSED gives it ownership.</p>
         </div>
       </section>
       <section>
@@ -48,7 +48,8 @@
         <div>
         <p>From the table, <span class="path">take_unit</span> possesses the soldier it names, a driver included. The player then owns the humvee too, and <span class="path">steer</span> moves it.</p>
         <p>While a player is in a soldier, the eyes of that player's head roll back and show only white. <span class="path">head_view.gd</span> reads the commander's mode.</p>
-        <p>When the game opens, <span class="path">macro_rig.gd</span> draws the views from the ground and from the flight once behind a cover. Their shaders compile there, not during the first flight.</p>
+        <p>When the game opens, <span class="path">macro_rig.gd</span> draws the views from the ground and from the flight once behind a cover. Their shaders compile there, not during the first way in.</p>
+        <p><span class="path">hands_view.gd</span> draws what the player sees of the unit: the arms and the rifle, or the cab and the wheel. It also moves the head: the kick of a shot, the sway of the hover, and the push of the engine. Aim and hits do not follow any of that.</p>
         </div>
       </section>
     </div>
@@ -72,11 +73,11 @@
       <path d="M170 208 H230" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
       <text x="200" y="198" text-anchor="middle" font-size="13">possess</text>
       <path d="M380 208 H440" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="410" y="198" text-anchor="middle" font-size="13">0.8 s</text>
+      <text x="410" y="198" text-anchor="middle" font-size="13">1.1 s</text>
       <path d="M515 180 V96" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
       <text x="528" y="140" font-size="13">hop at head</text>
       <path d="M440 68 H105 V180" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="250" y="58" text-anchor="middle" font-size="13">0.8 s</text>
+      <text x="250" y="58" text-anchor="middle" font-size="13">1.1 s</text>
       <path d="M470 180 V156 H305 V180" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
       <text x="388" y="150" text-anchor="middle" font-size="13">hop</text>
       <path d="M250 236 V268 H105 V236" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>

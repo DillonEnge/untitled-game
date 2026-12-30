@@ -57,8 +57,8 @@ const RESPAWN := 5.0
 # How long a ping stays on the table, and how long a head gesture lasts.
 const PING_SEC := 3.0
 const EMOTE_SEC := 1.6
-# How long the camera takes to fly from the table, or another body, into a soldier.
-const POSSESS_SEC := 0.8
+# How long the way into a soldier takes, from the table or another body, and the way back.
+const POSSESS_SEC := 1.1
 # Thick cloud or fog between a possessed soldier and its player drains the signal, from full to cut in this many seconds.
 # Clear air restores all of it in the next.
 const LINK_DRAIN := 6.0
@@ -105,14 +105,14 @@ const RAIN_SLOW := 0.8
 # Units wade through a pond.
 const POND_SLOW := 0.6
 const SOLDIER_SPEED := 7.0
+# How fast a possessed one gains and loses speed. It glides a little.
+const SOLDIER_ACCEL := 48.0
 # Forge humvee. One seat. Driving spends no fuel. Speed is twice a walking soldier.
 const HUMVEE_METAL := 3
 const HUMVEE_SPEED := 14.0
 # A possessed driver steers: speed gained per second, and radians turned per second at speed.
 const HUMVEE_ACCEL := 12.0
 const HUMVEE_TURN := 1.8
-# The driver's eyes, above the roof.
-const HUMVEE_EYE := 1.9
 const HUMVEE_BOARD := 3.0
 # Two rockets or 12 shots. The driver steps out alive.
 const HUMVEE_HP := 12
@@ -171,11 +171,11 @@ const DRIVE_ROOM := 2.0
 # Oil and fuel are counted in whole liters. A can is what a soldier carries, what one unit burns, and what one press of arms burns.
 const CAN := 20
 # On this beat, in seconds, a pipe moves PIPE_LITERS, or loses PIPE_LEAK while it is torn. It has to fill before any oil comes out.
-const PIPE_FLOW := 0.2
+const PIPE_FLOW := 1.0
 const PIPE_LITERS := 1
 const PIPE_LEAK := 2
 # Liters in each meter of pipe.
-const PIPE_HOLDS := 0.4
+const PIPE_HOLDS := 0.16
 # MLRS: planned on the own bank, built by workers, driven and fired by the soldier in it.
 # A reticle on enemy territory sets the aim. A salvo scatters its rockets over that circle. A dome with ammo can shoot them down.
 const TRENCH_COST := 4
@@ -216,13 +216,24 @@ const ARMS_OIL := 8
 const METAL_KEEP := 3
 # One round for a gun takes 1. Rockets and the dome leave the last ARMS_KEEP for the guns.
 const ROCKET_ARMS := 4
+# What one salvo takes. A launcher fires from its own rack, which holds two. It fills near its base, or beside a humvee.
+const SALVO_ARMS := 24
+const MLRS_ARMS := 48
+# A box of arms ordered from the forge.
+const BOX_METAL := 2
+const BOX_ARMS := 16
 const ARMS_KEEP := 12
 const DOME_RELOAD := 10.0
 # What a soldier carries. It fills up by itself near its base, or beside a humvee, which carries a crate of its own and fills that at the base.
 const ROUNDS := 16
-const HUMVEE_ARMS := 32
+const HUMVEE_ARMS := 48
 const SUPPLY_BASE := 40.0
 const SUPPLY_RIDE := 8.0
+# Liters in the tank of a vehicle, what it burns for each meter, and how much of its speed is left when it runs dry.
+# One tank lasts for 4 km, seven times across the table. It fills by itself near its base, from the fuel there and then from the oil.
+const TANK := 40.0
+const BURN := 0.01
+const LIMP := 0.25
 # The ground is a net of triangles over squares this wide, no higher than HILL_TOP. war_view.gd draws the same net.
 const HILL_CELL := 4.0
 const HILL_COLS := 135
@@ -1014,6 +1025,11 @@ func floor_y(at: Vector3) -> float:
 
 
 # Where a unit on the belt of this side is, with this many seconds left until it stands on the ground.
+# The way to the enemy's side.
+static func front(slot: int) -> Quaternion:
+	return Quaternion(Vector3.UP, PI * 0.5 if slot == 0 else -PI * 0.5)
+
+
 func belt_spot(slot: int, left: float) -> Vector3:
 	var x := BASE_X if slot == 0 else -BASE_X
 	if left > BELT_FALL:

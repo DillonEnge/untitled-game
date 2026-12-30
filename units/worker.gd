@@ -184,7 +184,7 @@ func carry_to_plan(delta: float) -> void:
 	match task:
 		"P":
 			var pipe := pipe_job()
-			if reached(pipe.near_point(position), Rules.MINE_RANGE, delta):
+			if reached(pipe.tear() if pipe.built() else pipe.near_point(position), Rules.MINE_RANGE, delta):
 				if pipe.built():
 					pipe.patch()
 				else:
@@ -212,6 +212,8 @@ func reached(at: Vector3, close: float, delta: float) -> bool:
 	if flat(at) > close:
 		walk_to(at, delta)
 		return false
+	if fresh and job == Job.WALK:
+		quaternion = Rules.front(team_slot)
 	change_job(Job.IDLE)
 	stand(delta)
 	return true

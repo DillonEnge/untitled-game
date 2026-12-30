@@ -147,5 +147,5 @@ static func mlrs_status(mlrs: Mlrs) -> String:
 				return "Out of range"
 			if mlrs.left > 0:
 				return "Firing"
-			return "Reload %d s" % ceili(mlrs.wait) if mlrs.wait > 0.0 else "Needs arms"
+			return "Reload %d s" % ceili(mlrs.wait) if mlrs.wait > 0.0 else "Needs %d arms" % Rules.SALVO_ARMS
 	return "Parked"

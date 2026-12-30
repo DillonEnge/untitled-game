@@ -142,7 +142,8 @@ func _run() -> void:
 		puff = air.carry(puff, empty, air.gusts(), 1.0)
 	var went := _middle(puff) - before
 	print("a cloud in a wind of %.1f went %.1f m in 3 s" % [push.length(), went.length()])
-	_check(went.dot(push.normalized()) > push.length() * 1.5 and went.length() < push.length() * 4.5, "clouds travel with the wind")
+	# In a very light wind the grid itself takes up part of a meter.
+	_check(went.dot(push.normalized()) > push.length() * 1.5 - 0.5 and went.length() < push.length() * 4.5 + 0.5, "clouds travel with the wind")
 	_finish("AIR")
 
 

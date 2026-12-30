@@ -129,6 +129,8 @@ func _run() -> void:
 	await _until(func() -> bool: return mlrs.state == Mlrs.State.PARKED, 10.0)
 
 	# From the seat.
+	# Fog would keep the player out.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 	await _press(KEY_E)
 	await _land()
 	_check(me.possessed == soldier and mlrs.owner_id == me.owner_id, "its driver can be possessed")
