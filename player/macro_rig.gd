@@ -21,7 +21,8 @@ const CLOSE_UP := 7.0
 # The angle right after the jump, in degrees.
 const WAKE_FOV := 112.0
 # How many frames each view of _warm_up() stays. The lights and the haze follow the camera one frame late.
-const WARM_FRAMES := 2
+# A few more paints come into view with each of them, so that the bar keeps moving.
+const WARM_FRAMES := 6
 
 var _turn := REST
 var _tilt := 0.0
@@ -56,6 +57,8 @@ var hands: Node3D = preload("res://player/hands_view.gd").new()
 var _eye_y := 0.0
 # Hides the views of _warm_up(). Gone once they are drawn.
 var _cover: CanvasLayer
+# How much of _warm_up() is done.
+var _done: ProgressBar
 var _warmed := 0
 # Holds one small box for each paint that is first seen in the middle of a match.
 var _paints: Node3D
@@ -75,6 +78,8 @@ func _ready() -> void:
 		var sheet := ColorRect.new()
 		sheet.color = Color(0.03, 0.03, 0.04)
 		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# A drawn line has a shader of its own, and the sight on foot would be the first. This one does not show.
+		sheet.draw.connect(func() -> void: sheet.draw_line(Vector2.ZERO, Vector2(9.0, 9.0), sheet.color, 2.0))
 		_cover.add_child(sheet)
 		var line := Label.new()
 		line.text = "Setting up the table"
@@ -82,6 +87,18 @@ func _ready() -> void:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sheet.add_child(line)
+		sheet.theme = Ui.theme()
+		_done = ProgressBar.new()
+		_done.show_percentage = false
+		_done.max_value = 1.0
+		_done.step = 0.0
+		_done.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 4, 0, 0, Color.TRANSPARENT))
+		_done.set_anchors_preset(Control.PRESET_CENTER)
+		_done.offset_left = -160.0
+		_done.offset_right = 160.0
+		_done.offset_top = 26.0
+		_done.offset_bottom = 36.0
+		sheet.add_child(_done)
 		add_child(_cover)
 	_touch = get_parent().get_node_or_null("TouchPad") as CanvasLayer
 	if _touch:
@@ -229,11 +246,9 @@ func _warm_up(slot: int) -> bool:
 		[middle + Vector3.UP * (Rules.GLASS_H + 5.0), seat],
 		[seat.lerp(middle, 0.4), seat],
 		[seat, Vector3.ZERO],
-		# The same for lightning, and for the moon, which are lights of another kind.
-		[middle + Vector3.UP * Rules.EYE_H, seat, "bolt"],
-		[seat, Vector3.ZERO, "bolt"],
+		# The same for the moon, which is a light of another kind.
+		[middle + Vector3.UP * Rules.EYE_H, seat, "moon"],
 		[seat, Vector3.ZERO, "moon"],
-		[seat, Vector3.ZERO, "moon bolt"],
 	]
 	if _paints == null:
 		_show_paints()
@@ -241,6 +256,8 @@ func _warm_up(slot: int) -> bool:
 	process_priority = 100
 	var step := _warmed / WARM_FRAMES
 	_warmed += 1
+	# The first views find the most to compile, so the bar runs ahead of the count to keep to the time it takes.
+	_done.value = pow(float(_warmed) / float(views.size() * WARM_FRAMES), 0.35)
 	if step >= views.size():
 		_cover.queue_free()
 		_cover = null
@@ -253,12 +270,13 @@ func _warm_up(slot: int) -> bool:
 	_cam.near = 0.05
 	_cam.look_at_from_position(views[step][0], views[step][1])
 	hands.call("warm", _cam, slot)
+	var batch := ceilf(float(_paints.get_child_count()) / float(WARM_FRAMES - 1))
+	for paint: Node3D in _paints.get_children():
+		paint.visible = paint.get_index() < batch * ((_warmed - 1) % WARM_FRAMES)
 	# In the views of the table they lie on it, where the moon and lightning reach them.
 	_paints.global_position = Vector3(0.0, 1.0, 0.0) if views[step][1] == Vector3.ZERO else _cam.global_transform * Vector3(0.0, 0.0, -4.0)
 	var lights: String = views[step][2] if views[step].size() > 2 else ""
-	if "bolt" in lights:
-		(get_node("../Storm").get("_light") as Light3D).visible = true
-	if "moon" in lights:
+	if lights == "moon":
 		(get_node("../SkyView").get("_spot") as Light3D).visible = false
 		(get_node("../SkyView").get("_light") as Light3D).visible = true
 	return true
@@ -280,17 +298,31 @@ func _show_paints() -> void:
 	lit.emission_enabled = true
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 0.3
+	# The bodies of the players, plain and glowing. The haze does not reach them, and only the light of the hall does.
+	var body := BoardView.material()
+	body.disable_fog = true
+	var shining := body.duplicate() as StandardMaterial3D
+	shining.emission_enabled = true
 	# What the war leaves behind.
 	var war := get_node("../WarView")
-	for paint: Material in [WarView.lying(Color.WHITE), WarView.wall_paint(), SpillView.paint(), Debris.paint(), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "char"), war.call("_color", "tree"), plan, lit, storm.get("_ink"), storm.get("_haze"), placed.material_override, ring.material_override, Fx._glow(Color.WHITE), Fx._glow(Color(1.0, 1.0, 1.0, 0.5))]:
+	# Drawing many at once is a shader of its own, and each one takes a while to compile. So only what is drawn that way gets it.
+	var white := Fx._glow(Color.WHITE)
+	var burnt := war.call("_color", "char") as Material
+	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), body, shining, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
+	var many: Array[Material] = [WarView.lying(Color.WHITE), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "tree"), plan, lit, placed.material_override, burnt, white]
+	for paint in single:
 		_kept.append(paint)
 		var one := MeshInstance3D.new()
 		one.mesh = box
 		one.material_override = paint
 		one.position.x = _paints.get_child_count() * 0.12 - 1.0
+		if paint == body or paint == shining:
+			one.layers = SkyView.HALL_LAYER
 		_paints.add_child(one)
-		_paints.add_child(_many(box, paint, one.position + Vector3(0.0, 0.5, 0.0)))
-	# Flying bits are drawn many at once, which is a shader of its own.
+	for paint in many:
+		_kept.append(paint)
+		_paints.add_child(_many(box, paint, Vector3(_paints.get_child_count() * 0.12 - 2.6, 0.5, 0.0)))
+	# Flying bits.
 	var tinted := WarView.smoke_paint()
 	tinted.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept.append(tinted)
@@ -406,9 +438,9 @@ func _place_inside(commander: Commander, delta: float) -> void:
 		_eye_y = body.global_position.y
 	_eye_y = lerpf(_eye_y, body.global_position.y, 1.0 - exp(-delta * 16.0))
 	_eye_y = clampf(_eye_y, body.global_position.y - 0.25, body.global_position.y + 0.25)
-	hands.call("sway", body, _yaw, _pitch, _zoom_held(), Prefs.shake, delta)
+	hands.call("glide", body, _yaw, _pitch, _zoom_held(), Prefs.shake, delta)
 	var turn := Basis.from_euler(Vector3(_pitch + jolt.x + hands.punch, _yaw + jolt.y, hands.roll))
-	_cam.global_transform = Transform3D(turn, Vector3(body.global_position.x, _eye_y + Rules.EYE_H, body.global_position.z) + turn * (hands.shift as Vector3))
+	_cam.global_transform = Transform3D(turn, Vector3(body.global_position.x, _eye_y + Rules.EYE_H, body.global_position.z))
 	hands.call("show_rifle", _cam, commander.slot)
 
 

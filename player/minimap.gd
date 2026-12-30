@@ -64,11 +64,15 @@ func _draw() -> void:
 		var z := (i / 24.0 - 1.0) * Rules.TABLE_HZ
 		course.append(_map(Vector3(Rules.river_x(z), 0.0, z)))
 	draw_polyline(course, Color(0.5, 0.27, 0.66), river)
+	var skies := Simulated.find_all(Air)
+	var pond := 0
 	for spot in Air.pond_spots():
 		for side: float in [1.0, -1.0]:
+			var filled: float = 0.85 if skies.is_empty() else (skies[0] as Air).brim(pond)
+			pond += 1
 			var edge := PackedVector2Array()
 			for i in 24:
-				var out := spot.y * Air.POND_BRIM * Air.shore(TAU * i / 24.0, spot)
+				var out := spot.y * filled * Air.shore(TAU * i / 24.0, spot)
 				edge.append(_map(Vector3((spot.x + cos(TAU * i / 24.0) * out) * side, 0.0, spot.z + sin(TAU * i / 24.0) * out)))
 			draw_colored_polygon(edge, Color(0.16, 0.45, 0.62))
 	for building: Building in Simulated.find_all(Building):

@@ -106,29 +106,6 @@ def shaped(length, envelope):
     return out[:length]
 
 
-# Whispers with no words in them: breath through the shapes a mouth takes for each vowel, with an s or a sh between.
-VOWELS = ((730, 1090, 2440), (270, 2290, 3010), (530, 1840, 2480), (570, 840, 2410), (300, 870, 2240))
-for number in range(1, 5):
-    plan = []
-    end = 0.15
-    for i in range(int(rng.integers(5, 9))):
-        long = rng.uniform(0.11, 0.24)
-        plan.append((end, long, VOWELS[rng.integers(5)], rng.uniform(0.5, 1.0), rng.choice([0.0, 4200.0, 6500.0])))
-        end += long + rng.uniform(0.03, 0.12) + (0.25 if rng.random() < 0.2 else 0.0)
-
-    def mouth(now, pitches):
-        out = np.zeros(len(pitches))
-        for start, long, vowel, force, hiss in plan:
-            along = (now - start) / long
-            if -0.35 < along < 0.0 and hiss:
-                out += 0.5 * force * np.exp(-(((pitches - hiss) / 1300) ** 2))
-            if 0.0 <= along <= 1.0:
-                out += force * np.sin(np.pi * along) ** 0.7 * sum(a * np.exp(-(((pitches - f) / w) ** 2)) for f, w, a in zip(vowel, (110, 160, 240), (0.7, 1.0, 0.8)))
-        return out
-
-    save("whisper%d" % number, shaped(int(RATE * (end + 0.3)), mouth), 0.6)
-
-
 # The air conditioning of the hall: a duct that rumbles, a fan far off, and air through a grille. It is made of whole
 # turns in the loop, so there is no seam.
 LONG = 24

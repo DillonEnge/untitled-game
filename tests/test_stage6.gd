@@ -32,7 +32,7 @@ func _run() -> void:
 	Simulated.send_command(director.debug_teleport, [own, Vector3(76.5, 0.05, 30.0)])
 	await _ticks(10)
 	_check("Water slows you" in (hud._prompts as Label).text, "a wading soldier is told why it is slow")
-	Simulated.send_command(director.debug_set_hour, [100.0])
+	Simulated.send_command(director.debug_set_hour, [Air.NOON + Air.DAY * 0.5])
 	await _ticks(4)
 	_check(air.lamp().y < 0.0, "the hour can be set to night")
 	_finish("STAGE6")

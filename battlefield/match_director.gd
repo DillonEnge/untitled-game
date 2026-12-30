@@ -507,6 +507,7 @@ func plan_pipe(slot: int, spot: Vector3) -> void:
 			pipe.position = spot
 			pipe.line = pipe_line(slot, spot.z)
 			pipe.ramps = pipe_ramps(pipe.line)
+			pipe.beds = ramp_beds(pipe.ramps)
 			return
 	var pipe := pipe_scene.instantiate() as Pipe
 	pipe.slot = slot
@@ -515,7 +516,16 @@ func plan_pipe(slot: int, spot: Vector3) -> void:
 	pipe.position = spot
 	pipe.line = pipe_line(slot, spot.z)
 	pipe.ramps = pipe_ramps(pipe.line)
+	pipe.beds = ramp_beds(pipe.ramps)
 	add_sibling(pipe)
+
+
+func ramp_beds(ramps: Array[Vector3]) -> Array[Vector3]:
+	var beds: Array[Vector3] = []
+	for rules: Rules in Simulated.find_all(Rules):
+		for ramp in ramps:
+			beds.append(rules.ramp_bed(ramp))
+	return beds
 
 
 func pipe_ramps(line: Array[Vector3]) -> Array[Vector3]:

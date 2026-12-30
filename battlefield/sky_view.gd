@@ -37,7 +37,7 @@ var _lamp: MeshInstance3D
 var _hood: MeshInstance3D
 var _glow := StandardMaterial3D.new()
 var _ponds: Array[MeshInstance3D] = []
-var _bed := ShaderMaterial.new()
+var _beds: Array[ShaderMaterial] = []
 var _outside := DirectionalLight3D.new()
 # The lamp seen from the table: a light at the lamp itself, so its light and shadows spread out from there.
 # One shadow picture of the whole table is too coarse on foot. There _light stands in, turned the way the lamp lies from the camera.
@@ -96,10 +96,13 @@ func _ready() -> void:
 	_moon = _part("res://assets/sculta/moon.glb", _pale)
 	_moon.add_child(_moon_hood(steel))
 	_water.shader = preload("res://battlefield/water.gdshader")
-	_bed.shader = preload("res://battlefield/pond_bed.gdshader")
 	for spot in Air.pond_spots():
 		for side: float in [1.0, -1.0]:
-			var bowl := _pool(spot, side, _bed, true)
+			# Each stands at its own height.
+			var bed := ShaderMaterial.new()
+			bed.shader = preload("res://battlefield/pond_bed.gdshader")
+			_beds.append(bed)
+			var bowl := _pool(spot, side, bed, true)
 			bowl.position = Vector3(spot.x * side, 0.0, spot.z)
 			var pond := _pool(spot, side, _water, false)
 			pond.position = bowl.position
@@ -224,12 +227,13 @@ func _process(_delta: float) -> void:
 		_fill.ambient_light_energy = lerpf(NIGHT_SHADE, DAY_SHADE, glow)
 		# WarView sets the haze's color by day.
 		_fill.fog_light_energy = lerpf(0.25, 1.0, glow)
-		for pond in _ponds:
+		for i in _ponds.size():
+			var pond := _ponds[i]
 			# As the water falls it draws back down the bowl. A little wider than its line on the bank, so no gap shows.
-			var filled := air.level * Air.POND_BRIM
+			var filled := air.brim(i)
 			pond.scale = Vector3(filled * 1.02, 1.0, filled * 1.02)
 			pond.position.y = -Air.POND_DEEP * (1.0 - filled * filled)
-			_bed.set_shader_parameter("filled", filled)
+			_beds[i].set_shader_parameter("filled", filled)
 
 
 # The water of a pond, or the bowl it lies in, out to its uneven edge.

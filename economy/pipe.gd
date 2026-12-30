@@ -13,6 +13,8 @@ var oil := 0
 var line: Array[Vector3] = []
 # Where units can go over it once it is finished, see Rules.pipe_ramps().
 var ramps: Array[Vector3] = []
+# How each of them lies on the ground, see Rules.ramp_bed().
+var beds: Array[Vector3] = []
 
 
 func built() -> bool:

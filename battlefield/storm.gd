@@ -24,7 +24,7 @@ const SOUND_OUT := 0.03
 const TREE_PULL := 14.0
 # The light a bolt throws on the ground, and how far.
 const FORCE := 45.0
-const REACH := 260.0
+const REACH := 640.0
 
 # The flash now, 0 to 1, as bright as it is where the camera stands.
 var glare := 0.0
@@ -66,7 +66,10 @@ func _ready() -> void:
 	_light.light_color = Color(0.72, 0.8, 1.0)
 	_light.light_cull_mask = 1 | MirrorView.HIDDEN
 	_light.light_specular = 0.1
-	_light.visible = false
+	# It is always on, mostly at no strength. Each thing it reaches is drawn by another shader than one without it, and the first
+	# flash would have to wait for them all. So its reach is the whole table from anywhere.
+	_light.light_energy = 0.0
+	_light.position.y = 40.0
 	add_child(_light)
 	# Under the HUD, so its text stays readable through a flash.
 	var layer := CanvasLayer.new()
@@ -112,7 +115,6 @@ func _process(delta: float) -> void:
 	_white.color = Color(0.93, 0.95, 1.0, blind * close * close * 0.8 if inside and not soft else 0.0)
 	# SkyView sets the fill light each frame, just before this adds to it.
 	_fill.ambient_light_energy += glare * 1.2
-	_light.visible = glare > 0.002
 	_light.light_energy = glare * FORCE
 	# By name: AirView reads the settings, which a test cannot compile against.
 	get_node("../AirView").call("flash", _at, glare * (2.0 if inside else 3.0))

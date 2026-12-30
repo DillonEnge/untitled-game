@@ -61,6 +61,7 @@ func _shade(part: String) -> ShaderMaterial:
 	_mats.append(mat)
 	mat.set_shader_parameter("paint", COLORS[part])
 	mat.set_shader_parameter("glow", 1.0 if part == "light" else 0.0)
+	mat.set_shader_parameter("cloth", 1.0 if part in ["blue", "red"] else 0.0)
 	return mat
 
 

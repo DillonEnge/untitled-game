@@ -16,7 +16,7 @@ func _run() -> void:
 	var missed := 0
 	var drawn := 0
 	for look in 16:
-		Simulated.send_command(director.debug_set_hour, [40.0 + look * 7.0])
+		Simulated.send_command(director.debug_set_hour, [Air.NOON + look * 21.0])
 		# A heavy cloud on some looks, so there is always rain with hard edges.
 		if look % 4 == 0:
 			Simulated.send_command(director.debug_set_air, [Vector3(-60.0, 0.0, 20.0), 40.0, 1.4, 0.5])

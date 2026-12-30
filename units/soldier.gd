@@ -493,7 +493,7 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 	Simulated.view(func():
 		var streak := _tracer.instantiate() as Tracer
 		get_tree().current_scene.add_child(streak)
-		streak.show_shot(Fx.live.leaves(muzzle, shooter), to)
+		streak.show_shot(Fx.live.leaves.bind(self, muzzle, shooter), to)
 		Fx.live._count("tracer")
 		Fx.live.shot(muzzle, to, met, shooter, on)
 	)

@@ -31,6 +31,7 @@ func _run() -> void:
 		quit(1)
 		return
 	for z: float in [AT, 0.0, 30.0, -Rules.TABLE_HZ + 0.4, Rules.TABLE_HZ - 0.4]:
+		_clear()
 		await _walk_from(soldier, _by(8.0, z), 90)
 		_check(minf(Rules.bank(soldier.position), pushed) >= bank - 0.01, "the oil stops a soldier at z %.0f" % z)
 	var ore: Deposit = null
@@ -42,12 +43,15 @@ func _run() -> void:
 		for deposit: Deposit in Simulated.find_all(Deposit):
 			if deposit.position.x > bank and deposit.remaining > 0:
 				ore = deposit
+		_clear()
 		await _teleport(soldier, ore.position + Vector3(1.0, 0.05, 0.0))
 		await _press(KEY_F)
 		await _teleport(soldier, _by(6.0, AT))
 		await _press(KEY_R)
 	_check(bridge.built() and me.carry_metal == 0, "carried metal finishes the bridge")
+	_clear()
 	await _walk_from(soldier, _by(8.0, AT), 200)
+	_clear()
 	_check(Rules.bank(soldier.position) < -bank, "a soldier walks over the finished bridge")
 	await _walk_from(soldier, _by(8.0, AT - 20.0), 90)
 	_check(Rules.bank(soldier.position) >= bank - 0.01, "the oil still blocks away from the bridge")
@@ -62,6 +66,7 @@ func _run() -> void:
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s != soldier:
 			other = s
+	_clear()
 	await _teleport(other, _by(-1.0, AT))
 	await _teleport(soldier, _by(10.0, AT - 10.0))
 	_look_at(bridge.position + Vector3(3.0, 0.1, 0.0))
@@ -72,6 +77,7 @@ func _run() -> void:
 	while not _bridges().is_empty() and Time.get_ticks_msec() < deadline:
 		# More rounds than one soldier carries.
 		Simulated.send_command(director.debug_arm, [me.slot, Rules.ARMS_CAP])
+		_clear()
 		await _ticks(10)
 	_mouse(false)
 	await _ticks(6)
@@ -100,3 +106,8 @@ func _walk_from(soldier: Soldier, at: Vector3, ticks: int) -> void:
 	pushed = Rules.bank(soldier.position)
 	_key(KEY_W, false)
 	await _ticks(4)
+
+
+# Fog would cut the signal and throw the player out of the soldier.
+func _clear() -> void:
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])

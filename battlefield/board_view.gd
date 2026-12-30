@@ -61,6 +61,8 @@ const POD_TILT := 0.75
 # A soldier hides its helmet while the camera is this close to its eyes, in meters.
 const HELMET_CLEAR := 1.0
 
+var _beats := 0
+
 
 func _process(delta: float) -> void:
 	var mine := _my_slot()
@@ -131,8 +133,19 @@ func _process(delta: float) -> void:
 	for shot: Interceptor in Simulated.find_all(Interceptor):
 		_paint(shot, Color(0.95, 0.96, 1.0))
 		(shot.get_node("Model") as Node3D).look_at(shot.global_position + shot.heading())
+	# The sound of a beat comes with its first stroke.
+	var beats := int(Time.get_ticks_msec() / 1000.0 / BEAT_SEC)
+	var strikes := beats != _beats
+	_beats = beats
 	for heart: Heart in Simulated.find_all(Heart):
 		_paint(heart, HEART)
+		if strikes and heart.hp > 0 and Fx.live != null:
+			# The whole case sounds, so it comes from the nearest of its glass and drowns out the rest there. The glass dulls it,
+			# until it breaks. From the seat you hear your own farther, which is in your chest.
+			var own := heart.slot == mine and eye.y > Rules.GLASS_H
+			var middle := heart.global_position + Vector3(0.0, Rules.HEART_HALF.y, 0.0)
+			var nearest := eye.clamp(middle - Rules.HEART_HALF, middle + Rules.HEART_HALF)
+			Fx.live.play("beat" if heart.glass_hp > 0 else "bare", nearest, 3.5, true, Fx.REACH * (4.0 if own else 1.0))
 		for mesh: MeshInstance3D in _meshes(heart.get_node("Model")):
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("beat", beat(heart))
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("squeeze", squeeze(heart))

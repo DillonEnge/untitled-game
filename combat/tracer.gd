@@ -6,27 +6,43 @@ extends Node3D
 const SPEED := 200.0
 const LONG := 2.2
 
+# Says where the end of the barrel is now.
+var _barrel: Callable
 var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+var _drawn := false
 var _way := Vector3.FORWARD
 var _length := 0.0
 # Starts whole, so even a slow machine draws it once.
 var _gone := LONG
 
 
-func show_shot(from: Vector3, to: Vector3) -> void:
+func show_shot(barrel: Callable, to: Vector3) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(3.0, 2.3, 0.8)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = mat
-	_from = from
-	_length = from.distance_to(to)
+	_barrel = barrel
+	_to = to
+	_aim()
+	# The kick of the shot has still to move the rifle in this picture.
+	_aim.call_deferred()
+
+
+func _aim() -> void:
+	_from = _barrel.call()
+	_length = _from.distance_to(_to)
 	if _length > 0.05:
-		_way = (to - from) / _length
+		_way = (_to - _from) / _length
 	_place()
 
 
 func _process(delta: float) -> void:
+	if not _drawn:
+		# The first picture has it whole at the barrel.
+		_drawn = true
+		return
 	_gone += delta * SPEED
 	if _gone - LONG >= _length:
 		queue_free()

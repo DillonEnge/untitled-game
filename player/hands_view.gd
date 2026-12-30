@@ -16,7 +16,6 @@ const AIM_FOV := 46.0
 const SIGHT := Vector3(0.26, 0.985, -0.32)
 const HIP := Vector3(0.17, -0.1, -0.5)
 const AIMED := Vector3(0.0, 0.0, -0.3)
-const MUZZLE := Vector3(0.26, 0.89, -0.83)
 # The steering wheel and the needle in cab.sculta.
 const WHEEL := Vector3(0.0, -0.4, -0.45)
 const WHEEL_TILT := -0.42
@@ -24,7 +23,7 @@ const DIAL := Vector3(-0.075, -0.325, -0.533)
 const STEER := 0.75
 const FLASH_SEC := 0.045
 
-# How the head moves with the body, for the camera: a roll into a turn, a sway, and the kick of a shot. All in radians and meters.
+# How the head moves with the body, for the camera: a roll into a turn, a push, and the kick of a shot. All in radians and meters.
 var roll := 0.0
 var shift := Vector3.ZERO
 var punch := 0.0
@@ -44,7 +43,6 @@ var _last_yaw := 0.0
 var _last_pitch := 0.0
 var _drag := Vector2.ZERO
 var _drift := Vector3.ZERO
-var _pace := 0.0
 var _clock := 0.0
 var _flash_left := 0.0
 var _turned := 0.0
@@ -68,7 +66,6 @@ func _ready() -> void:
 	_flash.mesh = ball
 	_flash.material_override = Fx._glow(Fx.hot(Color(1.0, 0.8, 0.4), 2.5))
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flash.position = MUZZLE
 	_flash.visible = false
 	_rifle.add_child(_flash)
 	_cab.add_child(CAB.instantiate())
@@ -136,12 +133,16 @@ func _shade(unit: Node3D, inside: bool) -> void:
 		unit.set_meta("inside", true)
 	else:
 		unit.remove_meta("inside")
-	for name: String in (["Model", "Pod"] if unit is Humvee else ["Gun"]):
+	for name: String in (["Model", "Pod"] if unit is Humvee else ["Model", "Gun"]):
 		var model := unit.get_node_or_null(name)
 		if model == null:
 			continue
 		for mesh: MeshInstance3D in BoardView._meshes(model):
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if inside else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			# What throws no shadow, such as the flame of the jet, is only hidden.
+			if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				mesh.visible = not inside
+			else:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if inside else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func fired() -> void:
@@ -149,16 +150,17 @@ func fired() -> void:
 	_flash_left = FLASH_SEC
 	_flash.rotation = Vector3(0.0, 0.0, randf() * TAU)
 	_flash.scale = Vector3(randf_range(0.1, 0.16), randf_range(0.05, 0.09), randf_range(0.2, 0.3))
+	# It bursts out of the barrel, and does not sit round it.
+	_flash.position = Fx.MUZZLE + Vector3(0.0, 0.0, -_flash.scale.z * 0.42)
 
 
 # Where a round seems to leave the rifle, far enough out that its trail does not fill the view.
 func muzzle(cam: Camera3D) -> Vector3:
-	return cam.global_position + cam.global_position.direction_to(_rifle.global_transform * MUZZLE) * 1.6
+	return cam.global_position + cam.global_position.direction_to(_rifle.global_transform * Fx.MUZZLE) * 1.6
 
 
-# The movement of a head on foot. calm is the player's setting for shaking, 0 to 1.
-func sway(body: Soldier, yaw: float, pitch: float, aiming: bool, calm: float, delta: float) -> void:
-	_clock += delta
+# The movement of a head on a jet: it tips with the thrust and has no steps to bob with. calm is the player's setting for shaking, 0 to 1.
+func glide(body: Soldier, yaw: float, pitch: float, aiming: bool, calm: float, delta: float) -> void:
 	aimed = move_toward(aimed, 1.0 if aiming else 0.0, delta * 6.0)
 	_raised = minf(1.0, _raised + delta * 3.0)
 	kick *= exp(-delta * 13.0)
@@ -169,12 +171,10 @@ func sway(body: Soldier, yaw: float, pitch: float, aiming: bool, calm: float, de
 	_last_yaw = yaw
 	_last_pitch = pitch
 	_drag = _drag.lerp((turn * 0.014).limit_length(0.075), 1.0 - exp(-delta * 11.0))
-	# The body glides on its jet: it leans into the way it goes, and rides a slow swell.
+	# It leans into the way it goes.
 	var speed := Quaternion(Vector3.UP, yaw).inverse() * (body.get_meta("hover_speed", Vector3.ZERO) as Vector3) / Rules.SOLDIER_SPEED
 	_drift = _drift.lerp(speed, 1.0 - exp(-delta * 7.0))
-	_pace += delta * (2.2 + 5.0 * minf(1.0, _drift.length()))
 	roll = -_drift.x * 0.022 * calm
-	shift = Vector3(sin(_pace * 0.5) * 0.012 * _drift.length(), sin(_pace) * (0.004 + 0.016 * _drift.length()), 0.0) * calm
 
 
 func show_rifle(cam: Camera3D, slot: int) -> void:
@@ -186,7 +186,6 @@ func show_rifle(cam: Camera3D, slot: int) -> void:
 	var loose := 1.0 - 0.8 * aim
 	var up := 1.0 - pow(1.0 - _raised, 3.0)
 	var at := HIP.lerp(AIMED, aim)
-	at += Vector3(sin(_pace * 0.5) * 0.012, absf(cos(_pace * 0.5)) * 0.01 - 0.005, 0.0) * (0.3 + _drift.length()) * loose
 	at += Vector3(_drag.x * 0.45 - _drift.x * 0.012, -_drag.y * 0.35, _drift.z * 0.02) * loose
 	at += Vector3(0.0, 0.006 * kick * loose, 0.065 * kick)
 	at.y -= 0.4 * (1.0 - up)

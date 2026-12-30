@@ -13,7 +13,7 @@ const SPLASHES := 900
 const SPLASH_NEAR := 22.0
 
 # How many steps each pixel takes through the air, for each detail in the menu.
-const STEPS: Array[int] = [24, 12, 8]
+const STEPS: Array[int] = [56, 32, 18]
 
 # The small map's picture of the same air, one pixel a cell.
 static var cover: ImageTexture
@@ -26,7 +26,8 @@ var _misty := false
 var _wet: Array[ShaderMaterial] = []
 var _close: Array[MultiMeshInstance3D] = []
 var _label: Label
-var _seen := -1.0
+# The heat of the last grid drawn. It is never twice the same.
+var _seen: PackedFloat32Array = []
 var _blend := 1.0
 
 
@@ -51,13 +52,16 @@ func _process(delta: float) -> void:
 	for air: Air in Simulated.find_all(Air):
 		if air.warm.is_empty():
 			return
-		# The grid changes on its own beat. Draw from the last one toward the next.
-		if air.wait < _seen:
+		# The grid changes on its own beat. Draw from the last one toward the next. Air.wait cannot tell when: it is smoothed
+		# between ticks, so it falls over two frames.
+		if air.warm != _seen:
+			_seen = air.warm.duplicate()
 			var image := _paint(air)
 			_old.update(_new.get_image())
 			_new.update(image)
 			_busy.update(_mark(air))
-			_blend = 0.0
+			# A step can come a little before or after its time. What is left over is carried on, or the clouds would jump there.
+			_blend = clampf(_blend - 1.0, -0.1, 0.1)
 			var foggy := false
 			var misty := false
 			for i in air.fog.size():
@@ -68,8 +72,7 @@ func _process(delta: float) -> void:
 			# The last grid can still hold the end of the fog.
 			_mat.set_shader_parameter("misty", misty or _misty)
 			_misty = misty
-		_seen = air.wait
-		_blend = minf(1.0, _blend + delta / Air.STEP)
+		_blend = minf(1.2, _blend + delta / Air.STEP)
 		_mat.set_shader_parameter("blend", _blend)
 		_mat.set_shader_parameter("steps", STEPS[int(Prefs.now("clouds"))])
 		_mat.set_shader_parameter("lamp", air.shine())
@@ -95,19 +98,22 @@ func _setup() -> void:
 	_old = ImageTexture.create_from_image(blank)
 	_new = ImageTexture.create_from_image(blank)
 	_busy = ImageTexture.create_from_image(Image.create(Air.COLS, Air.ROWS, false, Image.FORMAT_RGBA8))
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.06
-	var slices := noise.get_seamless_image_3d(32, 32, 32)
-	for slice in slices:
-		slice.convert(Image.FORMAT_R8)
+	# assets/cloud_noise.py bakes it: 64 slices, 8 in a row.
+	var sheet := (load("res://assets/cloud_noise.png") as Texture2D).get_image()
+	sheet.convert(Image.FORMAT_RGB8)
+	var slices: Array[Image] = []
+	for i in 64:
+		slices.append(sheet.get_region(Rect2i(i % 8 * 64, i / 8 * 64, 64, 64)))
 	var puff := ImageTexture3D.new()
-	puff.create(Image.FORMAT_R8, 32, 32, 32, false, slices)
+	puff.create(Image.FORMAT_RGB8, 64, 64, 64, false, slices)
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://battlefield/air.gdshader")
 	_mat.set_shader_parameter("air_old", _old)
 	_mat.set_shader_parameter("air_new", _new)
 	_mat.set_shader_parameter("puff", puff)
 	_mat.set_shader_parameter("busy", _busy)
+	_mat.set_shader_parameter("gust_a", _gusts(0))
+	_mat.set_shader_parameter("gust_b", _gusts(2))
 	# Over smoke and glass, and under the rings that show orders.
 	_mat.render_priority = 1
 	material_override = _mat
@@ -119,6 +125,18 @@ func _setup() -> void:
 	_close.append(_shower(ring, SPLASHES, "res://battlefield/splash.gdshader", SPLASH_NEAR))
 	(get_node("../WarView") as WarView)._mud.set_shader_parameter("air_new", _new)
 	(get_node("../SkyView") as SkyView)._water.set_shader_parameter("air_new", _new)
+
+
+# The wind of one swirl in red and green, and of the next in blue and alpha.
+func _gusts(first: int) -> ImageTexture:
+	var image := Image.create(Air.COLS * 2, Air.ROWS * 2, false, Image.FORMAT_RGBAH)
+	for row in Air.ROWS * 2:
+		for col in Air.COLS * 2:
+			var at := Vector3((col + 0.5) / (Air.COLS * 2) * 2.0 - 1.0, 0.0, (row + 0.5) / (Air.ROWS * 2) * 2.0 - 1.0) * Vector3(Rules.TABLE_HX, 0.0, Rules.TABLE_HZ)
+			var a := Air.gust(at, 1.0 if first == 0 else 0.0, 0.0, 1.0 if first == 2 else 0.0, 0.0)
+			var b := Air.gust(at, 0.0, 1.0 if first == 0 else 0.0, 0.0, 1.0 if first == 2 else 0.0)
+			image.set_pixel(col, row, Color(a.x, a.y, b.x, b.y))
+	return ImageTexture.create_from_image(image)
 
 
 # The shader puts every one of them in its place, so they all start in the middle.

@@ -51,7 +51,7 @@ func _run() -> void:
 	var moon := current_scene.get_node("DirectionalLight3D") as DirectionalLight3D
 	var sun: SpotLight3D = current_scene.get_node("SkyView").get("_spot")
 	var weather: Air = Simulated.find_all(Air)[0]
-	for hour: float in [6.0, 40.0, 72.0]:
+	for hour: float in [18.0, Air.NOON, 216.0]:
 		Simulated.send_command(director.debug_set_hour, [hour])
 		await _ticks(6)
 		await process_frame
@@ -60,13 +60,13 @@ func _run() -> void:
 			for z: float in [-Rules.TABLE_HZ, Rules.TABLE_HZ]:
 				holds = holds and rad_to_deg((-sun.global_basis.z).angle_to(Vector3(x, 0.0, z) - sun.global_position)) < sun.spot_angle
 		_check(sun.visible and not moon.visible and sun.shadow_enabled and sun.global_position.distance_to(weather.lamp()) < 5.0 and holds, "at hour %d light and shadows come from the lamp and cover the table" % int(hour))
-		if hour == 6.0:
+		if hour == 18.0:
 			_check(sun.light_color.b < 0.5, "sunrise is warm")
-	Simulated.send_command(director.debug_set_hour, [100.0])
+	Simulated.send_command(director.debug_set_hour, [Air.NOON + Air.DAY * 0.5])
 	await _ticks(6)
 	await process_frame
 	_check(moon.visible and not sun.visible and moon.light_energy < 0.8 and air.ambient_light_energy > 0.4, "only moonlight is left at night, and units still show")
-	Simulated.send_command(director.debug_set_hour, [40.0])
+	Simulated.send_command(director.debug_set_hour, [Air.NOON])
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == me.slot:
 			await _possess(soldier)

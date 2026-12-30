@@ -192,8 +192,12 @@ func _show_forge(works: bool, up: bool, delta: float) -> void:
 	# Up slowly and down hard, at three quarters of the beat.
 	var fall := smoothstep(0.65, 0.75, _beat) * (1.0 - smoothstep(0.78, 1.0, _beat))
 	_hammer.position.y = -STROKE * fall
+	if Fx.live != null:
+		Fx.live.run(_machine, "fire", Vector3(0.0, 1.5, -2.0), linear_to_db(maxf(0.0001, _heat)) - 2.0)
 	if was < 0.75 and _beat >= 0.75:
 		_sparks.restart()
+		if Fx.live != null:
+			Fx.live.play("strike", _sparks.global_position, 2.0, true, Fx.REACH)
 
 
 func _show_still(works: bool, oil: float, fuel: float, delta: float) -> void:

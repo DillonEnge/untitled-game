@@ -1,12 +1,14 @@
 extends "res://tests/harness.gd"
 
-# Runs the water cycle past one full day, and times it against the rest of the match.
+# Runs the water cycle from day into night, and times it against the rest of the match.
 
 
 func _run() -> void:
 	if not await _boot():
 		return
 	var air: Air = Simulated.find_all(Air)[0]
+	# Late enough in the day to see the night as well.
+	Simulated.send_command(director.debug_set_hour, [Air.NOON + 25.0])
 	_check(_ponds_clear(), "no pond touches a building, tree, trench, base or deposit")
 	var sky := current_scene.get_node("SkyView")
 	var cam := current_scene.get_viewport().get_camera_3d()
@@ -141,6 +143,14 @@ func _run() -> void:
 	for i in roundi(3.0 / Air.STEP):
 		puff = air.carry(puff, empty, air.gusts(), 1.0)
 	var went := _middle(puff) - before
+	# The picture of the wind that the puffs ride has the same wind in it.
+	var view := current_scene.get_node("AirView")
+	var pictures: Array = [view.call("_gusts", 0).get_image(), view.call("_gusts", 2).get_image()]
+	var cell := Vector2i(int((windy.x / Rules.TABLE_HX * 0.5 + 0.5) * Air.COLS * 2), int((windy.z / Rules.TABLE_HZ * 0.5 + 0.5) * Air.ROWS * 2))
+	var one: Color = pictures[0].get_pixelv(cell)
+	var two: Color = pictures[1].get_pixelv(cell)
+	var drawn := Vector2(one.r, one.g) * air.swirl(0) + Vector2(one.b, one.a) * air.swirl(1) + Vector2(two.r, two.g) * air.swirl(2) + Vector2(two.b, two.a) * air.swirl(3)
+	_check(drawn.distance_to(push) < 1.5, "the puffs ride the wind of the match, %.1f m a second off" % drawn.distance_to(push))
 	print("a cloud in a wind of %.1f went %.1f m in 3 s" % [push.length(), went.length()])
 	# In a very light wind the grid itself takes up part of a meter.
 	_check(went.dot(push.normalized()) > push.length() * 1.5 - 0.5 and went.length() < push.length() * 4.5 + 0.5, "clouds travel with the wind")

@@ -54,7 +54,7 @@ func _run() -> void:
 	_check(me.link == 1.0, "clear air brings it all back")
 
 	# Leaving works in the thickest fog and costs nothing. At night the fog stays.
-	Simulated.send_command(director.debug_set_hour, [100.0])
+	Simulated.send_command(director.debug_set_hour, [Air.NOON + Air.DAY * 0.5])
 	await _air_for(Vector3.ZERO, 999.0, 0.0, 1.0, 1.0)
 	_look_at(head)
 	await _ticks(4)

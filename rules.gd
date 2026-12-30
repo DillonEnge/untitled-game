@@ -162,6 +162,7 @@ const PIPE_PIECE := 6.0
 const RAMP_EVERY := 3
 const RAMP_HALF := Vector3(2.7, 0.85, 3.2)
 const RAMP_TOP := Vector3(2.0, 0.0, 1.0)
+const RAMP_ROOT := 0.6
 # Where a walk over a ramp starts and ends, from the pipe. The pump and the tank are this much wider than the pipe.
 const RAMP_FOOT := 3.9
 const STUCK_SEC := 1.5
@@ -348,6 +349,35 @@ func pipe_ramps(line: Array[Vector3]) -> Array[Vector3]:
 	return out
 
 
+# The plane that fits the ground under a ramp best: its height in the middle, and how much it climbs for each meter along the pipe
+# and across it. The ramp lies on this, and the pipe in it stays under its top.
+func ramp_bed(ramp: Vector3) -> Vector3:
+	var along := Vector2(cos(ramp.y), sin(ramp.y))
+	var bed := Vector3.ZERO
+	var highs: Array[float] = []
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var x := float(i) * RAMP_HALF.x * 0.5
+			var z := float(j) * RAMP_HALF.z * 0.5
+			var high := ground(Vector3(ramp.x + along.x * x - along.y * z, 0.0, ramp.z + along.y * x + along.x * z))
+			highs.append(high)
+			bed.x += high / 25.0
+			# 50 is the sum of i * i over all 25 spots.
+			bed.y += high * float(i) / (50.0 * RAMP_HALF.x * 0.5)
+			bed.z += high * float(j) / (50.0 * RAMP_HALF.z * 0.5)
+	# A hump would swallow a part of its slopes, so it rides up over that.
+	var hump := 0.0
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var part := minf(float(2 - absi(i)) * RAMP_HALF.x * 0.5 / (RAMP_HALF.x - RAMP_TOP.x), float(2 - absi(j)) * RAMP_HALF.z * 0.5 / (RAMP_HALF.z - RAMP_TOP.z))
+			hump = maxf(hump, highs[(i + 2) * 5 + j + 2] - bed.x - bed.y * float(i) * RAMP_HALF.x * 0.5 - bed.z * float(j) * RAMP_HALF.z * 0.5 - RAMP_HALF.y * minf(part, 1.0))
+	bed.x += minf(hump, 0.4)
+	var half := Vector3(along.x, 0.0, along.y) * PIPE_PIECE * 0.5
+	var middle := Vector3(ramp.x, 0.0, ramp.z)
+	bed.x = maxf(bed.x, (ground(middle - half) + ground(middle + half)) * 0.5 - 0.1)
+	return bed
+
+
 func ramp_clear(ramp: Vector3) -> bool:
 	var a := ramp_spot(ramp, -RAMP_FOOT)
 	var b := ramp_spot(ramp, RAMP_FOOT)
@@ -401,12 +431,17 @@ func climb(at: Vector3) -> float:
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if not pipe.built():
 			continue
-		for ramp in pipe.ramps:
-			if absf(at.x - ramp.x) > 4.5 or absf(at.z - ramp.z) > 4.5:
+		for i in range(pipe.ramps.size()):
+			var ramp := pipe.ramps[i]
+			if absf(at.x - ramp.x) > 8.0 or absf(at.z - ramp.z) > 8.0:
 				continue
-			var off := on_ramp(ramp, at).abs()
-			var part := minf((RAMP_HALF.x - off.x) / (RAMP_HALF.x - RAMP_TOP.x), (RAMP_HALF.z - off.z) / (RAMP_HALF.z - RAMP_TOP.z))
-			lift = maxf(lift, RAMP_HALF.y * clampf(part, 0.0, 1.0))
+			var off := on_ramp(ramp, at)
+			var part := minf((RAMP_HALF.x - absf(off.x)) / (RAMP_HALF.x - RAMP_TOP.x), (RAMP_HALF.z - absf(off.z)) / (RAMP_HALF.z - RAMP_TOP.z))
+			# Its slopes go on down into the ground, as far as RAMP_ROOT.
+			if part * RAMP_HALF.y < -RAMP_ROOT:
+				continue
+			var bed := pipe.beds[i]
+			lift = maxf(lift, bed.x + bed.y * off.x + bed.z * off.z + RAMP_HALF.y * minf(part, 1.0) - ground(at))
 	for air: Air in Simulated.find_all(Air):
 		lift -= air.sink(at)
 	return lift
