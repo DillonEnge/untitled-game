@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 
-# Clouds, fog and buildings hide an enemy from the table, and a soldier leaves only with a clear line to its head.
+# Clouds, fog and buildings hide an enemy from the table, and take the signal to a possessed soldier.
 
 
 func _run() -> void:
@@ -34,43 +34,76 @@ func _run() -> void:
 	_check(not helmet.visible, "your own helmet does not block the view from inside")
 	_check((_own_soldier(soldier).get_node("Helmet") as Node3D).visible, "other soldiers keep their helmets on")
 
-	# Put a thick cloud on the line up to its own head, where that passes the clouds.
+	# A thick cloud on the line up to its own head, where that passes the clouds, drains the signal.
 	var eye := soldier.position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var head := FocusHead.seat(me.slot)
-	Simulated.send_command(director.debug_set_air, [eye.lerp(head, (Air.CLOUD_LOW + 6.0 - eye.y) / (head.y - eye.y)), 60.0, 1.2, 0.0])
-	await _ticks(4)
+	var fade := current_scene.get_node("Signal")
+	var hud := current_scene.get_node("Hud")
+	var above := eye.lerp(head, (Air.CLOUD_LOW + 6.0 - eye.y) / (head.y - eye.y))
+	_check(me.link == 1.0 and fade.lost == 0.0, "in clear air the signal is full")
+	await _air_for(above, 60.0, 1.2, 0.0, 2.0)
 	_check(rules.blocker(eye, head) == "cloud", "a thick cloud stands between the soldier and its head")
-	_look_at(head)
-	await _ticks(4)
-	await _press(KEY_Q)
-	_check(me.mode == Commander.Mode.POSSESSED and me.leave_blocked > 0.0, "hopping at the head through a cloud does not leave")
-	_check("cloud or fog" in (current_scene.get_node("Hud")._help as Label).text, "the player is told that cloud or fog is in the way")
+	_check(absf(me.link - 0.667) < 0.05 and absf(fade.lost - 0.333) < 0.08, "2 s of cloud takes a third of the signal: %.2f left" % me.link)
+	_check("cloud or fog" in (hud._help as Label).text and "Signal" in (hud._body as Label).text, "the player is told that cloud or fog takes the signal")
+	var walked := soldier.position
+	_key(KEY_W, true)
+	await _air_for(above, 60.0, 1.2, 0.0, 0.5)
+	_key(KEY_W, false)
+	_check(soldier.position.distance_to(walked) > 0.5, "the soldier still obeys")
+	await _air_for(Vector3.ZERO, 999.0, 0.0, 0.0, 1.5)
+	_check(me.link == 1.0, "clear air brings it all back")
 
-	# Take it away. The same hop then leaves.
-	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
-	await _ticks(4)
-	_check(rules.clear_line(eye, head), "with the cloud gone, nothing blocks the line to the head")
-	_look_at(head)
-	await _ticks(4)
-	await _press(KEY_Q)
-	var leave_deadline := Time.get_ticks_msec() + 10000
-	while me.mode == Commander.Mode.LEAVING and Time.get_ticks_msec() < leave_deadline:
-		await process_frame
-	_check(me.mode == Commander.Mode.TABLE, "hopping at the head through a gap returns to the table")
-
-	# Thin fog lets a soldier leave. Thick fog does not. At night the fog stays.
+	# Leaving works in the thickest fog and costs nothing. At night the fog stays.
 	Simulated.send_command(director.debug_set_hour, [100.0])
-	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.3])
+	await _air_for(Vector3.ZERO, 999.0, 0.0, 1.0, 1.0)
+	_look_at(head)
 	await _ticks(4)
-	_check(rules.clear_line(eye, head), "thin fog leaves the way out open")
+	await _press(KEY_Q)
+	await _land_table()
+	_check(me.mode == Commander.Mode.TABLE and me.cut_left == 0.0, "hopping at the head leaves in thick fog too")
+
+	# Nobody gets into a soldier in thick fog. Thin fog does nothing.
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 1.0])
 	await _ticks(4)
+	await _aim_at(soldier)
+	await _press(KEY_E)
+	_check(me.mode == Commander.Mode.TABLE and me.refused > 0.0, "a soldier in thick fog cannot be possessed")
+	_check("cloud or fog" in (hud._help as Label).text, "the player is told why")
+	Simulated.send_command(me.send_move, [soldier, soldier.position + Vector3(0.0, 0.0, 30.0)])
 	await _possess(soldier)
 	await _land()
-	_look_at(FocusHead.seat(me.slot))
+	await _air_for(Vector3.ZERO, 999.0, 0.0, 0.3, 1.0)
+	_check(me.mode == Commander.Mode.POSSESSED and me.link == 1.0, "thin fog takes no signal")
+
+	# From inside a body, a hop into fog fails too, and the player stays.
+	var other := _own_soldier(soldier)
+	Simulated.send_command(director.debug_set_air, [other.position, 999.0, 0.0, 1.0])
 	await _ticks(4)
+	await _aim_at(other)
 	await _press(KEY_Q)
-	_check(me.mode == Commander.Mode.POSSESSED, "thick fog keeps a soldier from leaving")
+	_check(me.possessed == soldier and me.refused > 0.0, "a hop into thick fog fails")
+
+	# Cut off. The soldier lives and holds.
+	_check(soldier.duty == Soldier.Duty.MOVE, "it still has its old order")
+	var gone := Match.time + 8.0
+	while me.mode == Commander.Mode.POSSESSED and Match.time < gone:
+		await _air_for(Vector3.ZERO, 999.0, 0.0, 1.0, 0.1)
+	await _ticks(2)
+	_check(me.mode == Commander.Mode.TABLE and me.possessed == null and me.cut_left > 1.5, "without a signal the player is thrown back to the table")
+	_check(soldier.hp > 0 and soldier.duty == Soldier.Duty.HOLD and soldier.possessed_by == 0 and soldier.owner_id == 0, "the soldier lives on and holds its ground")
+	_check(fade.lost > 0.7, "the view starts out lost: %.2f" % fade.lost)
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	await _ticks(2)
+	Simulated.send_command(me.take_unit, [soldier])
+	await _ticks(6)
+	_check(me.mode == Commander.Mode.TABLE, "nobody can be possessed right after")
+	await _until(func() -> bool: return me.cut_left == 0.0 and fade.lost == 0.0, 6.0)
+	_check(me.cut_left == 0.0 and fade.lost == 0.0, "then the view is clear")
+	await _possess(soldier)
+	await _land()
+	_check(me.mode == Commander.Mode.POSSESSED and me.link == 1.0, "and a soldier can be possessed again, with a full signal")
+	# What follows is about what a soldier in fog sees.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 1.0])
 
 	# Inside fog a soldier still sees a short way, and loses the enemy past that.
 	# Trees stand somewhere else every match, so take a spot with none on the line.
@@ -145,3 +178,11 @@ func _run() -> void:
 	_check(soldier.position.x > tree.position.x + 2.2, "a soldier cannot walk through a tree")
 	_check(soldier.position.distance_to(start) > 0.2, "the soldier did move before the tree stopped it")
 	_finish("SIGHT")
+
+
+# Keeps the air like this for so long. Left alone it would drift and thin out.
+func _air_for(at: Vector3, reach: float, cloud: float, fog: float, seconds: float) -> void:
+	var until := Match.time + seconds
+	while Match.time < until:
+		Simulated.send_command(director.debug_set_air, [at, reach, cloud, fog])
+		await _ticks(6)

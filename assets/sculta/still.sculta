@@ -1,4 +1,5 @@
-# The still: a tank, a tall column and the pipes between them, 8 m square. It turns oil into fuel. Z-up meters.
+# The still: a tank, a tall column and the pipes between them, 8 m square. It turns oil into fuel.
+# crude and fuel are bands of color round the tank and the drum. machine_view.gd scales their height with the stock. wheel turns while it works. Z-up meters.
 still = revolve([(0, 0.6), (2.2, 0.6), (2.4, 1.2), (2.4, 4), (1.8, 5.2), (0.6, 5.8), (0, 5.8)], segs=10) | move(-1.4, 0, 0) | add(cyl(1, 8, segs=8, at=(2.6, -1.6, 4.4)))
 _skid = box(8, 8, 0.6, at=(0, 0, 0.3))
 _band = cyl(1.15, 0.3, segs=8, at=(2.6, -1.6, 3)) | add(cyl(1.15, 0.3, segs=8, at=(2.6, -1.6, 6))) | add(cyl(2.55, 0.3, segs=10, at=(-1.4, 0, 2.4)))
@@ -6,3 +7,8 @@ _over = tube([(-1.4, 0, 5.6), (-1.4, 0, 7.2), (0.6, -0.8, 7.6), (2.6, -1.6, 7.2)
 _out = tube([(2.6, -1.6, 2), (2.6, 1, 2), (2.6, 2.4, 2)], r=0.3)
 _drum = cyl(1.1, 2.2, segs=8, at=(2.6, 2.6, 1.7))
 steel = _skid | add(_band) | add(_over) | add(_out) | add(_drum)
+crude = cyl(2.47, 2.7, segs=10, at=(-1.4, 0, 2.6))
+fuel = cyl(1.18, 1.9, segs=8, at=(2.6, 2.6, 1.7))
+_spoke = box(0.16, 0.16, 2.2, at=(0, 0, 0))
+wheel = torus(1.1, 0.16, segs=10, rings=5) | rot(90, 0, 0) | add(_spoke) | add(_spoke | rot(0, 90, 0)) | move(0.4, 3.7, 1.9)
+dark = box(0.3, 1.4, 0.3, at=(0.4, 3.2, 1.9)) | add(box(0.5, 0.5, 1.6, at=(0.4, 2.9, 1.1)))

@@ -59,9 +59,12 @@ var _again: Button
 var _dim: ColorRect
 var _sheet: PanelContainer
 var _scroll: ScrollContainer
+# The lists of the sheet by name, the one being filled or shown, and the buttons that show them.
+var _pages := {}
 var _list: VBoxContainer
+var _tabs := {}
 var _leave: Button
-var _clouds: Button
+var _picks := {}
 var _sliders := {}
 var _checks := {}
 var _lobby_state := Lobby.SOLO
@@ -143,21 +146,50 @@ func _build_sheet() -> void:
 	_dim.add_child(_sheet)
 	var form := VBoxContainer.new()
 	_sheet.add_child(form)
-	Ui.label(form, "MENU", Ui.ACCENT)
+	var tabs := Ui.row(form)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	form.add_child(_scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_list)
+	# Every page is there at once and only one shows, so the sheet keeps the width of the widest.
+	var pages := VBoxContainer.new()
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(pages)
+	for page: String in ["Game", "Graphics", "Sound", "Controls"]:
+		var button := Ui.button(tabs, page, _show_page.bind(page))
+		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_tabs[page] = button
+		_pages[page] = VBoxContainer.new()
+		pages.add_child(_pages[page])
+	_list = _pages["Game"]
 	_leave = Ui.button(_list, "Leave match", _leave_match)
-	for row: Array in [["look", "Look speed", 0.4, 2.5], ["ui", "Interface size", 0.8, 1.6], ["sound", "Sound", 0.0, 1.0]]:
-		_slider(row[0], row[1], row[2], row[3])
-	for row: Array in [["invert", "Invert look"], ["fullscreen", "Fullscreen"], ["labels", "Names on the board"], ["hints", "Control hints"], ["shadows", "Shadows"], ["flashes", "Bright lightning"], ["fps", "Frame rate"]]:
-		_check(row[0], row[1])
-	_checks["fullscreen"].visible = not OS.has_feature("web")
-	_clouds = Ui.button(_list, "", _next_clouds)
-	Ui.label(_list, "CONTROLS", Ui.ACCENT, Ui.SMALL)
+	_slider("ui", "Interface size")
+	_check("labels", "Names on the board")
+	_check("hints", "Control hints")
+	_pick("colors", "Player colors", {0: "Blue and red", 1: "Blue and orange"})
+	_slider("shake", "Screen shake")
+	_check("flashes", "Bright lightning")
+	_list = _pages["Graphics"]
+	_pick("quality", "Quality", {Prefs.Quality.AUTO: "Auto", Prefs.Quality.LOW: "Low", Prefs.Quality.MEDIUM: "Medium", Prefs.Quality.HIGH: "High", Prefs.Quality.ULTRA: "Ultra", Prefs.Quality.CUSTOM: "Custom"})
+	_check("fullscreen", "Fullscreen")
+	_pick("limit", "Frame limit", {0: "None", 30: "30", 60: "60", 120: "120"})
+	_check("fps", "Show frame rate")
+	_slider("bright", "Brightness")
+	_slider("res", "3D resolution")
+	_pick("msaa", "Edge smoothing", {0: "Off", 1: "2x", 2: "4x"})
+	_pick("shadows", "Shadows", {0: "Off", 1: "Hard", 2: "Soft"})
+	_check("ao", "Shade in corners")
+	_check("bloom", "Bloom")
+	_check("mirror", "Reflections")
+	_pick("clouds", "Cloud detail", {2: "Light", 1: "Medium", 0: "Fine"})
+	_pick("grass", "Grass", {0: "Near", 1: "Normal", 2: "Far"})
+	_check("effects", "All smoke and sparks")
+	_list = _pages["Sound"]
+	_slider("sound", "Battle and signals")
+	_slider("music", "Music and whispers")
+	_list = _pages["Controls"]
+	_slider("look", "Look speed")
+	_check("invert", "Invert look")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -168,14 +200,23 @@ func _build_sheet() -> void:
 	var foot := Ui.row(form)
 	for button: Button in [Ui.button(foot, "Reset settings", _reset), Ui.button(foot, "Back to the match", toggle)]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_show_page("Game")
 
 
-func _slider(key: String, text: String, low: float, high: float) -> void:
+func _show_page(page: String) -> void:
+	for other: String in _pages:
+		_pages[other].visible = other == page
+		_tabs[other].set_pressed_no_signal(other == page)
+	_list = _pages[page]
+	_scroll.scroll_vertical = 0
+
+
+func _slider(key: String, text: String) -> void:
 	var row := Ui.row(_list)
 	Ui.label(row, text).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var slider := HSlider.new()
-	slider.min_value = low
-	slider.max_value = high
+	slider.min_value = Prefs.LIMITS[key][0]
+	slider.max_value = Prefs.LIMITS[key][1]
 	slider.step = 0.05
 	slider.custom_minimum_size = Vector2(170, 32)
 	row.add_child(slider)
@@ -197,33 +238,36 @@ func _check(key: String, text: String) -> void:
 	check.toggled.connect(func(on: bool) -> void: _set_pref(key, on))
 
 
+# One of a few choices, in the order of the list. Each value is the option's id.
+func _pick(key: String, text: String, choices: Dictionary) -> void:
+	var row := Ui.row(_list)
+	Ui.label(row, text).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pick := OptionButton.new()
+	pick.custom_minimum_size = Vector2(170, 32)
+	pick.focus_mode = Control.FOCUS_NONE
+	for value: int in choices:
+		pick.add_item(choices[value], value)
+	row.add_child(pick)
+	_picks[key] = pick
+	pick.item_selected.connect(func(i: int) -> void: _set_pref(key, pick.get_item_id(i)))
+
+
 func _set_pref(key: String, value: Variant) -> void:
-	Prefs.set(key, value)
-	Prefs.save_prefs()
-	if key == "fullscreen":
-		Prefs.apply_window()
-	elif key == "ui":
-		Prefs.apply_scale()
+	Prefs.choose(key, value)
+	_sync_settings()
 
 
 func _sync_settings() -> void:
 	for key: String in _sliders:
-		_sliders[key].set_value_no_signal(Prefs.get(key))
+		_sliders[key].set_value_no_signal(Prefs.now(key))
 	for key: String in _checks:
-		_checks[key].set_pressed_no_signal(Prefs.get(key))
-	_clouds.text = "Cloud detail: " + ["fine", "medium", "light"][AirView.detail()]
-
-
-# A fresh choice also takes back what a slow machine dropped.
-func _next_clouds() -> void:
-	_set_pref("clouds", (AirView.detail() + 1) % AirView.STEPS.size())
-	AirView.dropped = 0
-	_sync_settings()
+		_checks[key].set_pressed_no_signal(Prefs.now(key))
+	for key: String in _picks:
+		_picks[key].select(_picks[key].get_item_index(Prefs.now(key)))
 
 
 func _reset() -> void:
 	Prefs.reset()
-	AirView.dropped = 0
 	_sync_settings()
 
 
@@ -232,6 +276,9 @@ func toggle() -> void:
 	_dim.visible = settings_open
 	if settings_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		# A browser leaves full screen on its own Esc.
+		if OS.has_feature("web"):
+			Prefs.fullscreen = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		_sync_settings()
 	else:
 		get_node("../MacroRig").call("grab_mouse")
@@ -376,7 +423,10 @@ func _place() -> void:
 	_end.position = (view - _end.size) * 0.5
 	# The title and buttons around the scrolling list always stay on screen.
 	var around := _sheet.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	var list := _list.get_combined_minimum_size()
+	var list := Vector2.ZERO
+	for page: Control in _pages.values():
+		list.x = maxf(list.x, page.get_combined_minimum_size().x)
+	list.y = _list.get_combined_minimum_size().y
 	_scroll.custom_minimum_size = Vector2(minf(list.x + 14.0, view.x - 60.0), clampf(view.y - around - Ui.EDGE * 2.0, 0.0, list.y))
 	_sheet.size = Vector2.ZERO
 	_sheet.position = (view - _sheet.size) * 0.5

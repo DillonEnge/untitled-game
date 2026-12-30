@@ -1,2 +1,53 @@
-# Base pad, 48 by 64, with the plinth the heart's glass stands on. Rules and the machines' places follow it. Z-up meters.
-base = box(48, 64, 0.12, at=(0, 0, 0.06)) | add(box(21, 29, 0.5, at=(0, 0, 0.25)))
+# The base: an iron deck, 48 by 64, that keeps a heart alive. Rules and the machines' places follow it. Z-up meters.
+# Both sides use it unturned, so it is the same left and right: the dome stands at x 18 on one and -18 on the other.
+# The forge is at y 24 and the still at y -24. conveyor.sculta stands at the forge and leaves through the gap in the curbs. The heart's cables cross it at x 16 and -16, so nothing tall stands there.
+# base.tscn makes the plinth, the claws and the masts solid, and Rules.deck() lifts units over the plates and the curbs. All three follow this. The part named after the file takes the team's color.
+_field = box(48, 64, 1) | intersect(box(66, 66, 2) | rot(0, 0, 45))
+# Channels in the plates: oil from the still, heat from the forge and a feed to the dome, all to the heart.
+_lines = box(1.6, 7, 1, at=(0, -17.4, 0)) | add(box(1.6, 7, 1, at=(0, 17.4, 0))) | add(box(28, 1.2, 1))
+_ring = cyl(4.3, 1, segs=12) | cut(cyl(3.7, 1, segs=12))
+_rings = _ring | move(18, 0, 0) | add(_ring | move(-18, 0, 0))
+_plate = box(5.8, 7.8, 0.07)
+_inner = union([_plate | move(-15 + 6 * i, -20 + 8 * j, 0.085) for i in range(6) for j in range(6)])
+deck = _inner | cut(_lines) | cut(_rings)
+_ends = union([_plate | move(-21 + 6 * i, 28 * s, 0.085) for i in range(8) for s in (-1, 1)])
+_sides = union([_plate | move(21 * s, -20 + 8 * j, 0.085) for j in range(6) for s in (-1, 1)])
+_rim = _ends | add(_sides) | intersect(_field) | cut(_rings)
+# Armor on the foot of each claw.
+_shield = extrude2d([(0.3, 0.5), (1.1, 0.5), (1.2, 1.6), (1, 4.4), (0.3, 4.4)], -0.9, 0.9, plane="xz")
+_shield1 = _shield | rot(0, 0, 45) | move(9.2, 13.2, 0)
+_shield2 = _shield | rot(0, 0, -45) | move(9.2, -13.2, 0)
+_shields = _shield1 | add(_shield2) | add(_shield1 | mirror(x)) | add(_shield2 | mirror(x))
+base = _rim | add(_shields)
+# Under the plates, and the plinth the glass stands on.
+_bed = box(48, 64, 0.04, at=(0, 0, 0.02)) | intersect(_field)
+_foot = box(21, 29, 0.5, at=(0, 0, 0.25)) | cut(box(30, 0.9, 0.2, at=(0, 0, 0.3)))
+dark = _bed | add(_foot)
+# Four claws hold the case at its corners, tied by two bands.
+_claw = extrude2d([(0.45, 0.5), (1.1, 0.5), (1.1, 6), (0.9, 11), (0.7, 13.4), (0.45, 13.4)], -0.5, 0.5, plane="xz")
+_claw1 = _claw | rot(0, 0, 45) | move(9.2, 13.2, 0)
+_claw2 = _claw | rot(0, 0, -45) | move(9.2, -13.2, 0)
+_claws = _claw1 | add(_claw2) | add(_claw1 | mirror(x)) | add(_claw2 | mirror(x))
+_band = box(20.1, 28.1, 0.5) | cut(box(19.1, 27.1, 1))
+# Pumps between the claws.
+_pump = cyl(0.42, 3, segs=8, at=(0, 0, 2)) | add(cyl(0.55, 0.3, segs=8, at=(0, 0, 3.4))) | add(cyl(0.55, 0.3, segs=8, at=(0, 0, 0.7)))
+_end = union([_pump | move(x, 14.05, 0) for x in (-4.5, -1.5, 1.5, 4.5)])
+_curb = extrude2d([(23.75, 0), (25.4, 0), (24.6, 0.32), (23.95, 0.32)], 7, 22.6, plane="xz")
+_curbs = _curb | add(_curb | mirror(y))
+_cross = extrude2d([(31.75, 0), (33.4, 0), (32.6, 0.32), (31.95, 0.32)], 6, 14.6, plane="yz")
+_crosses = _cross | add(_cross | mirror(y))
+# The deck is longer than wide, so the middle of a cut corner is not on its diagonal.
+_slant = extrude2d([(33.1, 0), (34.8, 0), (34, 0.32), (33.3, 0.32)], -6.3, 6.3, plane="xz") | move(0, 5.66, 0) | rot(0, 0, 45)
+_slants = _slant | add(_slant | mirror(x)) | add(_slant | mirror(y)) | add(_slant | mirror(x) | mirror(y))
+_pole = cyl(0.7, 0.5, segs=8, at=(0, 0, 0.25)) | add(cyl(0.2, 7.5, segs=6, at=(0, 0, 4))) | add(box(1.6, 0.3, 0.3, at=(-0.6, 0, 7.6)))
+_pole1 = _pole | move(18.6, 26.6, 0)
+_poles = _pole1 | add(_pole1 | mirror(y))
+iron = _claws | add(_band | move(0, 0, 6)) | add(_band | move(0, 0, 11)) | add(_end) | add(_end | mirror(y)) | add(_curbs) | add(_curbs | mirror(x)) | add(_crosses) | add(_crosses | mirror(x)) | add(_slants) | add(_poles) | add(_poles | mirror(x))
+_lamp = box(1.1, 0.7, 0.25, at=(17.5, 26.6, 7.35))
+_lamps = _lamp | add(_lamp | mirror(y))
+light = _lamps | add(_lamps | mirror(x))
+# Cold light round the plinth, in the feed to the dome and round its stand.
+_glow = box(21.2, 29.2, 0.1, at=(0, 0, 0.3)) | cut(box(20.8, 28.8, 1))
+visor = _glow | add(box(28, 0.4, 0.05, at=(0, 0, 0.065)) | cut(box(20.8, 2, 1))) | add(_rings | intersect(box(60, 9, 0.03, at=(0, 0, 0.055))))
+crude = box(0.9, 6, 0.05, at=(0, -17.4, 0.065))
+fire = box(0.9, 6, 0.05, at=(0, 17.4, 0.065))

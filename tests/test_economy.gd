@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 
-# Dropped goods stay on the table, and an MLRS salvo spends bank metal.
+# Dropped goods stay on the table, and an MLRS salvo spends arms.
 
 
 func _run() -> void:
@@ -46,15 +46,17 @@ func _run() -> void:
 
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
 	await _ticks(6)
-	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
-	await _ticks(6)
-	_check(Simulated.find_all(Rocket).is_empty(), "an MLRS shot with no bank metal does not fire")
-	Simulated.send_command(director.debug_store, [me.slot, Rules.SALVO_METAL, 0])
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ROCKET_ARMS - 1])
 	await _ticks(4)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
 	await _ticks(6)
-	_check(Simulated.find_all(Rocket).size() == 1, "an MLRS shot fires when the bank holds enough metal")
-	_check(int(director.metal_bank.get(me.slot, 0)) == 0, "the shot spends that metal")
+	_check(Simulated.find_all(Rocket).is_empty(), "an MLRS shot without enough arms does not fire")
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ROCKET_ARMS])
+	await _ticks(4)
+	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
+	await _ticks(6)
+	_check(Simulated.find_all(Rocket).size() == 1, "an MLRS shot fires when the bank holds enough arms")
+	_check(int(director.arms_bank.get(me.slot, 0)) == 0, "the shot spends those arms")
 	_finish("ECONOMY")
 
 

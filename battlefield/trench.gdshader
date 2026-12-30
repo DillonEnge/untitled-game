@@ -2,6 +2,7 @@ shader_type spatial;
 // The walls and floor of a dug trench. What stands in the opening of another trench is left out, so trenches that meet or cross make one.
 render_mode specular_disabled;
 
+#include "res://battlefield/hills.gdshaderinc"
 uniform vec3 color : source_color = vec3(0.4);
 // The middle of each dug trench and which way it runs, as in ground.gdshader.
 uniform vec4 pits[64];
@@ -12,6 +13,8 @@ varying flat vec2 own;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	own = MODEL_MATRIX[3].xz;
+	// at.y stays the height over the ground.
+	VERTEX.y += hill_at(at.xz);
 }
 
 void fragment() {

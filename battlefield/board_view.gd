@@ -3,10 +3,25 @@ extends Node3D
 
 const GHOST := Color(1.0, 1.0, 1.0, 0.35)
 const GLOW := Color(1.0, 0.95, 0.3, 0.45)
-const HEART := Color(0.95, 0.2, 0.45)
+const HEART := Color(0.78, 0.13, 0.17)
 # A model's part with one of these names keeps this color. The rest takes the color of what it belongs to.
+# These parts are living tissue, on the hearts and the players.
+const TISSUE: Array[String] = ["artery", "vein", "crimson", "coronary"]
+const FLESH: Array[String] = ["skin", "lips", "crease", "scar", "stubble"]
+# These parts give off light of their own color, this many times over.
+const HOT := {"fire": 3.0, "visor": 0.7, "core": 0.7, "fuel": 0.9, "crude": 0.25, "light": 2.5, "iris": 0.25}
+const BEAT_SEC := 1.1
 const PARTS := {
 	"steel": Color(0.4, 0.42, 0.46),
+	"plate": Color(0.62, 0.65, 0.69),
+	"visor": Color(0.05, 0.85, 0.8),
+	"core": Color(0.05, 0.85, 0.8),
+	"jet": Color(0.2, 0.21, 0.24),
+	"petal": Color(0.46, 0.41, 0.36),
+	"deck": Color(0.13, 0.135, 0.15),
+	"tread": Color(0.34, 0.345, 0.37),
+	"iron": Color(0.2, 0.205, 0.225),
+	"suit": Color(0.06, 0.06, 0.07),
 	"dark": Color(0.12, 0.12, 0.14),
 	"pane": Color(0.16, 0.24, 0.3),
 	"light": Color(1.0, 0.95, 0.75),
@@ -28,6 +43,16 @@ const PARTS := {
 	"valve": Color(0.75, 0.12, 0.08),
 	"wheel": Color(0.75, 0.12, 0.08),
 	"skin": Color(0.82, 0.62, 0.48),
+	"artery": Color(0.86, 0.07, 0.05),
+	"vein": Color(0.2, 0.24, 0.55),
+	"crimson": Color(0.62, 0.05, 0.14),
+	"coronary": Color(1.0, 0.45, 0.2),
+	"roof": Color(0.5, 0.2, 0.13),
+	"hammer": Color(0.24, 0.25, 0.28),
+	"crude": Color(0.42, 0.12, 0.6),
+	"fuel": Color(1.0, 0.62, 0.08),
+	"ingot": Color(0.72, 0.8, 0.92),
+	"brass": Color(0.8, 0.58, 0.2),
 	"shirt": Color(0.92, 0.92, 0.9),
 }
 # How far a deployed launcher tips its pod up.
@@ -36,34 +61,58 @@ const POD_TILT := 0.75
 const HELMET_CLEAR := 1.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var mine := _my_slot()
 	var eye := get_viewport().get_camera_3d().global_position
-	_paint($BaseSlot0, _team(0).darkened(0.35))
-	_paint($BaseSlot1, _team(1).darkened(0.35))
+	_paint($BaseSlot0, team(0).darkened(0.6))
+	_paint($BaseSlot1, team(1).darkened(0.6))
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		var seen := _seen(soldier, soldier.team_slot == mine)
 		soldier.visible = (seen or soldier.team_slot == mine) and soldier.ride == null
-		_paint(soldier, _team(soldier.team_slot))
+		_paint(soldier, team(soldier.team_slot))
 		# From inside a soldier the camera sits in its helmet.
-		(soldier.get_node("Helmet") as Node3D).visible = soldier.helmet and eye.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) > HELMET_CLEAR
+		var inside := eye.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) <= HELMET_CLEAR
+		(soldier.get_node("Helmet") as Node3D).visible = soldier.helmet and not inside
+		if soldier.visible:
+			Hover.step(soldier, inside, delta)
+			Damage.step(soldier, float(soldier.hp) / Rules.SOLDIER_HP, false, inside)
+	# Whoever joins can get a humvee before the rules.
+	var found := Simulated.find_all(Rules)
+	var rules: Rules = null if found.is_empty() else found[0]
 	for humvee: Humvee in Simulated.find_all(Humvee):
-		_paint(humvee, _team(humvee.slot).darkened(0.1))
+		_paint(humvee, team(humvee.slot).darkened(0.1))
+		# It leans with the hill it stands on.
+		var lean := humvee.global_basis.orthonormalized().inverse() * WarView.tip(humvee.global_position, humvee.global_basis, Vector2(0.6, 1.2), rules)
+		(humvee.get_node("Model") as Node3D).basis = lean
+		humvee.set_meta("lean", lean)
+		if not humvee is Mlrs or (humvee as Mlrs).built():
+			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, false)
 	for worker: Worker in Simulated.find_all(Worker):
 		var seen := _seen(worker, worker.team_slot == mine)
 		worker.visible = seen or worker.team_slot == mine
-		_paint(worker, _team(worker.team_slot).darkened(0.25))
+		_paint(worker, team(worker.team_slot).darkened(0.25))
+		if worker.visible:
+			Hover.step(worker, false, delta)
+			Damage.step(worker, float(worker.hp) / Rules.SOLDIER_HP, false, false)
 	for building: Building in Simulated.find_all(Building):
-		_paint(building, Color(0.4, 0.37, 0.33))
+		_paint(building, Color(0.66, 0.6, 0.48))
 	for trench: Trench in Simulated.find_all(Trench):
 		# war_view.gd paints the dug one.
-		_paint(trench.get_node("Ghost"), GHOST)
+		var ghost := trench.get_node("Ghost") as Node3D
+		_paint(ghost, GHOST)
+		if ghost.visible:
+			var lies := WarView.tip(trench.position, trench.basis, Vector2(Rules.TRENCH_STEP * 0.5, 1.2))
+			ghost.global_transform = Transform3D(lies, WarView.on_ground(trench.position))
 	var aimed: Dictionary[int, bool] = {}
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		# The pod turns to the aim as it goes up.
 		var pod := mlrs.get_node("Pod") as Node3D
 		var to := mlrs.global_basis.inverse() * (mlrs.aim - mlrs.global_position)
-		pod.rotation = Vector3(POD_TILT * mlrs.raised, atan2(-to.x, -to.z) * mlrs.raised if mlrs.aimed else 0.0, 0.0)
+		if not pod.has_meta("seat"):
+			pod.set_meta("seat", pod.position)
+		var lean: Basis = mlrs.get_meta("lean", Basis())
+		var tipped := Basis.from_euler(Vector3(POD_TILT * mlrs.raised, atan2(-to.x, -to.z) * mlrs.raised if mlrs.aimed else 0.0, 0.0))
+		pod.transform = Transform3D(lean * tipped, lean * (pod.get_meta("seat") as Vector3))
 		_show_aim(mlrs)
 		aimed[mlrs.slot] = true
 	for slot in [0, 1]:
@@ -78,8 +127,16 @@ func _process(_delta: float) -> void:
 		var along := rocket.target - rocket.start
 		along.y += cos(clampf(rocket.age / rocket.flight, 0.0, 1.0) * PI) * PI * Rules.ROCKET_ARC
 		(rocket.get_node("Model") as Node3D).look_at(rocket.global_position + along)
+	for shot: Interceptor in Simulated.find_all(Interceptor):
+		_paint(shot, Color(0.95, 0.96, 1.0))
+		(shot.get_node("Model") as Node3D).look_at(shot.global_position + shot.heading())
 	for heart: Heart in Simulated.find_all(Heart):
 		_paint(heart, HEART)
+		for mesh: MeshInstance3D in _meshes(heart.get_node("Model")):
+			(mesh.material_override as ShaderMaterial).set_shader_parameter("beat", beat(heart))
+			(mesh.material_override as ShaderMaterial).set_shader_parameter("squeeze", squeeze(heart))
+		# Its front is toward the enemy, and the aorta where the cable takes it over.
+		HeartBody.step(heart, delta)
 		var glass := heart.get_node_or_null("GlassBox") as Node3D
 		if glass != null:
 			glass.visible = heart.glass_hp > 0
@@ -95,18 +152,39 @@ func _process(_delta: float) -> void:
 	for pile: Pickup in Simulated.find_all(Pickup):
 		_paint(pile, Color(0.72, 0.58, 0.28))
 	for bridge: Bridge in Simulated.find_all(Bridge):
-		_paint(bridge, _team(bridge.slot).lerp(Color(0.75, 0.6, 0.4), 0.6))
+		_paint(bridge, team(bridge.slot).lerp(Color(0.75, 0.6, 0.4), 0.6))
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		_paint(pipe, Color(0.31, 0.16, 0.38) if pipe.flowing() else _team(pipe.slot).lerp(Color(0.31, 0.16, 0.38), 0.5))
+		_paint(pipe, Color(0.31, 0.16, 0.38) if pipe.flowing() else team(pipe.slot).lerp(Color(0.31, 0.16, 0.38), 0.5))
 	for head: FocusHead in Simulated.find_all(FocusHead):
-		_paint(head, _team(head.slot))
+		_paint(head, team(head.slot))
 		_show_ping(head)
+
+
+# How hard a heart glows now: two strokes and a rest. A dead one is dark.
+static func beat(heart: Heart) -> float:
+	if heart.hp <= 0:
+		return 0.0
+	var since := fmod(Time.get_ticks_msec() / 1000.0, BEAT_SEC)
+	return 0.25 + exp(-since * 7.0) + 0.6 * exp(-absf(since - 0.28) * 14.0)
+
+
+# How far the lower and the upper chambers of a heart are pressed together now, 0 to 1. The upper ones go first and fill the lower.
+static func squeeze(heart: Heart) -> Vector2:
+	if heart.hp <= 0:
+		return Vector2.ZERO
+	var since := fmod(Time.get_ticks_msec() / 1000.0, BEAT_SEC)
+	var left := BEAT_SEC - since
+	return Vector2(smoothstep(0.0, 0.12, since) * (1.0 - smoothstep(0.26, 0.55, since)), smoothstep(0.3, 0.17, left) * smoothstep(0.0, 0.1, left))
+
+
+static func _meshes(node: Node) -> Array[Node]:
+	return [node] if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false)
 
 
 func _show_aim(mlrs: Mlrs) -> void:
 	var ring := get_node_or_null("Aim%d" % mlrs.slot) as Node3D
 	if ring == null:
-		ring = Fx.make_ring(Rules.MLRS_SCATTER, 0.3, _team(mlrs.slot))
+		ring = Fx.make_ring(Rules.MLRS_SCATTER, 0.3, team(mlrs.slot))
 		ring.name = "Aim%d" % mlrs.slot
 		add_child(ring)
 	ring.visible = mlrs.built() and mlrs.aimed
@@ -117,7 +195,7 @@ func _show_aim(mlrs: Mlrs) -> void:
 func _show_ping(head: FocusHead) -> void:
 	var post := get_node_or_null("Ping%d" % head.slot) as Node3D
 	if post == null:
-		post = Fx.make_ring(5.0, 0.6, _team(head.slot).lightened(0.3))
+		post = Fx.make_ring(5.0, 0.6, team(head.slot).lightened(0.3))
 		post.name = "Ping%d" % head.slot
 		var pole := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -177,11 +255,20 @@ func _paint_parts(node: Node, color: Color) -> void:
 		color = HEART
 	if node is MeshInstance3D or node is MultiMeshInstance3D:
 		var mesh := node as GeometryInstance3D
+		var in_hall := absf(mesh.global_position.z) > Rules.TABLE_HZ or owner_is_head(mesh)
+		if mesh.material_override == null and (color == HEART or String(node.name) in TISSUE or in_hall and String(node.name) in FLESH):
+			mesh.material_override = flesh(in_hall, color)
+		if mesh.material_override is ShaderMaterial:
+			return
 		var mat := mesh.material_override as StandardMaterial3D
 		if mat == null:
 			mat = material()
 			# The smoke over the battlefield does not reach the players.
-			mat.disable_fog = absf(mesh.global_position.z) > Rules.TABLE_HZ
+			mat.disable_fog = in_hall
+			if HOT.has(String(node.name)) and color.a >= 1.0:
+				mat.emission_enabled = true
+				mat.emission = color
+				mat.emission_energy_multiplier = HOT[String(node.name)]
 			mesh.material_override = mat
 		if mat.albedo_color != color:
 			mat.albedo_color = color
@@ -193,11 +280,30 @@ func _paint_parts(node: Node, color: Color) -> void:
 static func material() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.roughness = 0.7
+	# Light along the outline lifts a unit off the ground behind it.
+	mat.rim_enabled = true
+	mat.rim = 0.55
+	mat.rim_tint = 0.4
 	return mat
 
 
-func _team(slot: int) -> Color:
-	return Color(0.2, 0.5, 1.0) if slot == 0 else Color(0.95, 0.28, 0.22)
+static func flesh(in_hall: bool, color: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://battlefield/skin.gdshader") if in_hall else preload("res://battlefield/heart.gdshader")
+	mat.set_shader_parameter("paint", color)
+	mat.set_shader_parameter("thin", 0.3 if in_hall and color != HEART else 0.55)
+	return mat
+
+
+static func owner_is_head(mesh: Node) -> bool:
+	var up := mesh.get_parent()
+	while up != null and not up is FocusHead:
+		up = up.get_parent()
+	return up != null
+
+
+static func team(slot: int) -> Color:
+	return Color(0.2, 0.5, 1.0) if slot == 0 else Color(1.0, 0.5, 0.05) if Ui.orange else Color(0.95, 0.28, 0.22)
 
 
 func _my_slot() -> int:

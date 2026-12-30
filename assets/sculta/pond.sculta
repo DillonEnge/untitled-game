@@ -1,2 +1,0 @@
-# Round water surface, one meter in radius. The view scales it to each pond's level. Z-up meters.
-pond = cyl(1.0, 0.1, at=(0, 0, 0.05))

@@ -6,8 +6,18 @@ extends SimulatedCharacterBody3D
 enum Duty { HOLD, MOVE }
 
 var slot := 0
+# The far foot of the pipe ramp it is on its way over, see Rules.crossing().
+var over := Vector3.ZERO
+# See Rules.rested().
+var rest := Vector3.ZERO
 var hp := 12
 var driver: Soldier
+# Seconds left on the belt out of the forge, see Rules.belt_spot().
+var belt := 0.0
+# True while a new one rolls clear of the belt on its own.
+var rolls := false
+# Rounds in its crate, for the soldiers beside it.
+var arms := 0
 var duty: Duty = Duty.HOLD
 var goal := Vector3.ZERO
 # Forward speed while a player steers. The engine sound follows it.
@@ -56,9 +66,12 @@ func prepare(_delta: float) -> bool:
 
 
 func take(soldier: Soldier) -> void:
-	if soldier == null or driver != null:
+	if soldier == null or driver != null or belt > 0.0:
 		return
 	driver = soldier
+	if rolls:
+		rolls = false
+		duty = Duty.HOLD
 	soldier.ride = self
 	soldier.board_for = null
 	soldier.change_duty(Soldier.Duty.HOLD)
@@ -85,6 +98,9 @@ func drop() -> void:
 func _step(delta: float, input: PlayInput) -> void:
 	if not prepare(delta):
 		return
+	if belt > 0.0:
+		ride_belt(delta)
+		return
 	if driver != null and (not is_instance_valid(driver) or driver.hp <= 0):
 		driver = null
 		duty = Duty.HOLD
@@ -96,14 +112,26 @@ func _step(delta: float, input: PlayInput) -> void:
 	if driver != null and owner_id != 0:
 		steer(input.move, delta)
 		return
-	if driver == null or duty != Duty.MOVE:
+	if (driver == null and not rolls) or duty != Duty.MOVE:
 		stand(delta)
 		return
 	if flat(goal) <= 1.6:
 		duty = Duty.HOLD
+		rolls = false
 		stand(delta)
 		return
 	drive_to(goal, delta)
+
+
+# On the belt of its forge. Orders wait until it stands on the ground.
+func ride_belt(delta: float) -> void:
+	belt = maxf(0.0, belt - delta)
+	velocity = Vector3.ZERO
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.belt_spot(slot, belt)
+	if belt <= 0.0:
+		var at := position
+		Simulated.view(func(): Fx.live.play("thud", at, -9.0))
 
 
 func flat(at: Vector3) -> float:
@@ -141,7 +169,7 @@ func drive_to(at: Vector3, delta: float) -> void:
 	var dest := at
 	var rate := top_speed()
 	for rules: Rules in Simulated.find_all(Rules):
-		dest = rules.cross_goal(position, at)
+		dest = rules.over_pipe(position, rules.cross_goal(position, at), 1.5)
 		path_wait -= delta
 		if path_wait <= 0.0 or path_end.distance_to(dest) > 1.0:
 			path = rules.drive_route(position, dest)
@@ -151,7 +179,13 @@ func drive_to(at: Vector3, delta: float) -> void:
 			path.remove_at(0)
 		if not path.is_empty():
 			dest = path[0]
-		dest = rules.detour(position, dest, 1.5)
+		dest = rules.over_pipe(position, rules.detour(position, dest, 1.5), 1.5)
+		over = rules.crossing(position, dest, over, 1.5)
+		if over != Vector3.ZERO:
+			dest = over
+		rest = rules.rested(rest, position, at, delta)
+		if rules.stuck(rest):
+			dest = rules.way(position, rules.aside(rest, at), 1.5)
 		rate = rules.pace(rate, position)
 	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
@@ -166,11 +200,12 @@ func drive_to(at: Vector3, delta: float) -> void:
 
 
 func step_body(delta: float) -> void:
-	if not is_on_floor():
-		velocity += get_gravity() * delta
+	velocity.y = 0.0
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.dry_spot(position)
 		velocity = rules.dry_velocity(position, velocity, delta)
+	var was := position
 	move_and_slide()
 	for rules: Rules in Simulated.find_all(Rules):
-		position = rules.on_table(position)
+		position = rules.on_table(rules.off_rails(was, rules.off_pipes(was, position, 1.5), 0.8))
+		position.y = rules.ground(position) + rules.deck(position) + rules.climb(position)

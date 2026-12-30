@@ -1,8 +1,9 @@
-# Bridge over the oil river, 12 by 4: planks on two beams, with a low truss on each side. Units walk at 0.3. Z-up meters.
+# Bridge over the oil river, 12 by 4: planks on two beams, with a low truss on each side and a steel apron at each end. Units walk at 0.3. Rules.BRIDGE_TOP and BRIDGE_APRON follow it. Z-up meters.
 bridge = box(0.86, 3.9, 0.1, at=(-5.5, 0, 0.25)) | add(box(0.86, 3.9, 0.1, at=(-4.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(-3.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(-2.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(-1.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(-0.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(0.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(1.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(2.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(3.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(4.5, 0, 0.25))) | add(box(0.86, 3.9, 0.1, at=(5.5, 0, 0.25)))
 _beam = box(12, 0.3, 0.2, at=(0, 1.6, 0.1))
+_apron = extrude2d([(5.94, -0.2), (7.4, -0.2), (7.2, 0.02), (5.94, 0.3)], -1.95, 1.95, plane="xz")
 _rail = box(10, 0.12, 0.12, at=(0, 1.93, 1.05))
 _posts = box(0.14, 0.12, 0.8, at=(-5, 1.93, 0.65)) | add(box(0.14, 0.12, 0.8, at=(-2.5, 1.93, 0.65))) | add(box(0.14, 0.12, 0.8, at=(0, 1.93, 0.65))) | add(box(0.14, 0.12, 0.8, at=(2.5, 1.93, 0.65))) | add(box(0.14, 0.12, 0.8, at=(5, 1.93, 0.65)))
 _brace = tube([(-5, 1.93, 0.3), (-2.5, 1.93, 1.0)], r=0.05) | add(tube([(-2.5, 1.93, 1.0), (0, 1.93, 0.3)], r=0.05)) | add(tube([(0, 1.93, 0.3), (2.5, 1.93, 1.0)], r=0.05)) | add(tube([(2.5, 1.93, 1.0), (5, 1.93, 0.3)], r=0.05))
 _side = _beam | add(_rail) | add(_posts) | add(_brace)
-steel = _side | add(_side | mirror(y))
+steel = _side | add(_side | mirror(y)) | add(_apron) | add(_apron | mirror(x))

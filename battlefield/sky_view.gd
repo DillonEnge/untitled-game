@@ -13,9 +13,9 @@ const NIGHT_FILL := Color(0.42, 0.52, 0.9)
 # How strong the lamp and the moonlight are, and the fill light that reaches the shade by day and by night.
 # Night is dark, but units and ground must still read.
 const LAMP_FORCE := 2.5
-const MOON_FORCE := 0.4
-const DAY_SHADE := 0.32
-const NIGHT_SHADE := 0.5
+const MOON_FORCE := 0.7
+const DAY_SHADE := 0.55
+const NIGHT_SHADE := 1.2
 # What stands in the hall is on this layer, and gets this part of the lamp and the moonlight.
 const HALL_LAYER := 2
 const HALL_PART := 0.2
@@ -34,10 +34,13 @@ var _lamp: MeshInstance3D
 var _hood: MeshInstance3D
 var _glow := StandardMaterial3D.new()
 var _ponds: Array[MeshInstance3D] = []
+var _bed := ShaderMaterial.new()
 var _outside := DirectionalLight3D.new()
 # The lamp seen from the table: a light at the lamp itself, so its light and shadows spread out from there.
 # One shadow picture of the whole table is too coarse on foot. There _light stands in, turned the way the lamp lies from the camera.
 var _spot := SpotLight3D.new()
+var _water := ShaderMaterial.new()
+var _corners := MeshInstance3D.new()
 var _halo := ShaderMaterial.new()
 var _ray := ShaderMaterial.new()
 var _glare := MeshInstance3D.new()
@@ -47,18 +50,17 @@ var _beam := MeshInstance3D.new()
 
 
 func _ready() -> void:
-	_light.light_cull_mask = 1
+	_light.light_cull_mask = 1 | MirrorView.HIDDEN
 	# Flat ground facing a low lamp would turn white.
 	for light: Light3D in [_light, _outside, _spot]:
 		light.light_specular = 0.08
-	_outside.light_cull_mask = HALL_LAYER
+	_outside.light_cull_mask = HALL_LAYER | MirrorView.HIDDEN_HALL
 	add_child(_outside)
-	_spot.light_cull_mask = 1
+	_spot.light_cull_mask = 1 | MirrorView.HIDDEN
 	_spot.spot_range = 1600.0
 	_spot.spot_angle_attenuation = 8.0
 	_spot.shadow_bias = 0.05
 	_spot.shadow_normal_bias = 0.5
-	_spot.shadow_blur = 0.6
 	add_child(_spot)
 	var square := QuadMesh.new()
 	square.size = Vector2.ONE * GLARE * 2.0
@@ -71,20 +73,30 @@ func _ready() -> void:
 	cone.cap_bottom = false
 	_show(_beam, cone, _ray)
 	_ray.set_shader_parameter("beam", true)
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://battlefield/corners.gdshader")
+	# First of all that is see-through.
+	shade.render_priority = -100
+	_corners.mesh = QuadMesh.new()
+	_corners.material_override = shade
+	_corners.layers = MirrorView.HIDDEN
+	_corners.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_corners.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	add_child(_corners)
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color(0.3, 0.31, 0.34)
 	_part("res://assets/sculta/rail.glb", steel)
 	_hood = _part("res://assets/sculta/lamp_hood.glb", steel)
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamp = _part("res://assets/sculta/lamp.glb", _glow)
-	var water := StandardMaterial3D.new()
-	water.albedo_color = Color(0.17, 0.36, 0.4)
-	water.roughness = 0.25
+	_water.shader = preload("res://battlefield/water.gdshader")
+	_bed.shader = preload("res://battlefield/pond_bed.gdshader")
 	for spot in Air.pond_spots():
 		for side: float in [1.0, -1.0]:
-			var pond := _part("res://assets/sculta/pond.glb", water)
-			pond.position = Vector3(spot.x * side, 0.0, spot.z)
-			pond.set_meta("wide", spot.y)
+			var bowl := _pool(spot, side, _bed, true)
+			bowl.position = Vector3(spot.x * side, 0.0, spot.z)
+			var pond := _pool(spot, side, _water, false)
+			pond.position = bowl.position
 			_ponds.append(pond)
 
 
@@ -129,7 +141,7 @@ func _process(_delta: float) -> void:
 		_lamp.rotation.z = atan2(at.y, at.x) - PI * 0.5
 		_hood.transform = _lamp.transform
 		_hood.visible = _lamp.visible
-		_glow.albedo_color = LOW_LIGHT.lerp(DAY_LIGHT, day) * smoothstep(-BULB, BULB, at.y)
+		_glow.albedo_color = LOW_LIGHT.lerp(DAY_LIGHT, day) * smoothstep(-BULB, BULB, at.y) * 2.0
 		var eye := get_viewport().get_camera_3d().global_position
 		var on_foot := eye.y < Rules.GLASS_H
 		var force := LAMP_FORCE * smoothstep(0.0, FULL * 0.4, at.y)
@@ -137,24 +149,31 @@ func _process(_delta: float) -> void:
 		# The lamp and the moon are both out at the horizon, where they change places.
 		if at.y > 0.0:
 			var toward := Vector3(eye.x, 0.0, eye.z) if on_foot else Vector3.ZERO
-			_light.light_energy = force
+			_light.light_energy = force * 0.7
 			_light.light_color = color
 			# Straight overhead has no sideways part, so the river's way is the up direction.
 			_light.look_at_from_position(at, toward, Vector3.BACK)
 			_spot.look_at_from_position(at, Vector3.ZERO, Vector3.BACK)
 			_spot.spot_angle = minf(80.0, _reach(at) + 8.0)
 			_spot.light_color = color
-			# A light at a place fades with distance. This makes it as strong as _light in the middle of the table.
-			_spot.light_energy = force * Air.LAMP_R
+			# A light at a place fades with distance. This makes up for it in the middle of the table, and the whole table is seen darker than the ground underfoot.
+			_spot.light_energy = force * Air.LAMP_R * 1.35
 		else:
 			_light.light_energy = MOON_FORCE * smoothstep(0.0, FULL, -at.y)
 			_light.light_color = MOON
 			_light.look_at_from_position(Vector3(90.0, 300.0, 160.0), Vector3.ZERO, Vector3.BACK)
 		_spot.visible = at.y > 0.0 and not on_foot
 		_light.visible = not _spot.visible
-		var shadows := bool(get_node("/root/Prefs").get("shadows"))
-		_spot.shadow_enabled = shadows
-		_light.shadow_enabled = shadows
+		var prefs := get_node("/root/Prefs")
+		var shadows := int(prefs.call("now", "shadows"))
+		for light: Light3D in [_spot, _light]:
+			light.shadow_enabled = shadows > 0
+			# Light from low down, or through cloud, has softer edges.
+			light.shadow_blur = lerpf(2.2, 1.0, day) + 1.2 * _overcast(air) if shadows == 2 else 0.6
+		_fill.glow_enabled = prefs.call("now", "bloom")
+		_corners.visible = prefs.call("now", "ao")
+		_fill.adjustment_brightness = prefs.get("bright")
+		_water.set_shader_parameter("day", day)
 		_light.directional_shadow_max_distance = SHADOW_NEAR if on_foot else SHADOW_FAR
 		_outside.light_energy = _light.light_energy * HALL_PART
 		_outside.light_color = _light.light_color
@@ -174,5 +193,47 @@ func _process(_delta: float) -> void:
 		# WarView sets the haze's color by day.
 		_fill.fog_light_energy = lerpf(0.25, 1.0, glow)
 		for pond in _ponds:
-			var wide := float(pond.get_meta("wide")) * air.level
-			pond.scale = Vector3(wide, 1.0, wide)
+			# As the water falls it draws back down the bowl. A little wider than its line on the bank, so no gap shows.
+			var filled := air.level * Air.POND_BRIM
+			pond.scale = Vector3(filled * 1.02, 1.0, filled * 1.02)
+			pond.position.y = -Air.POND_DEEP * (1.0 - filled * filled)
+			_bed.set_shader_parameter("filled", filled)
+
+
+# The water of a pond, or the bowl it lies in, out to its uneven edge.
+func _pool(spot: Vector3, side: float, paint: Material, bowl: bool) -> MeshInstance3D:
+	const ROUND := 64
+	const RINGS := 8
+	var net := SurfaceTool.new()
+	net.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS + 1:
+		var out := float(ring) / RINGS
+		for i in ROUND:
+			var turn := TAU * i / ROUND
+			var way := Vector2(cos(turn), sin(turn)) * out
+			net.set_uv(Vector2(out, 0.0) if bowl else way)
+			way *= spot.y * Air.shore(turn, spot)
+			net.add_vertex(Vector3(way.x * side, -Air.POND_DEEP * (1.0 - out * out) if bowl else 0.0, way.y))
+	for ring in RINGS:
+		for i in ROUND:
+			var a := ring * ROUND + i
+			var b := ring * ROUND + (i + 1) % ROUND
+			# The other half is a mirror picture, so it winds the other way.
+			for corner: int in ([a, b, a + ROUND, b, b + ROUND, a + ROUND] if side < 0.0 else [a, a + ROUND, b, b, a + ROUND, b + ROUND]):
+				net.add_index(corner)
+	net.generate_normals()
+	var made := MeshInstance3D.new()
+	made.mesh = net.commit()
+	made.material_override = paint
+	made.layers = MirrorView.HIDDEN
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(made)
+	return made
+
+
+# How much of the table lies under thick cloud, 0 to 1.
+func _overcast(air: Air) -> float:
+	var under := 0.0
+	for cloud in air.cloud:
+		under += minf(1.0, cloud)
+	return under / air.cloud.size()

@@ -10,13 +10,18 @@ const GOOD := Color(0.45, 0.85, 0.5)
 const BAD := Color(1.0, 0.42, 0.36)
 const BLUE := Color(0.42, 0.68, 1.0)
 const RED := Color(1.0, 0.45, 0.4)
+const ORANGE := Color(1.0, 0.66, 0.2)
 const TEXT := 15
 const SMALL := 12
 const EDGE := 10.0
 
 
+# The second player is orange and not red. Prefs sets it.
+static var orange := false
+
+
 static func team(slot: int) -> Color:
-	return BLUE if slot == 0 else RED
+	return BLUE if slot == 0 else ORANGE if orange else RED
 
 
 static func theme() -> Theme:
@@ -142,5 +147,5 @@ static func mlrs_status(mlrs: Mlrs) -> String:
 				return "Out of range"
 			if mlrs.left > 0:
 				return "Firing"
-			return "Reload %d s" % ceili(mlrs.wait) if mlrs.wait > 0.0 else "Needs %d metal" % Rules.SALVO_METAL
+			return "Reload %d s" % ceili(mlrs.wait) if mlrs.wait > 0.0 else "Needs arms"
 	return "Parked"

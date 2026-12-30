@@ -1,4 +1,5 @@
-# The forge: a foundry hall with two stacks and an open furnace door along +Y, 8 m square. Units come out of it. Z-up meters.
+# The forge: a foundry hall with two stacks and an open furnace door along +Y, 8 m square. Units come out of its side on conveyor.sculta.
+# The hammer hangs over the anvil in the door at the top of its stroke: machine_view.gd drops it 1.5 m. Its two stacks and its fire show the work. Z-up meters.
 _hall = extrude2d([(-4, 0), (4, 0), (4, 4), (2.2, 5.6), (0.4, 4.6), (0.4, 5.6), (-1.6, 4.6), (-1.6, 5.6), (-4, 4)], 0, 7.2) | rot(90, 0, 90) | rot(0, 0, 90) | move(0, -3.6, 0)
 _door = box(3.6, 1.2, 2.8, at=(0, 3.4, 1.4))
 _wing = box(1.4, 0.8, 3.2, at=(2.9, 3.6, 1.6))
@@ -8,3 +9,6 @@ _stack2 = cyl(0.6, 4, segs=8, at=(2.6, -2.4, 6)) | add(cyl(0.8, 0.4, segs=8, at=
 _ramp = box(4, 0.4, 0.3, at=(0, 3.8, 0.15))
 steel = _stack | add(_stack2) | add(_ramp)
 fire = box(3.5, 0.2, 2.7, at=(0, 2.9, 1.4))
+hammer = box(1.5, 0.9, 1, at=(0, 4.5, 3.4)) | add(box(0.5, 0.5, 1.6, at=(0, 4.5, 4.6)))
+_frame = box(0.35, 0.6, 5.4, at=(1.05, 4.5, 2.7))
+dark = _frame | add(_frame | mirror(x)) | add(box(2.6, 0.7, 0.5, at=(0, 4.5, 5.5))) | add(box(1.7, 1, 1.1, at=(0, 4.5, 0.55)))

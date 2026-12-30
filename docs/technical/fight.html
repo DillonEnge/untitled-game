@@ -3,76 +3,127 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — gun and rocket</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
-      <h1>Gun and rocket</h1>
-      <p class="date">2026-12-27 · soldier.gd and rocket.gd</p>
-    </header>
-    <div class="board">
-      <aside class="call">
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Code pages">
+      <a href="/docs/technical/">Overview</a>
+      <a href="/docs/technical/split.html">Split</a>
+      <a href="/docs/technical/files.html">Files</a>
+      <a href="/docs/technical/tick.html">Tick</a>
+      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/units.html">Units</a>
+      <a href="/docs/technical/fight.html" aria-current="page">Fight</a>
+      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/economy.html">Economy</a>
+      <a href="/docs/technical/build.html">Build</a>
+    </nav>
+    <a class="other" href="/docs/">Match</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="plain">
+    <h1>Gun and rocket</h1>
+    <p>Soldier.gd, rocket.gd and interceptor.gd.</p>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
         <h2>Gun</h2>
+        <div>
         <p><span class="path">shoot</span> casts from the soldier's own script. Mask 3. Range 40 m. The query excludes only the shooter.</p>
+        </div>
+      </section>
+      <section>
         <h2>Rewind</h2>
+        <div>
         <p>The cast uses <span class="path">Simulated.rewind_3d</span>. Soldiers record rewind. max_rewind is 0.3 s.</p>
+        </div>
+      </section>
+      <section>
         <h2>Hit</h2>
+        <div>
         <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or MLRS does too.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and MLRS rocket flight on the right">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
-            </marker>
-          </defs>
-          <text x="190" y="36" text-anchor="middle" font-size="16">gun</text>
-          <circle cx="70" cy="160" r="16" fill="#2a5f9a"/>
-          <path d="M90 160 H300" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <rect x="300" y="140" width="36" height="40" fill="#a33a32"/>
-          <text x="190" y="140" text-anchor="middle" font-size="13">eye height 1.15</text>
-          <text x="190" y="220" text-anchor="middle" font-size="13">damage 1</text>
-          <text x="190" y="250" text-anchor="middle" font-size="13">layer 1 and layer 2 both stop it</text>
-          <text x="190" y="280" text-anchor="middle" font-size="13">tracer is local only</text>
-          <text x="540" y="36" text-anchor="middle" font-size="16">rocket</text>
-          <rect x="430" y="250" width="28" height="22" fill="#6f4e16"/>
-          <path d="M444 250 C 500 80, 620 80, 680 250" fill="none" stroke="#1d1914" stroke-width="2"/>
-          <circle cx="680" cy="258" r="28" fill="none" stroke="#a33a32" stroke-width="2"/>
-          <text x="540" y="70" text-anchor="middle" font-size="13">arc 10 m · speed 28</text>
-          <text x="680" y="310" text-anchor="middle" font-size="13">radius 5 m</text>
-          <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 8</text>
-          <text x="540" y="376" text-anchor="middle" font-size="13">6 rockets inside 9 m · a debug shot is one exact rocket</text>
-          <text x="540" y="402" text-anchor="middle" font-size="13">salvo every 16 s · deployed, with a driver · reticle on enemy ground</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>MLRS</h2>
-        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. <span class="path">mlrs.gd</span> extends <span class="path">humvee.gd</span>, so it is boarded, steered and possessed the same way. Its state is PARKED, DRIVING, DEPLOYING, DEPLOYED or PACKING, and it moves only in the first two. Auto fire needs DEPLOYED, a driver, a reticle inside MLRS_RANGE (165 m), and 2 bank metal. M does not fire it.</p>
-        <h2>Dome</h2>
-        <p>An enemy dome within 45 m spends 1 of 24 ammo and frees the rocket before it lands.</p>
-        <h2>Head</h2>
-        <p><span class="path">take_shot</span> reads the height of the hit. At 1 m or more it is a head shot: the helmet goes first, then 3 damage. Soldiers on their own aim at the body.</p>
-        <h2>Blast</h2>
-        <p>A rocket can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. Soldiers on foot on either side take 2. Enemy workers take 2. An enemy humvee takes 8 of its 12 hp.</p>
-      </aside>
+        </div>
+      </section>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/technical/">Overview</a>
-        <a href="/docs/technical/split.html">Split</a>
-        <a href="/docs/technical/files.html">Files</a>
-        <a href="/docs/technical/tick.html">Tick</a>
-        <a href="/docs/technical/possess.html">Possess</a>
-        <a href="/docs/technical/units.html">Units</a>
-        <a href="/docs/technical/fight.html" aria-current="page">Fight</a>
-        <a href="/docs/technical/sight.html">Sight</a>
-        <a href="/docs/technical/economy.html">Economy</a>
-        <a href="/docs/technical/build.html">Build</a>
-      </nav>
-      <span>current match code · <a href="/docs/">design</a></span>
-    </footer>
-  </article>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Gun ray on the left and MLRS rocket flight on the right">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
+        </marker>
+      </defs>
+      <text x="190" y="36" text-anchor="middle" font-size="16">gun</text>
+      <circle cx="70" cy="160" r="16" fill="var(--blue)"/>
+      <path d="M90 160 H300" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <rect x="300" y="140" width="36" height="40" fill="var(--red)"/>
+      <text x="190" y="140" text-anchor="middle" font-size="13">eye height 1.15</text>
+      <text x="190" y="220" text-anchor="middle" font-size="13">damage 1</text>
+      <text x="190" y="250" text-anchor="middle" font-size="13">layer 1 and layer 2 both stop it</text>
+      <text x="190" y="280" text-anchor="middle" font-size="13">tracer is local only</text>
+      <text x="540" y="36" text-anchor="middle" font-size="16">rocket</text>
+      <rect x="430" y="250" width="28" height="22" fill="var(--accent)"/>
+      <path d="M444 250 C 500 80, 620 80, 680 250" fill="none" stroke="var(--ink)" stroke-width="2"/>
+      <circle cx="680" cy="258" r="28" fill="none" stroke="var(--red)" stroke-width="2"/>
+      <text x="540" y="70" text-anchor="middle" font-size="13">arc 10 m · speed 28</text>
+      <text x="680" y="310" text-anchor="middle" font-size="13">radius 5 m</text>
+      <text x="540" y="350" text-anchor="middle" font-size="13">soldier 2 · heavy 8</text>
+      <text x="540" y="376" text-anchor="middle" font-size="13">6 rockets inside 9 m · a debug shot is one exact rocket</text>
+      <text x="540" y="402" text-anchor="middle" font-size="13">salvo every 16 s · deployed, with a driver · reticle on enemy ground</text>
+    </svg>
+    </div>
+    <div class="rows">
+      <section>
+        <h2>MLRS</h2>
+        <div>
+        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. <span class="path">mlrs.gd</span> extends <span class="path">humvee.gd</span>, so it is boarded, steered and possessed the same way. Its state is PARKED, DRIVING, DEPLOYING, DEPLOYED or PACKING, and it moves only in the first two. Auto fire needs DEPLOYED, a driver, a reticle inside MLRS_RANGE (165 m), and 2 bank metal. M does not fire it.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Dome</h2>
+        <div>
+        <p><span class="path">MatchDirector.tick_domes()</span> looks along the known path of each enemy rocket for the first point within 45 m that an interceptor at 60 m/s can reach in time. It waits until the two would arrive together, spends 1 of 12 ammo, and spawns <span class="path">interceptor.gd</span>. The interceptor bends from its tube to that point, frees the rocket, and calls <span class="path">Fx.airburst()</span>.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Head</h2>
+        <div>
+        <p><span class="path">take_shot</span> reads the height of the hit. At 1 m or more it is a head shot: the helmet goes first, then 3 damage. Soldiers on their own aim at the body.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Blast</h2>
+        <div>
+        <p>A rocket can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. Soldiers on foot on either side take 2. Enemy workers take 2. An enemy humvee takes 8 of its 12 hp.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Damage</h2>
+        <div>
+        <p>All of it is only for show and runs on each machine by itself. <span class="path">damage.gd</span> turns the hp of a unit into sparks and smoke. <span class="path">debris.gd</span> takes the models of a dead unit apart, wherever their parts only touch, and moves each part by itself. When all lie still it joins them into one mesh, so a dead unit costs one draw.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Heart</h2>
+        <div>
+        <p><span class="path">heart_body.gd</span> floats the heart and drops it when the glass breaks. The target in <span class="path">heart.tscn</span> does not move. The end of the cable follows it in <span class="path">skin.gdshader</span>.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Sounds</h2>
+        <div>
+        <p><span class="path">cut_guns.py</span> cuts the gunshots out of The Free Firearm Sound Library, which is in the public domain. <span class="path">build_sounds.py</span> makes the other sounds. <span class="path">Fx.SOUNDS</span> can hold several takes of one sound, and picks one at random.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/technical/sight.html">Next: Sight</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>

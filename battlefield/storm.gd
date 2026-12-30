@@ -64,7 +64,7 @@ func _ready() -> void:
 		add_child(part)
 	_light.omni_range = REACH
 	_light.light_color = Color(0.72, 0.8, 1.0)
-	_light.light_cull_mask = 1
+	_light.light_cull_mask = 1 | MirrorView.HIDDEN
 	_light.light_specular = 0.1
 	_light.visible = false
 	add_child(_light)
@@ -192,7 +192,7 @@ func strike(at: Vector3, down := true) -> void:
 	_age = 0.0
 	_force = 1.0 if down else 0.55
 	var from := at + Vector3(dice.randf_range(-7.0, 7.0), CLOUD_Y, dice.randf_range(-7.0, 7.0))
-	var to := at
+	var to := WarView.on_ground(at)
 	if down:
 		var nearest := TREE_PULL
 		for tree: BoardTree in Simulated.find_all(BoardTree):

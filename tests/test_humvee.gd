@@ -31,6 +31,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var humvee: Humvee = Simulated.find_all(Humvee)[0]
+	await _until(func() -> bool: return not humvee.rolls, 15.0)
 	var soldier: Soldier = null
 	for unit: Soldier in Simulated.find_all(Soldier):
 		if unit.team_slot == me.slot and unit.hp > 0:
@@ -73,6 +74,8 @@ func _run() -> void:
 	while (humvee.position.x > 0.0) == (me.slot == 0) and Time.get_ticks_msec() < crossed:
 		await process_frame
 	_check((humvee.position.x > 0.0) != (me.slot == 0), "a built bridge lets the humvee cross")
+	var rules: Rules = Simulated.find_all(Rules)[0]
+	_check(is_equal_approx(rules.climb(Vector3.ZERO), Rules.BRIDGE_TOP) and rules.climb(Vector3(0.0, 0.0, 3.0)) == 0.0, "its planks carry what is on them")
 	await _press(KEY_G)
 	_check(humvee.driver == null and soldier.ride == null, "leaving puts the soldier back on the table")
 	_check(soldier.hp > 0, "the driver is still alive after leaving")

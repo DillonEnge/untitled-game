@@ -19,9 +19,9 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(normal_at);
 	float key = 0.5 + 0.35 * n.y + 0.15 * abs(n.z);
-	float pool = mix(0.17, 0.36, 1.0 - smoothstep(400.0, 1900.0, length(at.xz)));
+	float pool = mix(0.34, 0.7, 1.0 - smoothstep(400.0, 1900.0, length(at.xz)));
 	vec3 to = lamp.xyz - at;
 	float spill = lamp.w * (0.25 + 0.75 * max(dot(n, normalize(to)), 0.0)) / (1.0 + dot(to, to) / 160000.0);
 	vec3 light = key * pool * vec3(0.9, 0.92, 1.0) + spill * lamp_color;
-	ALBEDO = paint * COLOR.rgb * mix(light, vec3(0.45), glow);
+	ALBEDO = paint * COLOR.rgb * mix(light, vec3(1.5), glow);
 }

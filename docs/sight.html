@@ -3,92 +3,128 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — sight</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Match pages">
+      <a href="/docs/">Match</a>
+      <a href="/docs/table.html">Table</a>
+      <a href="/docs/loop.html">Possession</a>
+      <a href="/docs/economy.html">Economy</a>
+      <a href="/docs/orders.html">Orders</a>
+      <a href="/docs/sight.html" aria-current="page">Sight</a>
+      <a href="/docs/fight.html">Fight</a>
+      <a href="/docs/time.html">Time</a>
+    </nav>
+    <a class="other" href="/docs/technical/">Code</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="hero">
+    <img src="/docs/img/sight.webp" width="1600" height="733" alt="Rain falling on a base under thick cloud">
+    <div>
       <h1>Sight and weather</h1>
-      <p class="date">2026-12-27 · what the table can see</p>
-    </header>
-    <div class="board">
-      <aside class="call">
-        <h2>Own pieces</h2>
-        <p>Your soldiers stay marked. An enemy soldier and its label hide when a building wall or roof, tree, or thick cloud or fog stands on the camera line. A door or viewport leaves that line open. In a trench, a soldier is under the ground's edge: others on foot see it only from about 6 m, while the table looks straight in. Its own view over the rim is clear. Once it shoots, its head shows for a moment.</p>
-        <h2>Leave</h2>
-        <p>Leaving needs a clear line from the soldier to your head. Thick cloud or fog over the soldier shuts that line until it moves on. Thin fog does not.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 760 440" role="img" aria-label="The water cycle and what blocks sight">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
-            </marker>
-          </defs>
-          <rect x="40" y="30" width="155" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="117" y="60" text-anchor="middle" font-size="16">LAMP UP</text>
-          <text x="117" y="82" text-anchor="middle" font-size="12">ponds shrink</text>
-          <rect x="215" y="30" width="155" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="292" y="60" text-anchor="middle" font-size="16">CLOUD</text>
-          <text x="292" y="82" text-anchor="middle" font-size="12">gathers, darkens</text>
-          <rect x="390" y="30" width="155" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="467" y="60" text-anchor="middle" font-size="16">RAIN</text>
-          <text x="467" y="82" text-anchor="middle" font-size="12">fills the ponds</text>
-          <rect x="565" y="30" width="155" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="642" y="60" text-anchor="middle" font-size="16">LAMP DOWN</text>
-          <text x="642" y="82" text-anchor="middle" font-size="12">fog, until sunrise</text>
-          <path d="M195 65 H211" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M370 65 H386" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M545 65 H561" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M642 100 V130 H117 V108" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <rect x="40" y="160" width="680" height="240" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <circle cx="70" cy="200" r="10" fill="#2a5f9a"/>
-          <text x="70" y="226" text-anchor="middle" font-size="11">seat</text>
-          <path d="M82 204 L168 230" stroke="#a33a32" stroke-width="2"/>
-          <rect x="150" y="200" width="90" height="70" fill="#7a7064"/>
-          <rect x="184" y="258" width="22" height="12" fill="#e7dcc4"/>
-          <rect x="150" y="224" width="10" height="16" fill="#e7dcc4"/>
-          <text x="195" y="238" text-anchor="middle" fill="#f4ead6" font-size="13">BUILDING</text>
-          <circle cx="280" cy="250" r="8" fill="#a33a32"/>
-          <text x="280" y="274" text-anchor="middle" font-size="11">hidden</text>
-          <circle cx="360" cy="200" r="16" fill="#2f5a32"/>
-          <text x="360" y="228" text-anchor="middle" font-size="12">TREE</text>
-          <rect x="320" y="300" width="110" height="18" fill="#6d5a3a"/>
-          <text x="375" y="336" text-anchor="middle" font-size="12">GROUND</text>
-          <ellipse cx="500" cy="220" rx="70" ry="28" fill="#c5c0b4" opacity="0.85"/>
-          <text x="500" y="224" text-anchor="middle" font-size="13">THICK CLOUD</text>
-          <ellipse cx="620" cy="300" rx="70" ry="26" fill="#b7c0b0" opacity="0.9"/>
-          <text x="620" y="304" text-anchor="middle" font-size="13">THICK FOG</text>
-          <text x="380" y="385" text-anchor="middle" font-size="13">walls, trees, and the ground around a trench always count · cloud and fog count once thick</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>Fog</h2>
-        <p>Fog settles in the dark and burns off after sunrise. The thicker it is, the shorter the sight: about 10 m in thick fog, 30 m in thin fog. From the table, only thick fog hides.</p>
-        <h2>Rain</h2>
-        <p>A cloud that turns dark is about to rain. Rain swells and tails off with its cloud. It falls on a slant with the wind, up to a few meters from under the cloud, and slows whatever stands in it to 0.8. It wets the ground, but it is dry inside buildings. The wind is random every match and keeps changing. It carries clouds and their rain along, so the banks have different weather. Smoke leans the way the wind blows.</p>
-        <h2>Small map</h2>
-        <p>It shades cloud and fog as strongly as they hide, and shows rain in blue.</p>
-        <h2>Lightning</h2>
-        <p>Lightning is rare. Charge builds only where a very thick cloud pours, and leaks away when the rain weakens. Bolts reach the ground only in the heaviest rain, and go for a tree nearby. Others stay in the cloud. It harms nothing. Under the glass it blinds and deafens for a moment. From your seat it is a faint flicker. Turn off Bright lightning in the menu to keep it dim.</p>
-        <h2>Ponds</h2>
-        <p>Units wade through a pond at 0.6 speed. A pond is smaller when it is dry.</p>
-      </aside>
+      <p>Clouds, fog, rain and cover decide what you can see and how long you can stay in a body.</p>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/">Overview</a>
-        <a href="/docs/table.html">Table</a>
-        <a href="/docs/loop.html">Loop</a>
-        <a href="/docs/economy.html">Economy</a>
-        <a href="/docs/orders.html">Orders</a>
-        <a href="/docs/sight.html" aria-current="page">Sight</a>
-        <a href="/docs/fight.html">Fight</a>
-        <a href="/docs/time.html">Time</a>
-      </nav>
-      <span>PLAN.md and the current match</span>
-    </footer>
-  </article>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
+        <h2>Own pieces</h2>
+        <div>
+        <p>Your soldiers stay marked. Names, icons and health bars float only over your own pieces, metal and dropped goods, never over what is the enemy's. An enemy soldier hides when a building wall or roof, tree, or thick cloud or fog stands on the camera line. A door or viewport leaves that line open. In a trench, a soldier is under the ground's edge: others on foot see it only from about 6 m, while the table looks straight in. Its own view over the rim is clear. Once it shoots, its head shows for a moment.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Signal</h2>
+        <div>
+        <p>Thick cloud or fog between a possessed soldier and your head drains your signal. After 6 s you are cut off and back at the table. Thin fog does not count, and neither do walls or trees. You can leave at any time. You cannot enter a soldier in thick cloud or fog.</p>
+        </div>
+      </section>
+    </div>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 760 440" role="img" aria-label="The water cycle and what blocks sight">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
+        </marker>
+      </defs>
+      <rect x="40" y="30" width="155" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="117" y="60" text-anchor="middle" font-size="16">LAMP UP</text>
+      <text x="117" y="82" text-anchor="middle" font-size="13">ponds shrink</text>
+      <rect x="215" y="30" width="155" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="292" y="60" text-anchor="middle" font-size="16">CLOUD</text>
+      <text x="292" y="82" text-anchor="middle" font-size="13">gathers, darkens</text>
+      <rect x="390" y="30" width="155" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="467" y="60" text-anchor="middle" font-size="16">RAIN</text>
+      <text x="467" y="82" text-anchor="middle" font-size="13">fills the ponds</text>
+      <rect x="565" y="30" width="155" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="642" y="60" text-anchor="middle" font-size="16">LAMP DOWN</text>
+      <text x="642" y="82" text-anchor="middle" font-size="13">fog, until sunrise</text>
+      <path d="M195 65 H211" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M370 65 H386" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M545 65 H561" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M642 100 V130 H117 V108" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+      <rect x="40" y="160" width="680" height="240" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+      <circle cx="70" cy="200" r="10" fill="var(--blue)"/>
+      <text x="70" y="226" text-anchor="middle" font-size="13">seat</text>
+      <path d="M82 204 L168 230" stroke="var(--red)" stroke-width="2"/>
+      <rect x="150" y="200" width="90" height="70" fill="var(--d-stone)"/>
+      <rect x="184" y="258" width="22" height="12" fill="var(--d-ground)"/>
+      <rect x="150" y="224" width="10" height="16" fill="var(--d-ground)"/>
+      <text x="195" y="238" text-anchor="middle" fill="var(--d-on)" font-size="13">BUILDING</text>
+      <circle cx="280" cy="250" r="8" fill="var(--red)"/>
+      <text x="280" y="274" text-anchor="middle" font-size="13">hidden</text>
+      <circle cx="360" cy="200" r="16" fill="var(--d-tree)"/>
+      <text x="360" y="228" text-anchor="middle" font-size="13">TREE</text>
+      <rect x="320" y="300" width="110" height="18" fill="var(--d-earth)"/>
+      <text x="375" y="336" text-anchor="middle" font-size="13">GROUND</text>
+      <ellipse cx="500" cy="220" rx="70" ry="28" fill="var(--d-box)" opacity="0.85"/>
+      <text x="500" y="224" text-anchor="middle" font-size="13">THICK CLOUD</text>
+      <ellipse cx="620" cy="300" rx="70" ry="26" fill="var(--d-box)" opacity="0.9"/>
+      <text x="620" y="304" text-anchor="middle" font-size="13">THICK FOG</text>
+      <text x="380" y="385" text-anchor="middle" font-size="13">walls, trees, and the ground around a trench always count · cloud and fog count once thick</text>
+    </svg>
+    </div>
+    <div class="rows">
+      <section>
+        <h2>Fog</h2>
+        <div>
+        <p>Fog settles in the dark and burns off after sunrise. The thicker it is, the shorter the sight: about 10 m in thick fog, 30 m in thin fog. From the table, only thick fog hides.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Rain</h2>
+        <div>
+        <p>A cloud that turns dark is about to rain. Rain swells and tails off with its cloud. It falls on a slant with the wind, up to a few meters from under the cloud, and slows whatever stands in it to 0.8. It wets the ground, but it is dry inside buildings. The wind is random every match and keeps changing. It carries clouds and their rain along, so the banks have different weather. Smoke leans the way the wind blows.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Small map</h2>
+        <div>
+        <p>It shades cloud and fog as strongly as they hide, and shows rain in blue.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Lightning</h2>
+        <div>
+        <p>Lightning is rare. Charge builds only where a very thick cloud pours, and leaks away when the rain weakens. Bolts reach the ground only in the heaviest rain, and go for a tree nearby. Others stay in the cloud. It harms nothing. Under the glass it blinds and deafens for a moment. From your seat it is a faint flicker. Turn off Bright lightning in the menu to keep it dim.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Ponds</h2>
+        <div>
+        <p>Units wade through a pond at 0.6 speed. A pond draws back into its hollow as it dries, and never dries out.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/fight.html">Next: Fight</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>

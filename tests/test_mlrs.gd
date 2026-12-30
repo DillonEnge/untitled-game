@@ -21,7 +21,7 @@ func _run() -> void:
 	var mlrs: Mlrs = _launchers()[0]
 	_check(absf(mlrs.position.z + 16.0) < 0.6, "pressing M again moves the plan")
 	_check(not mlrs.built(), "the plan starts unfinished")
-	Simulated.send_command(director.debug_store, [me.slot, 1, 1])
+	Simulated.send_command(director.debug_store, [me.slot, 1, Rules.CAN])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	var born := 0
 	while Simulated.find_all(Worker).is_empty() and born < 40:
@@ -77,7 +77,7 @@ func _run() -> void:
 	_check(orders.placing == "", "locking the aim ends the follow")
 	_check(soldier.board_for == mlrs or Simulated.find_all(Soldier).any(func(unit: Soldier) -> bool: return unit.board_for == mlrs), "locking the aim calls the nearest free soldier to it")
 	_check(Simulated.find_all(Rocket).is_empty(), "setting the reticle does not fire")
-	Simulated.send_command(director.debug_store, [me.slot, Rules.SALVO_METAL, 0])
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ARMS_CAP])
 	await _ticks(20)
 	_check(Simulated.find_all(Rocket).is_empty() and mlrs.raised == 0.0, "an MLRS with nobody in it neither deploys nor fires")
 	await _teleport(soldier, mlrs.position + Vector3(6.0, 0.05, 0.0))

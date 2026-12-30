@@ -27,7 +27,7 @@ func _run() -> void:
 	_check(look.laid == 0 and look.count > 10, "a plan has no pipe laid")
 	_check((look.get_node("Ghost").get_child(0) as Node3D).global_position.distance_to(pipe.line[0]) < 0.1, "a moved plan is drawn where it is")
 	var half_laid := false
-	Simulated.send_command(director.debug_store, [me.slot, 1, 1])
+	Simulated.send_command(director.debug_store, [me.slot, 1, Rules.CAN])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	var born := 0
 	while Simulated.find_all(Worker).is_empty() and born < 40:
@@ -89,7 +89,11 @@ func _run() -> void:
 	_mouse(false)
 	await _ticks(4)
 	var held := int(director.oil_bank.get(me.slot, 0))
-	await _ticks(int(Rules.PIPE_FLOW * 120.0) + 30)
+	var inside := pipe.oil
+	await _ticks(300)
+	_check(inside > 0 and pipe.oil < inside, "the oil runs out of a torn pipe: %d L, then %d L" % [inside, pipe.oil])
+	var spills := current_scene.find_children("*", "SpillView", true, false)
+	_check(not spills.is_empty() and Array((spills[-1] as SpillView).depth).max() > 0.01, "and lies on the ground")
 	_check(is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP and int(director.oil_bank.get(me.slot, 0)) == held, "a damaged pipe adds no oil")
 	Simulated.send_command(director.debug_store, [me.slot, 1, 0])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
@@ -130,7 +134,7 @@ func _run() -> void:
 	var after := 0
 	for d: MatchDirector in Simulated.find_all(MatchDirector):
 		after = int(d.oil_bank.get(me.slot, 0))
-	_check(after > oil, "a finished pipe moves oil into the bank")
+	_check(after > oil and pipe.oil == pipe.holds(), "a finished pipe fills up and moves oil into the bank: %d L in it" % pipe.oil)
 	await _possess(soldier)
 	await _land()
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))

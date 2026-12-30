@@ -1,6 +1,7 @@
 extends Control
 
 # Names, health and icons drawn over the board at one size, however far away the piece is.
+# Only for the player's own pieces and for what belongs to nobody. Nothing floats over what is the enemy's.
 # Names give way to each other: the important one is drawn, and one that would cover it is left out.
 
 const ICON := 6.0
@@ -31,26 +32,27 @@ func _process(_delta: float) -> void:
 
 # rank 0 is drawn first. shape is one of "", "dot", "diamond", "square", "ore". bar is health from 0 to 1, or -1 for none.
 func _add(node: Node3D, text: String, rank: int, color: Color, shape := "", bar := -1.0, height := 1.2) -> void:
-	_items.append({"node": node, "at": node.global_position, "text": text, "rank": rank, "color": color, "shape": shape, "bar": bar, "height": height})
+	var whose: Variant = node.get("team_slot") if node is Soldier or node is Worker else node.get("slot")
+	if whose != null and int(whose) != Ui.me().slot:
+		return
+	# A trench and a pipe are at height 0, whatever the hills do.
+	_items.append({"node": node, "at": WarView.on_ground(node.global_position) if node is Trench or node is Pipe else node.global_position, "text": text, "rank": rank, "color": color, "shape": shape, "bar": bar, "height": height})
 
 
 func _gather(me: Commander) -> void:
 	_items.clear()
-	for pad: Array in [["BaseSlot0", 0], ["BaseSlot1", 1]]:
-		_add(get_node("../../" + pad[0]), "YOUR BASE" if pad[1] == me.slot else "ENEMY BASE", 0, Ui.team(pad[1]), "", -1.0, 0.0)
-		# At the edge of the pad nearest the player, clear of what stands on it.
-		_items[-1].at.z += -Rules.PAD.z if me.slot == 0 else Rules.PAD.z
+	_add(get_node("../../BaseSlot%d" % me.slot), "YOUR BASE", 0, Ui.team(me.slot), "", -1.0, 0.0)
+	# At the edge of the pad nearest the player, clear of what stands on it.
+	_items[-1].at.z += -Rules.PAD.z if me.slot == 0 else Rules.PAD.z
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.visible and soldier != me.possessed:
-			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet"), 5, Ui.team(soldier.team_slot), "dot", float(soldier.hp) / Rules.SOLDIER_HP)
+			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "dot", float(soldier.hp) / Rules.SOLDIER_HP)
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.visible:
-			# What an enemy worker is up to stays its owner's business.
-			var idle := worker.team_slot == me.slot and worker.idle()
-			_add(worker, "Worker" + (", metal" if worker.carry_metal > 0 else "") + (", idle" if idle else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
+			_add(worker, "Worker" + (", metal" if worker.carry_metal > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, "Humvee" if humvee.driver != null else "Humvee, empty", 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
+			_add(humvee, ("Humvee" if humvee.driver != null else "Humvee, empty") + ", %d rounds" % humvee.arms, 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
@@ -60,7 +62,7 @@ func _gather(me: Commander) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.built():
 			if me.possessed == null or me.possessed.ride != mlrs:
-				_add(mlrs, "MLRS" + (", " + Ui.mlrs_status(mlrs).to_lower() if mlrs.slot == me.slot else ""), 4, Ui.team(mlrs.slot), "square", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
+				_add(mlrs, "MLRS" + ", " + Ui.mlrs_status(mlrs).to_lower(), 4, Ui.team(mlrs.slot), "square", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
 			continue
 		_plan(mlrs, "MLRS", mlrs.slot, mlrs.metal, Rules.MLRS_COST, float(mlrs.hp) / Rules.MLRS_HP)
 	for bridge: Bridge in Simulated.find_all(Bridge):
@@ -81,7 +83,14 @@ func _gather(me: Commander) -> void:
 		if deposit.remaining > 0:
 			_add(deposit, "Metal %d" % deposit.remaining, 8, Color(0.75, 0.82, 0.92), "ore")
 	for pile: Pickup in Simulated.find_all(Pickup):
-		_add(pile, "Dropped " + ("metal" if pile.metal > 0 else "oil"), 8, Ui.ACCENT, "ore", -1.0, 0.8)
+		_add(pile, "Dropped " + ("metal" if pile.metal > 0 else "oil, %d L" % pile.oil), 8, Ui.ACCENT, "ore", -1.0, 0.8)
+
+
+# Only what needs a look: a soldier that runs low.
+func _rounds(soldier: Soldier) -> String:
+	if soldier.duty == Soldier.Duty.FETCH:
+		return ", fetching rounds"
+	return ", no rounds" if soldier.rounds <= 0 else ", low on rounds" if soldier.rounds <= Rules.ROUNDS / 4 else ""
 
 
 func _plan(node: Node3D, text: String, slot: int, metal: int, cost: int, health: float) -> void:
@@ -139,7 +148,7 @@ func _draw_items(on_foot: bool) -> void:
 	for item in _items:
 		if not item.hidden and item.shape != "":
 			_draw_icon(item)
-	# Bases and hearts are named even where units stand on them. Everything else keeps off the icons.
+	# The base and the heart are named even where units stand on them. Everything else keeps off the icons.
 	for item in _items:
 		if not item.hidden and item.shape != "" and item.rank > 1:
 			taken.append(Rect2(item.mid - Vector2.ONE * ICON, Vector2.ONE * ICON * 2.0))
@@ -206,13 +215,13 @@ func _draw_orders(me: Commander) -> void:
 			if (unit as Soldier).prey_alive():
 				_draw_way(unit.position, (unit as Soldier).prey_at(), Ui.BAD)
 		elif (unit is Soldier and (unit as Soldier).duty == Soldier.Duty.MOVE) or (unit is Humvee and (unit as Humvee).duty == Humvee.Duty.MOVE):
-			_draw_way(unit.position, unit.goal, Ui.GOOD)
+			_draw_way(unit.position, WarView.on_ground(unit.goal), Ui.GOOD)
 	for flash in _orders.flashes:
 		if not _cam.is_position_behind(flash.at):
 			draw_arc(_cam.unproject_position(flash.at), 6.0 + 26.0 * flash.left, 0.0, TAU, 28, flash.color, 2.5, true)
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		if director.rally.has(me.slot) and not _cam.is_position_behind(director.rally[me.slot]):
-			var at := _cam.unproject_position(director.rally[me.slot])
+			var at := _cam.unproject_position(WarView.on_ground(director.rally[me.slot]))
 			draw_line(at, at - Vector2(0, 16), Color.WHITE, 2.0)
 			draw_colored_polygon([at - Vector2(0, 16), at - Vector2(-11, 12), at - Vector2(0, 8)], Ui.team(me.slot))
 

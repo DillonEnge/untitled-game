@@ -13,12 +13,19 @@ var spectator_left := 0.0
 var possess_time := 0.0
 var possessed: Soldier
 var carry_metal := 0
+# In liters.
 var carry_oil := 0
 var want_deliver := false
 # A hop leaves the new soldier facing the way it already was.
 var keep_facing := false
-# Set when a hop at your head fails for lack of a clear line. The menu reads it.
-var leave_blocked := 0.0
+# The signal to the possessed soldier, 1 for all of it. Without any the player is thrown back to the table.
+var link := 1.0
+# True while thick cloud or fog drains it.
+var fogged := false
+# Seconds until the view has cleared after a cut.
+var cut_left := 0.0
+# Set when a soldier in thick cloud or fog could not be possessed. The HUD reads it.
+var refused := 0.0
 # E also possesses from the table, so on foot it counts only after it was let go once.
 var use_held := true
 var squad_held := false
@@ -70,7 +77,8 @@ func _tick(delta: float, input: PlayInput) -> void:
 	focus.z = clampf(focus.z, -Rules.TABLE_HZ, Rules.TABLE_HZ)
 	focus.y = 0.0
 	sync_head(delta)
-	leave_blocked = maxf(0.0, leave_blocked - delta)
+	cut_left = maxf(0.0, cut_left - delta)
+	refused = maxf(0.0, refused - delta)
 	if possessed != null and (not is_instance_valid(possessed) or possessed.hp <= 0):
 		lose_body()
 		return
@@ -89,6 +97,11 @@ func _tick(delta: float, input: PlayInput) -> void:
 			if possess_time >= Rules.POSSESS_SEC:
 				change_mode(Mode.TABLE)
 		Mode.POSSESSED:
+			fogged = in_fog(possessed)
+			link = clampf(link + (-delta / Rules.LINK_DRAIN if fogged else delta / Rules.LINK_MEND), 0.0, 1.0)
+			if link <= 0.0:
+				cut_off()
+				return
 			if input.gather:
 				do_mine()
 				do_scoop()
@@ -347,14 +360,15 @@ func do_mine() -> void:
 
 
 func do_scoop() -> void:
-	if not can_act() or carry_oil >= Rules.CARRY_CAP:
+	if not can_act() or carry_oil >= Rules.CAN:
 		return
 	var pile := pile_near(true)
 	if pile != null:
-		pile.oil -= 1
-		carry_oil += 1
+		var taken := mini(pile.oil, Rules.CAN - carry_oil)
+		pile.oil -= taken
+		carry_oil += taken
 	elif river_near():
-		carry_oil += 1
+		carry_oil = Rules.CAN
 
 
 # The bridge plan of this side that the possessed soldier stands beside.
@@ -461,8 +475,17 @@ func take_soldier(soldier: Soldier) -> void:
 		return
 	if soldier.possessed_by != 0 and soldier.possessed_by != owner_id:
 		return
+	if cut_left > 0.0:
+		return
+	if in_fog(soldier):
+		refused = 2.0
+		return
 	# A hop lets go of the old body first, and the new soldier keeps its facing.
 	keep_facing = mode == Mode.POSSESSED
+	# A hop takes the signal along as it is.
+	if not keep_facing:
+		link = 1.0
+	fogged = false
 	if keep_facing:
 		# The squad goes over to the new body.
 		for other: Soldier in Simulated.find_all(Soldier):
@@ -515,21 +538,26 @@ func faces_head(look: Vector3) -> bool:
 	return soldier == null or angle <= look.angle_to(soldier.position + Vector3(0.0, 0.6 - Rules.EYE_H, 0.0) - possessed.position)
 
 
-# Thick fog or cloud over a soldier shuts the way out until it moves on.
-func way_out() -> bool:
-	for rules: Rules in Simulated.find_all(Rules):
-		return rules.clear_line(possessed.position + Vector3(0.0, Rules.EYE_H, 0.0), FocusHead.seat(slot))
+# Thick cloud or fog between a soldier and its player's head. Walls and trees let the signal through.
+func in_fog(soldier: Soldier) -> bool:
+	for air: Air in Simulated.find_all(Air):
+		return air.depth(soldier.position + Vector3(0.0, Rules.EYE_H, 0.0), FocusHead.seat(slot)) >= Air.HIDES
 	return false
 
 
-# Aiming at your own head, the player watching from the seat, hops you back to the table.
+# The signal is gone. The soldier lives on and holds its ground.
+func cut_off() -> void:
+	possessed.change_duty(Soldier.Duty.HOLD)
+	cut_left = Rules.CUT_SEC
+	fogged = false
+	change_mode(Mode.TABLE)
+
+
+# Aiming at your own head, the player watching from the seat, hops you back to the table. That works in any weather.
 func try_hop(input: PlayInput) -> void:
 	var look := look_way(input.yaw, input.pitch)
 	if faces_head(look):
-		if way_out():
-			change_mode(Mode.LEAVING)
-		else:
-			leave_blocked = 2.0
+		change_mode(Mode.LEAVING)
 		return
 	var best := hop_target(look)
 	if best != null:

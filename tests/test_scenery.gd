@@ -39,6 +39,12 @@ func _run() -> void:
 			for z: float in [-139.0, 0.0, 139.0]:
 				for i in range(0, faces.size(), 3):
 					clear = clear and Geometry3D.segment_intersects_triangle(eye, Vector3(x, 0.2, z), faces[i], faces[i + 1], faces[i + 2]) == null
+	# A point on the table is at the same place on the screen from under the ground, only left and right change places.
+	var cam := root.get_camera_3d()
+	var under := MirrorView.flipped(cam.global_transform)
+	var a := cam.global_transform.affine_inverse() * Vector3(60.0, 0.0, 40.0)
+	var b := under.affine_inverse() * Vector3(60.0, 0.0, 40.0)
+	_check(is_equal_approx(under.basis.determinant(), 1.0) and b.is_equal_approx(a * Vector3(-1.0, 1.0, 1.0)), "the mirror looks up from under the table")
 	_check(clear, "the hall hides no part of the board from the seats")
 	var air := (current_scene.get_node("WorldEnvironment") as WorldEnvironment).environment
 	_check(not air.fog_enabled, "the air is clean at the table")
@@ -59,7 +65,7 @@ func _run() -> void:
 	Simulated.send_command(director.debug_set_hour, [100.0])
 	await _ticks(6)
 	await process_frame
-	_check(moon.visible and not sun.visible and moon.light_energy < 0.5 and air.ambient_light_energy > 0.4, "only moonlight is left at night, and units still show")
+	_check(moon.visible and not sun.visible and moon.light_energy < 0.8 and air.ambient_light_energy > 0.4, "only moonlight is left at night, and units still show")
 	Simulated.send_command(director.debug_set_hour, [40.0])
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == me.slot:

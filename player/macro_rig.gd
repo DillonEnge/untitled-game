@@ -53,6 +53,8 @@ var _cover: CanvasLayer
 var _warmed := 0
 # Holds one small box for each paint that is first seen in the middle of a match.
 var _paints: Node3D
+# A shader goes with the last material that uses it, and would be compiled again. So these stay.
+var _kept: Array[Material] = []
 
 
 func _ready() -> void:
@@ -211,7 +213,7 @@ func _warm_up(slot: int) -> bool:
 	if Simulated.find_all(Soldier).is_empty():
 		return false
 	var seat := FocusHead.seat(slot)
-	var middle := Vector3(0.0, 0.0, seat.z * 0.4)
+	var middle := WarView.on_ground(Vector3(0.0, 0.0, seat.z * 0.4))
 	var views: Array[Array] = [
 		[middle + Vector3.UP * Rules.EYE_H, seat],
 		[middle + Vector3.UP * Rules.EYE_H, Vector3(Rules.BASE_X, 0.0, 0.0)],
@@ -241,6 +243,8 @@ func _warm_up(slot: int) -> bool:
 	_cam.fov = Rules.SOLDIER_FOV
 	_cam.near = 0.05
 	_cam.look_at_from_position(views[step][0], views[step][1])
+	# In the views of the table they lie on it, where the moon and lightning reach them.
+	_paints.global_position = Vector3(0.0, 1.0, 0.0) if views[step][1] == Vector3.ZERO else _cam.global_transform * Vector3(0.0, 0.0, -4.0)
 	var lights: String = views[step][2] if views[step].size() > 2 else ""
 	if "bolt" in lights:
 		(get_node("../Storm").get("_light") as Light3D).visible = true
@@ -261,25 +265,40 @@ func _show_paints() -> void:
 	var storm := get_node("../Storm")
 	var placed := get_node("../Orders").call("_make_ghost", "B") as MeshInstance3D
 	var ring := Fx.make_ring(1.0, 0.1, Color.WHITE)
+	# The lights of a humvee.
+	var lit := BoardView.material()
+	lit.emission_enabled = true
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 0.3
-	for paint: Material in [plan, storm.get("_ink"), storm.get("_haze"), placed.material_override, ring.material_override, Fx._glow(Color.WHITE)]:
+	# What the war leaves behind.
+	var war := get_node("../WarView")
+	for paint: Material in [WarView.lying(Color.WHITE), WarView.wall_paint(), SpillView.paint(), Debris.paint(), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "char"), war.call("_color", "tree"), plan, lit, storm.get("_ink"), storm.get("_haze"), placed.material_override, ring.material_override, Fx._glow(Color.WHITE), Fx._glow(Color(1.0, 1.0, 1.0, 0.5))]:
+		_kept.append(paint)
 		var one := MeshInstance3D.new()
 		one.mesh = box
 		one.material_override = paint
-		one.position.x = _paints.get_child_count() * 0.5 - 1.0
+		one.position.x = _paints.get_child_count() * 0.12 - 1.0
 		_paints.add_child(one)
+		_paints.add_child(_many(box, paint, one.position + Vector3(0.0, 0.5, 0.0)))
 	# Flying bits are drawn many at once, which is a shader of its own.
+	var tinted := WarView.smoke_paint()
+	tinted.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_kept.append(tinted)
+	_paints.add_child(_many(box, tinted, Vector3.ZERO))
+	placed.free()
+	ring.free()
+
+
+func _many(what: Mesh, paint: Material, at: Vector3) -> MultiMeshInstance3D:
 	var bits := MultiMeshInstance3D.new()
 	bits.multimesh = MultiMesh.new()
 	bits.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	bits.multimesh.mesh = box
+	bits.multimesh.mesh = what
 	bits.multimesh.instance_count = 1
 	bits.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
-	bits.material_override = Fx._glow(Color.WHITE)
-	_paints.add_child(bits)
-	placed.free()
-	ring.free()
+	bits.material_override = paint
+	bits.position = at
+	return bits
 
 
 func _change_view(next: Commander.Mode, commander: Commander) -> void:
@@ -353,7 +372,7 @@ func _place_possessed(commander: Commander, delta: float) -> void:
 	_cam.global_position = _eye(commander.possessed)
 	var jolt := Vector2.ZERO
 	if Fx.live != null and Fx.live.shake > 0.0:
-		jolt = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * Fx.live.shake * 0.035
+		jolt = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * Fx.live.shake * 0.035 * Prefs.shake
 	_cam.rotation = Vector3(_pitch + jolt.x, _yaw + jolt.y, 0.0)
 
 
@@ -441,7 +460,24 @@ func ground(at: Vector2) -> Vector3:
 	# Level or upward looks never meet the table: aim far ahead instead.
 	if dir.y > -0.02:
 		return Vector3(from.x + dir.x * 100.0, 0.0, from.z + dir.z * 100.0)
-	return from + dir * (-from.y / dir.y)
+	# From the height of the hilltops down to the table, until the ray is under the ground.
+	var near := maxf(0.0, (Rules.HILL_TOP - from.y) / dir.y)
+	var last := -from.y / dir.y
+	var steps := clampi(ceili((last - near) / 2.0), 1, 200)
+	for i in steps:
+		var next := near + (last - near) / (steps - i)
+		var spot := from + dir * next
+		if spot.y < WarView.ground(spot):
+			for turn in 6:
+				var half := (near + next) * 0.5
+				spot = from + dir * half
+				if spot.y < WarView.ground(spot):
+					next = half
+				else:
+					near = half
+			return from + dir * next
+		near = next
+	return from + dir * last
 
 
 func _local_commander() -> Commander:

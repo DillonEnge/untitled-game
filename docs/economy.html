@@ -3,95 +3,153 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — economy</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Match pages">
+      <a href="/docs/">Match</a>
+      <a href="/docs/table.html">Table</a>
+      <a href="/docs/loop.html">Possession</a>
+      <a href="/docs/economy.html" aria-current="page">Economy</a>
+      <a href="/docs/orders.html">Orders</a>
+      <a href="/docs/sight.html">Sight</a>
+      <a href="/docs/fight.html">Fight</a>
+      <a href="/docs/time.html">Time</a>
+    </nav>
+    <a class="other" href="/docs/technical/">Code</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="hero">
+    <img src="/docs/img/economy.webp" width="1600" height="733" alt="A glass pipe with purple oil running through it, crossed by a steel ramp">
+    <div>
       <h1>Metal, oil, forge</h1>
-      <p class="date">2026-12-27 · bank and queue</p>
-    </header>
-    <div class="board">
-      <aside class="call">
-        <h2>Metal</h2>
-        <p>Right-click metal to send a selected worker to mine it. When it runs out, the worker goes on to the nearest metal left. A soldier mines with F and delivers with R.</p>
-        <h2>Carry</h2>
-        <p>Cap 1. Mine range 2.5. Hop, leave, or death leaves the load. Either side may take it.</p>
-        <h2>Build</h2>
-        <p>Right-click a plan to send a selected worker to build it. Placing a plan with a worker selected sends it too. It mines each load and carries it straight to the plan. Each costs 4.</p>
-        <h2>Pipe</h2>
-        <p>P. Click your bank of the river. The pipe runs straight to the still and bends around trees, buildings and trenches. Oil every 4 s. 12 hp. A hit stops the flow until a worker sent to it patches it.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 740 440" role="img" aria-label="Economy flow from deposits and river to the forge and plans">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
-            </marker>
-          </defs>
-          <rect x="24" y="36" width="168" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="108" y="66" text-anchor="middle" font-size="15">DEPOSITS</text>
-          <text x="108" y="88" text-anchor="middle" font-size="12">farther holds more</text>
-          <rect x="24" y="166" width="168" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="108" y="196" text-anchor="middle" font-size="15">OIL RIVER</text>
-          <text x="108" y="218" text-anchor="middle" font-size="12">scoop 1 · pipe to bank</text>
-          <rect x="250" y="100" width="150" height="80" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="325" y="132" text-anchor="middle" font-size="15">BANK</text>
-          <text x="325" y="154" text-anchor="middle" font-size="12">metal · oil · fuel</text>
-          <rect x="500" y="36" width="150" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="575" y="66" text-anchor="middle" font-size="15">STILL</text>
-          <text x="575" y="88" text-anchor="middle" font-size="12">oil to fuel</text>
-          <rect x="500" y="166" width="150" height="70" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="575" y="196" text-anchor="middle" font-size="15">FORGE</text>
-          <text x="575" y="218" text-anchor="middle" font-size="12">queue W / S</text>
-          <rect x="16" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="82" y="348" text-anchor="middle" font-size="15">BRIDGE</text>
-          <text x="82" y="368" text-anchor="middle" font-size="12">4 metal, 20 hp</text>
-          <rect x="160" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="226" y="348" text-anchor="middle" font-size="15">PIPE</text>
-          <text x="226" y="368" text-anchor="middle" font-size="12">4 metal, 12 hp</text>
-          <rect x="304" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="370" y="348" text-anchor="middle" font-size="15">MLRS</text>
-          <text x="370" y="368" text-anchor="middle" font-size="12">4 metal · shot 1</text>
-          <rect x="448" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="514" y="348" text-anchor="middle" font-size="15">TRENCH</text>
-          <text x="514" y="368" text-anchor="middle" font-size="12">4 metal</text>
-          <rect x="592" y="324" width="132" height="60" rx="6" fill="#efe4cc" stroke="#1d1914" stroke-width="2"/>
-          <text x="658" y="348" text-anchor="middle" font-size="15">UNIT</text>
-          <text x="658" y="368" text-anchor="middle" font-size="12">1 metal each</text>
-          <path d="M192 71 H250 V120" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <path d="M192 201 H250 V160" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <path d="M400 120 H500 V106" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <path d="M575 106 V158" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M400 160 H492" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M575 236 V300 H658 V324" stroke="#1d1914" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
-          <text x="226" y="308" text-anchor="middle" font-size="12">carried metal, before the bank</text>
-          <text x="325" y="412" text-anchor="middle" font-size="13">fuel: 8 s · metal only: 14 s · both machines must stand</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>Forge</h2>
-        <p>From the table, queue workers and soldiers. The forge waits until the bank holds 1 metal. Fuel, if present, is spent with it.</p>
-        <h2>Still</h2>
-        <p>Oil in the bank becomes fuel when a unit is waiting and fuel is empty. A finished pipe fills the bank.</p>
-        <h2>Machines</h2>
-        <p>Forge and still have 50 hp. If either is down, the queue stops.</p>
-      </aside>
+      <p>Metal builds, oil hurries it along, and the forge turns both into units and arms.</p>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/">Overview</a>
-        <a href="/docs/table.html">Table</a>
-        <a href="/docs/loop.html">Loop</a>
-        <a href="/docs/economy.html" aria-current="page">Economy</a>
-        <a href="/docs/orders.html">Orders</a>
-        <a href="/docs/sight.html">Sight</a>
-        <a href="/docs/fight.html">Fight</a>
-        <a href="/docs/time.html">Time</a>
-      </nav>
-      <span>PLAN.md and the current match</span>
-    </footer>
-  </article>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
+        <h2>Metal</h2>
+        <div>
+        <p>Right-click metal to send a selected worker to mine it. When it runs out, the worker goes on to the nearest metal left. A soldier mines with F and delivers with R.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Carry</h2>
+        <div>
+        <p>Cap 1. Mine range 2.5. Hop, leave, or death leaves the load. Either side may take it.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Build</h2>
+        <div>
+        <p>Right-click a plan to send a selected worker to build it. Placing a plan with a worker selected sends it too. It mines each load and carries it straight to the plan. Each costs 4.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Pipe</h2>
+        <div>
+        <p>P. Click your bank of the river. The pipe runs straight to the still and bends around trees, buildings and trenches. It is glass, and you see the oil run through it. It first fills up, about 0.4 L for each meter, and then brings 5 L a second. 12 hp. A hit stops the flow until a worker sent to it patches it, and what was in the pipe is lost.</p>
+        <p>A finished pipe is solid. Units cross it on ramps, which come with it, about every 18 m. Soldiers, workers and humvees under orders find the nearest one by themselves.</p>
+        </div>
+      </section>
+    </div>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 740 440" role="img" aria-label="Economy flow from deposits and river to the forge and plans">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
+        </marker>
+      </defs>
+      <rect x="24" y="36" width="168" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="108" y="66" text-anchor="middle" font-size="15">DEPOSITS</text>
+      <text x="108" y="88" text-anchor="middle" font-size="13">farther holds more</text>
+      <rect x="24" y="166" width="168" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="108" y="196" text-anchor="middle" font-size="15">OIL RIVER</text>
+      <text x="108" y="218" text-anchor="middle" font-size="13">scoop 1 · pipe to bank</text>
+      <rect x="250" y="100" width="150" height="80" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="325" y="132" text-anchor="middle" font-size="15">BANK</text>
+      <text x="325" y="154" text-anchor="middle" font-size="13">metal · oil · fuel · arms</text>
+      <rect x="500" y="36" width="150" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="575" y="66" text-anchor="middle" font-size="15">STILL</text>
+      <text x="575" y="88" text-anchor="middle" font-size="13">oil to fuel</text>
+      <rect x="500" y="166" width="150" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="575" y="196" text-anchor="middle" font-size="15">FORGE</text>
+      <text x="575" y="218" text-anchor="middle" font-size="13">queue W / S</text>
+      <rect x="16" y="324" width="132" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="82" y="348" text-anchor="middle" font-size="15">BRIDGE</text>
+      <text x="82" y="368" text-anchor="middle" font-size="13">4 metal, 20 hp</text>
+      <rect x="160" y="324" width="132" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="226" y="348" text-anchor="middle" font-size="15">PIPE</text>
+      <text x="226" y="368" text-anchor="middle" font-size="13">4 metal, 12 hp</text>
+      <rect x="304" y="324" width="132" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="370" y="348" text-anchor="middle" font-size="15">MLRS</text>
+      <text x="370" y="368" text-anchor="middle" font-size="13">4 metal · salvo 24 arms</text>
+      <rect x="448" y="324" width="132" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="514" y="348" text-anchor="middle" font-size="15">TRENCH</text>
+      <text x="514" y="368" text-anchor="middle" font-size="13">4 metal</text>
+      <rect x="592" y="324" width="132" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="658" y="348" text-anchor="middle" font-size="15">UNIT</text>
+      <text x="658" y="368" text-anchor="middle" font-size="13">1 metal each</text>
+      <path d="M192 71 H250 V120" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+      <path d="M192 201 H250 V160" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+      <path d="M400 120 H500 V106" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+      <path d="M575 106 V158" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M400 160 H492" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M575 236 V300 H658 V324" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+      <text x="226" y="308" text-anchor="middle" font-size="13">carried metal, before the bank</text>
+      <text x="325" y="412" text-anchor="middle" font-size="13">fuel: 8 s · metal only: 14 s · both machines must stand</text>
+    </svg>
+    </div>
+    <div class="pictures">
+      <figure>
+        <img src="/docs/img/belt.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>A new humvee on the belt out of the forge.</figcaption>
+      </figure>
+      <figure>
+        <img src="/docs/img/still.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>A pipe reaches the still over a ramp on the deck.</figcaption>
+      </figure>
+      <figure>
+        <img src="/docs/img/tear.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>A torn pipe spills its oil.</figcaption>
+      </figure>
+    </div>
+    <div class="rows">
+      <section>
+        <h2>Forge</h2>
+        <div>
+        <p>From the table, queue workers and soldiers. The forge waits until the bank holds 1 metal. Fuel, if present, is spent with it.</p>
+        <p>A finished unit rides a conveyor belt out of the side of the forge and drops off just outside the base, 4 s later. Soldiers go to the rally point, or gather beside the belt toward the river. Workers wait on its other side. A humvee rolls clear by itself. Orders given on the belt are carried out once the unit stands on the ground. It can be shot there.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Arms</h2>
+        <div>
+        <p>Guns, rockets and the dome share one stock. You start with 40, enough for one salvo, and can hold 60. The forge makes more by itself, beside its units: every 10 s it turns 1 metal over the 3 it keeps for units into 4 arms, or into 8 with 20 L of oil. The bars and rockets beside the forge show the metal and the arms in the bank.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Still</h2>
+        <div>
+        <p>Oil and fuel are counted in liters. A soldier carries 20 L. When a unit is waiting and there is no fuel for it, 20 L of oil become fuel, which is what one unit burns. A finished pipe fills the bank. The band on its tank shows the oil, and the one on its drum the fuel.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Machines</h2>
+        <div>
+        <p>Forge and still have 50 hp. If either is down, the queue stops.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/orders.html">Next: Orders</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>

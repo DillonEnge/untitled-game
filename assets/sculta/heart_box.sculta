@@ -1,4 +1,4 @@
-# Glass case around the cyber heart, on the base's plinth. Z-up meters.
+# Glass case around the cyber heart, 1.2 m thick, on the base's plinth. Z-up meters.
 _outer = box(19, 27, 32, at=(0, 0, 16.5))
-_inner = box(18.4, 26.4, 31.4, at=(0, 0, 16.5))
+_inner = box(16.6, 24.6, 29.6, at=(0, 0, 16.5))
 heart_box = _outer | cut(_inner)

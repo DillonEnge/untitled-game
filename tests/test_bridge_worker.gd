@@ -14,7 +14,7 @@ func _run() -> void:
 		return
 	var bridge: Bridge = _bridges()[0]
 	_check(not bridge.built(), "the plan starts unfinished")
-	Simulated.send_command(director.debug_store, [me.slot, 1, 1])
+	Simulated.send_command(director.debug_store, [me.slot, 1, Rules.CAN])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	var born := 0
 	while Simulated.find_all(Worker).is_empty() and born < 40:

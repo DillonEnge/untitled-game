@@ -3,86 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — match architecture</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
-      <h1>Match architecture</h1>
-      <p class="date">2026-12-27 · how the code is split</p>
-    </header>
-    <div class="board">
-      <aside class="call">
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Code pages">
+      <a href="/docs/technical/" aria-current="page">Overview</a>
+      <a href="/docs/technical/split.html">Split</a>
+      <a href="/docs/technical/files.html">Files</a>
+      <a href="/docs/technical/tick.html">Tick</a>
+      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/units.html">Units</a>
+      <a href="/docs/technical/fight.html">Fight</a>
+      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/economy.html">Economy</a>
+      <a href="/docs/technical/build.html">Build</a>
+    </nav>
+    <a class="other" href="/docs/">Match</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="plain">
+    <h1>Match architecture</h1>
+    <p>How the code is split.</p>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
         <h2>Engine</h2>
+        <div>
         <p>Godot 4.8, <span class="path">gl_compatibility</span>. Main scene is <span class="path">main.tscn</span>.</p>
+        </div>
+      </section>
+      <section>
         <h2>Match</h2>
+        <div>
         <p>Cheetah from PurrNet. Player-hosted, two seats. Simulated scripts compile into <span class="path">.godot/purr</span>.</p>
+        </div>
+      </section>
+      <section>
         <h2>Meshes</h2>
+        <div>
         <p>Sculta sources in <span class="path">assets/sculta</span>, Z-up meters, exported to Y-up glTF.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 860 460" role="img" aria-label="Local view on the left, simulated match on the right, input and state between them">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
-            </marker>
-          </defs>
-          <rect x="40" y="70" width="300" height="300" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="190" y="104" text-anchor="middle" font-size="18">local view</text>
-          <text x="190" y="150" text-anchor="middle" font-size="15">menu.gd · macro_rig.gd</text>
-          <text x="190" y="178" text-anchor="middle" font-size="15">board_view.gd · air_view.gd</text>
-          <text x="190" y="206" text-anchor="middle" font-size="15">touch_pad.gd · overlay.gd</text>
-          <text x="190" y="234" text-anchor="middle" font-size="15">prefs.gd · tracer.gd · fx.gd</text>
-          <text x="190" y="290" text-anchor="middle" font-size="14">reads match state</text>
-          <text x="190" y="314" text-anchor="middle" font-size="14">sends commands and input</text>
-          <rect x="520" y="70" width="300" height="300" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
-          <text x="670" y="104" text-anchor="middle" font-size="18">simulated match</text>
-          <text x="670" y="150" text-anchor="middle" font-size="15">rules.gd · match_director.gd</text>
-          <text x="670" y="178" text-anchor="middle" font-size="15">commander.gd · play_input.gd</text>
-          <text x="670" y="206" text-anchor="middle" font-size="15">soldier.gd · worker.gd</text>
-          <text x="670" y="234" text-anchor="middle" font-size="15">economy · combat · cover</text>
-          <text x="670" y="290" text-anchor="middle" font-size="14">owns hp and banks</text>
-          <text x="670" y="314" text-anchor="middle" font-size="14">host runs the tick</text>
-          <path d="M340 180 H520" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <text x="430" y="168" text-anchor="middle" font-size="14">PlayInput</text>
-          <path d="M520 260 H340" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <text x="430" y="284" text-anchor="middle" font-size="14">state</text>
-          <text x="430" y="420" text-anchor="middle" font-size="15">numbers live in rules.gd · table size also lives in Sculta and main.tscn</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>Pages</h2>
-        <ul>
-          <li><a href="/docs/technical/split.html">Split</a> — simulated and local</li>
-          <li><a href="/docs/technical/files.html">Files</a> — who owns what</li>
-          <li><a href="/docs/technical/tick.html">Tick</a> — one match step</li>
-          <li><a href="/docs/technical/possess.html">Possess</a> — commander modes</li>
-          <li><a href="/docs/technical/units.html">Units</a> — worker and soldier</li>
-          <li><a href="/docs/technical/fight.html">Fight</a> — gun and rocket</li>
-          <li><a href="/docs/technical/sight.html">Sight</a> — lines and layers</li>
-          <li><a href="/docs/technical/economy.html">Economy</a> — banks and forge</li>
-          <li><a href="/docs/technical/build.html">Build</a> — compile, test, serve</li>
-        </ul>
-        <h2>Absent</h2>
-        <p>Lumber, lake plumbing, and buried pipes are not in this match.</p>
-      </aside>
+        </div>
+      </section>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/technical/" aria-current="page">Overview</a>
-        <a href="/docs/technical/split.html">Split</a>
-        <a href="/docs/technical/files.html">Files</a>
-        <a href="/docs/technical/tick.html">Tick</a>
-        <a href="/docs/technical/possess.html">Possess</a>
-        <a href="/docs/technical/units.html">Units</a>
-        <a href="/docs/technical/fight.html">Fight</a>
-        <a href="/docs/technical/sight.html">Sight</a>
-        <a href="/docs/technical/economy.html">Economy</a>
-        <a href="/docs/technical/build.html">Build</a>
-      </nav>
-      <span>current match code · <a href="/docs/">design</a></span>
-    </footer>
-  </article>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 860 460" role="img" aria-label="Local view on the left, simulated match on the right, input and state between them">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
+        </marker>
+      </defs>
+      <rect x="40" y="70" width="300" height="300" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="190" y="104" text-anchor="middle" font-size="18">local view</text>
+      <text x="190" y="150" text-anchor="middle" font-size="15">menu.gd · macro_rig.gd</text>
+      <text x="190" y="178" text-anchor="middle" font-size="15">board_view.gd · air_view.gd</text>
+      <text x="190" y="206" text-anchor="middle" font-size="15">touch_pad.gd · overlay.gd</text>
+      <text x="190" y="234" text-anchor="middle" font-size="15">prefs.gd · tracer.gd · fx.gd</text>
+      <text x="190" y="290" text-anchor="middle" font-size="14">reads match state</text>
+      <text x="190" y="314" text-anchor="middle" font-size="14">sends commands and input</text>
+      <rect x="520" y="70" width="300" height="300" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="670" y="104" text-anchor="middle" font-size="18">simulated match</text>
+      <text x="670" y="150" text-anchor="middle" font-size="15">rules.gd · match_director.gd</text>
+      <text x="670" y="178" text-anchor="middle" font-size="15">commander.gd · play_input.gd</text>
+      <text x="670" y="206" text-anchor="middle" font-size="15">soldier.gd · worker.gd</text>
+      <text x="670" y="234" text-anchor="middle" font-size="15">economy · combat · cover</text>
+      <text x="670" y="290" text-anchor="middle" font-size="14">owns hp and banks</text>
+      <text x="670" y="314" text-anchor="middle" font-size="14">host runs the tick</text>
+      <path d="M340 180 H520" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <text x="430" y="168" text-anchor="middle" font-size="14">PlayInput</text>
+      <path d="M520 260 H340" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <text x="430" y="284" text-anchor="middle" font-size="14">state</text>
+      <text x="430" y="420" text-anchor="middle" font-size="15">numbers live in rules.gd · table size also lives in Sculta and main.tscn</text>
+    </svg>
+    </div>
+    <div class="rows">
+      <section>
+        <h2>Pages</h2>
+        <div>
+        <ul>
+        <li><a href="/docs/technical/split.html">Split</a> — simulated and local</li>
+        <li><a href="/docs/technical/files.html">Files</a> — who owns what</li>
+        <li><a href="/docs/technical/tick.html">Tick</a> — one match step</li>
+        <li><a href="/docs/technical/possess.html">Possess</a> — commander modes</li>
+        <li><a href="/docs/technical/units.html">Units</a> — worker and soldier</li>
+        <li><a href="/docs/technical/fight.html">Fight</a> — gun and rocket</li>
+        <li><a href="/docs/technical/sight.html">Sight</a> — lines and layers</li>
+        <li><a href="/docs/technical/economy.html">Economy</a> — banks and forge</li>
+        <li><a href="/docs/technical/build.html">Build</a> — compile, test, serve</li>
+        </ul>
+        </div>
+      </section>
+      <section>
+        <h2>Absent</h2>
+        <div>
+        <p>Lumber, lake plumbing, and buried pipes are not in this match.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/technical/split.html">Next: Split</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>

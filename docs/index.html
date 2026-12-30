@@ -3,74 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — the match</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Match pages">
+      <a href="/docs/" aria-current="page">Match</a>
+      <a href="/docs/table.html">Table</a>
+      <a href="/docs/loop.html">Possession</a>
+      <a href="/docs/economy.html">Economy</a>
+      <a href="/docs/orders.html">Orders</a>
+      <a href="/docs/sight.html">Sight</a>
+      <a href="/docs/fight.html">Fight</a>
+      <a href="/docs/time.html">Time</a>
+    </nav>
+    <a class="other" href="/docs/technical/">Code</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="hero">
+    <img src="/docs/img/match.webp" width="1600" height="733" alt="The battlefield from a corner: your base with its heart in a case of green liquid, hills, pines and ponds">
+    <div>
       <h1>Oil and Iron</h1>
-      <p class="date">2026-12-27 · the match</p>
-    </header>
-    <div class="board">
-      <aside class="call">
-        <h2>Goal</h2>
-        <p>Break the other heart. Glass around it has 24 hp. After that glass breaks, the heart loses 1 hp each second and can be shot. A beating cable joins each heart to the chest of the player it keeps alive.</p>
-        <h2>Seats</h2>
-        <p>Two players watch from opposite sides of a glass case. Each sees their own base on the left.</p>
-        <h2>Not in this match</h2>
-        <p>Lumber, lake plumbing, and buried pipes stay out until they are confirmed.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 860 460" role="img" aria-label="Two seats looking into a glass table with a river in the middle">
-          <rect x="90" y="70" width="680" height="300" fill="#e7dcc4" stroke="#1d1914" stroke-width="3"/>
-          <rect x="106" y="86" width="648" height="268" fill="#d7e4ee" opacity="0.35"/>
-          <rect x="414" y="70" width="32" height="300" fill="#2a2118"/>
-          <text x="430" y="228" text-anchor="middle" fill="#f4ead6" font-size="14">OIL</text>
-          <rect x="118" y="196" width="54" height="48" fill="#a33a32"/>
-          <rect x="688" y="196" width="54" height="48" fill="#2a5f9a"/>
-          <text x="145" y="224" text-anchor="middle" fill="#f4ead6" font-size="12">HEART</text>
-          <text x="715" y="224" text-anchor="middle" fill="#f4ead6" font-size="12">HEART</text>
-          <circle cx="42" cy="220" r="22" fill="#a33a32"/>
-          <circle cx="818" cy="220" r="22" fill="#2a5f9a"/>
-          <text x="42" y="258" text-anchor="middle" font-size="13">seat 1</text>
-          <text x="818" y="258" text-anchor="middle" font-size="13">seat 0</text>
-          <path d="M64 220 H90" stroke="#1d1914" stroke-width="2"/>
-          <path d="M796 220 H770" stroke="#1d1914" stroke-width="2"/>
-          <text x="430" y="48" text-anchor="middle" font-size="16">glass case, weather inside</text>
-          <text x="220" y="400" text-anchor="middle" font-size="14">table view: plan, order, MLRS, bridge, pipe, trench</text>
-          <text x="640" y="400" text-anchor="middle" font-size="14">possess a soldier: walk, aim, gather</text>
-          <text x="430" y="430" text-anchor="middle" font-size="14">workers do what you assign · unordered soldiers hold and shoot</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>Pages</h2>
-        <ul>
-          <li><a href="/docs/table.html">Table</a> — map and cover</li>
-          <li><a href="/docs/loop.html">Loop</a> — possess, hop, leave</li>
-          <li><a href="/docs/economy.html">Economy</a> — metal, oil, forge</li>
-          <li><a href="/docs/orders.html">Orders</a> — worker and soldier AI</li>
-          <li><a href="/docs/sight.html">Sight</a> — weather and cover</li>
-          <li><a href="/docs/fight.html">Fight</a> — gun, MLRS, dome</li>
-          <li><a href="/docs/time.html">Time</a> — gates and clocks</li>
-        </ul>
-        <h2>Win</h2>
-        <p>A heart at 0 ends the match. Machines feed the forge. The river splits the table until a bridge stands.</p>
-      </aside>
+      <p>Two players, one glass case, one river of oil. Break the heart that keeps the other player alive.</p>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/" aria-current="page">Overview</a>
-        <a href="/docs/table.html">Table</a>
-        <a href="/docs/loop.html">Loop</a>
-        <a href="/docs/economy.html">Economy</a>
-        <a href="/docs/orders.html">Orders</a>
-        <a href="/docs/sight.html">Sight</a>
-        <a href="/docs/fight.html">Fight</a>
-        <a href="/docs/time.html">Time</a>
-      </nav>
-      <span>PLAN.md and the current match · <a href="/docs/technical/">technical</a> · <a href="/">play</a></span>
-    </footer>
-  </article>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
+        <h2>Goal</h2>
+        <div>
+        <p>Break the other heart. Glass around it has 24 hp. After that glass breaks, the heart loses 1 hp each second and can be shot. A beating cable joins each heart to the chest of the player it keeps alive.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Seats</h2>
+        <div>
+        <p>Two players watch from opposite sides of a glass case. Each sees their own base on the left.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Not in this match</h2>
+        <div>
+        <p>Lumber, lake plumbing, and buried pipes stay out until they are confirmed.</p>
+        </div>
+      </section>
+    </div>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 860 460" role="img" aria-label="Two seats looking into a glass table with a river in the middle">
+      <rect x="90" y="70" width="680" height="300" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="3"/>
+      <rect x="106" y="86" width="648" height="268" fill="var(--d-glass)" opacity="0.35"/>
+      <rect x="414" y="70" width="32" height="300" fill="var(--d-oil)"/>
+      <text x="430" y="228" text-anchor="middle" fill="var(--d-on)" font-size="14">OIL</text>
+      <rect x="118" y="196" width="54" height="48" fill="var(--red)"/>
+      <rect x="688" y="196" width="54" height="48" fill="var(--blue)"/>
+      <text x="145" y="224" text-anchor="middle" fill="var(--d-on)" font-size="13">HEART</text>
+      <text x="715" y="224" text-anchor="middle" fill="var(--d-on)" font-size="13">HEART</text>
+      <circle cx="42" cy="220" r="22" fill="var(--red)"/>
+      <circle cx="818" cy="220" r="22" fill="var(--blue)"/>
+      <text x="42" y="258" text-anchor="middle" font-size="13">seat 1</text>
+      <text x="818" y="258" text-anchor="middle" font-size="13">seat 0</text>
+      <path d="M64 220 H90" stroke="var(--ink)" stroke-width="2"/>
+      <path d="M796 220 H770" stroke="var(--ink)" stroke-width="2"/>
+      <text x="430" y="48" text-anchor="middle" font-size="16">glass case, weather inside</text>
+      <text x="220" y="400" text-anchor="middle" font-size="14">table view: plan, order, MLRS, bridge, pipe, trench</text>
+      <text x="640" y="400" text-anchor="middle" font-size="14">possess a soldier: walk, aim, gather</text>
+      <text x="430" y="430" text-anchor="middle" font-size="14">workers do what you assign · unordered soldiers hold and shoot</text>
+    </svg>
+    </div>
+    <nav class="pages" aria-label="Pages">
+      <a href="/docs/table.html"><img src="/docs/img/table.webp" width="1600" height="733" loading="lazy" alt=""><b>Table</b><span>540 by 288 meters of hills, ponds and pines under a glass case 60 meters high.</span></a>
+      <a href="/docs/loop.html"><img src="/docs/img/loop.webp" width="1600" height="733" loading="lazy" alt=""><b>Possession</b><span>Fly down from your seat into one of your soldiers, fight as it, hop to the next, and climb back out.</span></a>
+      <a href="/docs/economy.html"><img src="/docs/img/economy.webp" width="1600" height="733" loading="lazy" alt=""><b>Economy</b><span>Metal builds, oil hurries it along, and the forge turns both into units and arms.</span></a>
+      <a href="/docs/orders.html"><img src="/docs/img/orders.webp" width="1600" height="733" loading="lazy" alt=""><b>Orders</b><span>Workers do the task you give them. Soldiers hold, move, attack and follow.</span></a>
+      <a href="/docs/sight.html"><img src="/docs/img/sight.webp" width="1600" height="733" loading="lazy" alt=""><b>Sight</b><span>Clouds, fog, rain and cover decide what you can see and how long you can stay in a body.</span></a>
+      <a href="/docs/fight.html"><img src="/docs/img/fight.webp" width="1600" height="733" loading="lazy" alt=""><b>Fight</b><span>Rifles, rockets and interceptors, and what they leave behind.</span></a>
+      <a href="/docs/time.html"><img src="/docs/img/time.webp" width="1600" height="733" loading="lazy" alt=""><b>Time</b><span>What a match begins with, and how long everything takes.</span></a>
+    </nav>
+    <div class="rows">
+      <section>
+        <h2>Win</h2>
+        <div>
+        <p>A heart at 0 ends the match. Machines feed the forge. The river splits the table until a bridge stands.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/table.html">Next: Table</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>

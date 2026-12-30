@@ -28,9 +28,13 @@ func _run() -> void:
 	# Trees and clouds are new every match. Keep them off the lines below, but for one tree to walk around.
 	var pit := Vector3(120.0, 0.0, -54.0) * side
 	Simulated.send_command(director.debug_clear_trees, [pit, 45.0])
+	await _ticks(4)
+	Simulated.send_command(director.debug_dig, [me.slot, pit, pit])
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 	await _ticks(4)
-	var tree := (Simulated.find_all(BoardTree)[0] as BoardTree).position * side
+	# One away from the table's edges: there a click would land on the HUD's buttons.
+	var clear := Simulated.find_all(BoardTree).filter(func(other: BoardTree) -> bool: return absf(other.position.z) < 80.0)
+	var tree := (clear[0] as BoardTree).position * side
 
 	# Around a trench end-on and broadside, a tree, and a building.
 	for walk: Array in [
@@ -97,7 +101,7 @@ func _run() -> void:
 
 	# Two enemy rockets break the humvee, the driver steps out, and an enemy worker is hurt.
 	Simulated.send_command(director.debug_plant_mlrs, [1 - me.slot])
-	Simulated.send_command(director.debug_store, [1 - me.slot, 2 * Rules.SALVO_METAL, 0])
+	Simulated.send_command(director.debug_arm, [1 - me.slot, Rules.ARMS_CAP])
 	await _ticks(4)
 	Simulated.send_command(director.debug_fire_mlrs, [1 - me.slot, humvee.position])
 	await _until(func() -> bool: return humvee.hp < Rules.HUMVEE_HP, 25.0)

@@ -1,8 +1,10 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=39 format=3]
 
+[ext_resource type="Script" path="res://player/ambience.gd" id="45"]
+[ext_resource type="Script" path="res://player/signal_view.gd" id="46"]
 [ext_resource type="PackedScene" path="res://assets/sculta/table.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/glass.glb" id="2"]
-[ext_resource type="PackedScene" path="res://assets/sculta/base.glb" id="3"]
+[ext_resource type="PackedScene" path="res://battlefield/base.tscn" id="3"]
 [ext_resource type="Script" path="res://battlefield/glass_view.gd" id="4"]
 [ext_resource type="Script" path="res://rules.gd" id="5"]
 [ext_resource type="Script" path="res://battlefield/match_director.gd" id="6"]
@@ -22,6 +24,7 @@
 [ext_resource type="PackedScene" path="res://battlefield/trench.tscn" id="25"]
 [ext_resource type="PackedScene" path="res://combat/mlrs.tscn" id="26"]
 [ext_resource type="PackedScene" path="res://combat/rocket.tscn" id="27"]
+[ext_resource type="PackedScene" path="res://combat/interceptor.tscn" id="44"]
 [ext_resource type="PackedScene" path="res://units/worker.tscn" id="28"]
 [ext_resource type="PackedScene" path="res://units/humvee.tscn" id="32"]
 [ext_resource type="Script" path="res://player/macro_rig.gd" id="16"]
@@ -36,6 +39,7 @@
 [ext_resource type="Script" path="res://battlefield/storm.gd" id="40"]
 [ext_resource type="Script" path="res://battlefield/hall_view.gd" id="41"]
 [ext_resource type="Script" path="res://battlefield/war_view.gd" id="42"]
+[ext_resource type="Script" path="res://battlefield/mirror_view.gd" id="43"]
 [ext_resource type="Script" path="res://player/touch_pad.gd" id="22"]
 [ext_resource type="Script" path="res://player/orders.gd" id="34"]
 [ext_resource type="Script" path="res://battlefield/marks.gd" id="35"]
@@ -47,6 +51,12 @@ background_color = Color(0.012, 0.014, 0.02, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.75, 0.76, 0.78, 1)
 ambient_light_energy = 0.7
+tonemap_mode = 3
+tonemap_white = 6.0
+adjustment_enabled = true
+glow_intensity = 0.7
+glow_bloom = 0.0
+glow_hdr_threshold = 1.1
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_table"]
 size = Vector3(540, 1, 288)
@@ -99,6 +109,7 @@ tree_scene = ExtResource("29")
 trench_scene = ExtResource("25")
 mlrs_scene = ExtResource("26")
 rocket_scene = ExtResource("27")
+interceptor_scene = ExtResource("44")
 worker_scene = ExtResource("28")
 humvee_scene = ExtResource("32")
 
@@ -120,6 +131,9 @@ script = ExtResource("41")
 [node name="WarView" type="Node3D" parent="."]
 script = ExtResource("42")
 
+[node name="MirrorView" type="SubViewport" parent="."]
+script = ExtResource("43")
+
 [node name="MacroRig" type="Node3D" parent="."]
 script = ExtResource("16")
 
@@ -128,6 +142,12 @@ script = ExtResource("34")
 
 [node name="Fx" type="Node3D" parent="."]
 script = ExtResource("33")
+
+[node name="Ambience" type="Node" parent="."]
+script = ExtResource("45")
+
+[node name="Signal" type="CanvasLayer" parent="."]
+script = ExtResource("46")
 
 [node name="DebugDraw" type="Node3D" parent="."]
 script = ExtResource("19")

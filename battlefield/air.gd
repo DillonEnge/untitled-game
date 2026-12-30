@@ -16,7 +16,10 @@ const LAMP_R := 360.0
 const WATER := 360.0
 const POND_FULL := 240.0
 # A pond keeps at least this part of its radius when the water is low.
-const POND_DRY := 0.45
+const POND_DRY := 0.65
+# How deep the bowl of a pond is, and how far out toward its edge the water stands when it is full.
+const POND_DEEP := 0.9
+const POND_BRIM := 0.88
 const RAIN_START := 0.95
 const RAIN_STOP := 0.4
 # The part of a raining cloud that falls each second.
@@ -116,12 +119,30 @@ func downpour(at: Vector3) -> float:
 
 
 func in_pond(at: Vector3) -> bool:
+	return pond_at(at) < level * POND_BRIM
+
+
+# How far under the ground a unit goes here: down the bank of a pond, and no farther than the top of its water.
+func sink(at: Vector3) -> float:
+	var out := maxf(pond_at(at), level * POND_BRIM)
+	return 0.0 if out >= 1.0 else POND_DEEP * (1.0 - out * out)
+
+
+# How far out of the nearest pond's middle a spot is: 0 in the middle, 1 on its edge, and 9 away from all of them.
+static func pond_at(at: Vector3) -> float:
 	for spot in pond_spots():
 		var x := absf(at.x) - spot.x
 		var z := at.z - spot.z
-		if x * x + z * z < spot.y * spot.y * level * level:
-			return true
-	return false
+		var far := sqrt(x * x + z * z)
+		if far < spot.y:
+			return far / (spot.y * shore(atan2(z, x), spot))
+	return 9.0
+
+
+# No pond is round. This is the part of the full radius its edge has in one direction, never above 1. ponds.gdshaderinc has the same.
+static func shore(turn: float, spot: Vector3) -> float:
+	var salt := spot.x * 0.13 + spot.z * 0.07
+	return 0.78 + 0.12 * sin(turn * 2.0 + salt) + 0.07 * sin(turn * 3.0 + salt * 1.7) + 0.03 * sin(turn * 5.0 + salt * 2.3)
 
 
 func start_hour(at: float) -> void:
@@ -207,7 +228,7 @@ func lamp() -> Vector3:
 
 # Each pond on the +X half, with its full radius in y. They sit clear of buildings, cover, bases and deposits.
 static func pond_spots() -> Array[Vector3]:
-	return [Vector3(76.5, 10.0, 30.0), Vector3(76.5, 10.0, -30.0), Vector3(215.0, 12.0, 0.0)]
+	return [Vector3(77.0, 20.0, 35.0), Vector3(77.0, 20.0, -35.0), Vector3(217.0, 25.0, 0.0)]
 
 
 # The ponds hold whatever water is nowhere else, so rounding never makes or loses any.

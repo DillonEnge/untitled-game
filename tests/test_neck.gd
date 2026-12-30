@@ -17,7 +17,7 @@ func _run() -> void:
 		root.add_child(head)
 		await process_frame
 		var view := head.get_node("View") as Node3D
-		var trunk := _mesh(head.get_node("Body/Model"), "body")
+		var trunk := _mesh(head.get_node("Body/Model"), "suit")
 		var solid := trunk.mesh.generate_triangle_mesh()
 		var worst := 0
 		var where := Vector3.ZERO

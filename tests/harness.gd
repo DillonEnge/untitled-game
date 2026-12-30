@@ -5,6 +5,7 @@ var failed := false
 var me: Commander
 var director: MatchDirector
 var orders: Orders
+var level := true
 
 
 func _initialize() -> void:
@@ -28,6 +29,10 @@ func _boot() -> bool:
 	me = Simulated.find_all(Commander)[0]
 	director = Simulated.find_all(MatchDirector)[0]
 	orders = current_scene.get_node("Orders")
+	# Most tests measure in straight lines. test_hills has the real ground.
+	if level:
+		Simulated.send_command(director.debug_level, [])
+		await _ticks(4)
 	# Clicks need a real screen size, and a headless window starts tiny.
 	root.size = Vector2i(1280, 720)
 	await process_frame
@@ -130,6 +135,8 @@ func _aim_at(soldier: Soldier) -> void:
 
 # E from the table, Q from inside another soldier. The flight is still under way when this returns.
 func _possess(soldier: Soldier) -> void:
+	# Fog would keep it out, or cut it off later. test_sight has that.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 	await _aim_at(soldier)
 	await _press(KEY_Q if me.mode == Commander.Mode.POSSESSED else KEY_E)
 

@@ -11,6 +11,14 @@ var task := ""
 var goal := Vector3.ZERO
 var hp := 3
 var team_slot := 0
+# The far foot of the pipe ramp it is on its way over, see Rules.crossing().
+var over := Vector3.ZERO
+# See Rules.rested().
+var rest := Vector3.ZERO
+# Seconds left on the belt out of the forge, see Rules.belt_spot().
+var belt := 0.0
+# True until the first order of a new one, which walks clear of the belt by itself.
+var fresh := false
 var job: Job = Job.IDLE
 var carry_metal := 0
 var ore: Deposit
@@ -34,12 +42,13 @@ func change_job(next: Job) -> void:
 
 
 func idle() -> bool:
-	return task == "" and (job == Job.IDLE or (job == Job.TO_BANK and carry_metal == 0))
+	return task == "" and (job == Job.IDLE or fresh or (job == Job.TO_BANK and carry_metal == 0))
 
 
 # Every order replaces the last one. Metal in hand is kept, and goes where the new task needs it.
 func give_task(next: String) -> void:
 	task = next
+	fresh = false
 	ore = null
 	pile = null
 	dig = null
@@ -72,6 +81,9 @@ func order_walk(at: Vector3) -> void:
 
 func _step(delta: float, _input: PlayInput) -> void:
 	if hp <= 0:
+		return
+	if belt > 0.0:
+		ride_belt(delta)
 		return
 	match job:
 		Job.IDLE:
@@ -125,6 +137,17 @@ func _step(delta: float, _input: PlayInput) -> void:
 			walk_to(home, delta)
 		Job.TO_PLAN:
 			carry_to_plan(delta)
+
+
+# On the belt of its forge. Orders wait until it stands on the ground.
+func ride_belt(delta: float) -> void:
+	belt = maxf(0.0, belt - delta)
+	velocity = Vector3.ZERO
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.belt_spot(team_slot, belt)
+	if belt <= 0.0:
+		var at := position
+		Simulated.view(func(): Fx.live.play("thud", at, -9.0))
 
 
 # What the task asks for now. A finished or lost plan ends its task.
@@ -286,6 +309,12 @@ func walk_to(at: Vector3, delta: float) -> void:
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
 		dest = rules.way(position, at, 0.4)
+		over = rules.crossing(position, dest, over, 0.4)
+		if over != Vector3.ZERO:
+			dest = over
+		rest = rules.rested(rest, position, at, delta)
+		if rules.stuck(rest):
+			dest = rules.way(position, rules.aside(rest, at), 0.4)
 		speed = rules.pace(speed, position)
 	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
@@ -300,20 +329,13 @@ func walk_to(at: Vector3, delta: float) -> void:
 
 
 func step_body(delta: float) -> void:
-	if not is_on_floor():
-		velocity += get_gravity() * delta
+	velocity.y = 0.0
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.dry_spot(position)
 		velocity = rules.dry_velocity(position, velocity, delta)
-		# In a trench the table's top does not hold it up.
-		if minf(rules.floor_y(position), rules.floor_y(position + velocity * delta)) < 0.0:
-			set_collision_mask_value(4, false)
-		else:
-			set_collision_mask_value(4, true)
+	var was := position
 	move_and_slide()
 	for rules: Rules in Simulated.find_all(Rules):
-		position = rules.on_table(position)
-		var low := rules.floor_y(position)
-		if low < 0.0 or position.y < 0.0:
-			position.y = low
-			velocity.y = 0.0
+		position = rules.on_table(rules.off_rails(was, rules.off_pipes(was, position, 0.4), 0.22))
+		# The ground has no body. Nothing leaves it, so its height is all there is to it.
+		position.y = rules.floor_y(position)

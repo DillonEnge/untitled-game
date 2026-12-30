@@ -3,77 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Oil and Iron — banks and forge</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <article class="sheet">
-    <header>
-      <h1>Banks and forge</h1>
-      <p class="date">2026-12-27 · MatchDirector stores</p>
-    </header>
-    <div class="board">
-      <aside class="call">
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Code pages">
+      <a href="/docs/technical/">Overview</a>
+      <a href="/docs/technical/split.html">Split</a>
+      <a href="/docs/technical/files.html">Files</a>
+      <a href="/docs/technical/tick.html">Tick</a>
+      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/units.html">Units</a>
+      <a href="/docs/technical/fight.html">Fight</a>
+      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/economy.html" aria-current="page">Economy</a>
+      <a href="/docs/technical/build.html">Build</a>
+    </nav>
+    <a class="other" href="/docs/">Match</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="plain">
+    <h1>Banks and forge</h1>
+    <p>MatchDirector stores.</p>
+  </header>
+  <main>
+    <div class="rows">
+      <section>
         <h2>Banks</h2>
-        <p>Each slot has metal, oil, and fuel. A join starts them at 0. Eight deposits. Farther from base holds more metal.</p>
+        <div>
+        <p>Each slot has metal, and oil and fuel in whole liters. A join starts them at 0. Eight deposits. Farther from base holds more metal.</p>
+        </div>
+      </section>
+      <section>
         <h2>Queue</h2>
-        <p>The forge queue is a string of W, S and H, 10 at most. A worker or soldier costs 1 metal, a humvee 3. The forge and the still must both be up.</p>
+        <div>
+        <p>The forge queue is a string of W, S and H, 10 at most. A worker or soldier costs 1 metal, a humvee 3. The forge and the still must both be up. A made unit starts with <span class="path">belt</span> seconds left, and <span class="path">Rules.belt_spot</span> places it until they run out. For walks, the belt counts as part of the forge.</p>
+        </div>
+      </section>
+      <section>
         <h2>Pace</h2>
-        <p>Metal and fuel take 8 s. Metal alone takes 14 s. The time is set when the unit starts. A queued unit turns 1 oil into fuel when the bank has oil and no fuel is waiting.</p>
-      </aside>
-      <div class="art">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Metal and oil flowing into banks, then the forge queue">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0 0 L10 5 L0 10 z" fill="#1d1914"/>
-            </marker>
-          </defs>
-          <rect x="30" y="40" width="140" height="56" fill="#8a8478" stroke="#1d1914" stroke-width="2"/>
-          <text x="100" y="74" text-anchor="middle" fill="#f4ead6" font-size="15">deposit</text>
-          <rect x="30" y="150" width="140" height="56" fill="#2a2118" stroke="#1d1914" stroke-width="2"/>
-          <text x="100" y="184" text-anchor="middle" fill="#f4ead6" font-size="15">pipe · river</text>
-          <rect x="250" y="90" width="160" height="70" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="330" y="120" text-anchor="middle" font-size="15">metal bank</text>
-          <text x="330" y="142" text-anchor="middle" font-size="13">oil bank · fuel</text>
-          <rect x="490" y="90" width="150" height="70" fill="#d7e4ee" stroke="#1d1914" stroke-width="2"/>
-          <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
-          <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
-          <rect x="250" y="250" width="160" height="56" fill="#e7dcc4" stroke="#1d1914" stroke-width="2"/>
-          <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · MLRS · trench</text>
-          <path d="M170 68 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M170 178 H210 V125 H250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M410 125 H490" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <path d="M330 160 V250" stroke="#1d1914" stroke-width="2" marker-end="url(#arrow)"/>
-          <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
-          <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 1 oil every 4 s</text>
-          <text x="380" y="388" text-anchor="middle" font-size="14">MLRS 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
-          <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
-        </svg>
-      </div>
-      <aside class="call">
-        <h2>Plans</h2>
-        <p>One unfinished bridge, pipe, and MLRS a side, and up to 30 trenches. Pipe, MLRS, and trenches sit on the own bank. <span class="path">MatchDirector.plan_trenches</span> lays trenches end to end along a line, and leaves out those that do not fit. Workers dig them in the order they were planned, or first the one they are sent to. A finished trench stays. A bridge plan that hits a building is refused.</p>
-        <h2>Pipe</h2>
-        <p>A finished pipe stores 1 oil every 4 s. <span class="path">Rules.pipe_route</span> finds the shortest line from the pump to the front of the still, from corner to corner around trees, buildings, trenches, metal, ponds, bridges and the base. <span class="path">Pipe.line</span> keeps it from the moment it is planned. <span class="path">pipe_view.gd</span> lays its lengths from the pump at the river to the tank at the still, a quarter of them for each load of metal. Damage stops the flow. Enough damage frees it.</p>
-        <h2>Deliver</h2>
-        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. A salvo spends Rules.SALVO_METAL.</p>
-      </aside>
+        <div>
+        <p>Metal and fuel take 8 s. Metal alone takes 14 s. The time is set when the unit starts. A queued unit turns <span class="path">Rules.CAN</span>, 20 L, of oil into fuel when the bank has that much and no fuel is waiting.</p>
+        </div>
+      </section>
     </div>
-    <footer>
-      <nav>
-        <a href="/docs/technical/">Overview</a>
-        <a href="/docs/technical/split.html">Split</a>
-        <a href="/docs/technical/files.html">Files</a>
-        <a href="/docs/technical/tick.html">Tick</a>
-        <a href="/docs/technical/possess.html">Possess</a>
-        <a href="/docs/technical/units.html">Units</a>
-        <a href="/docs/technical/fight.html">Fight</a>
-        <a href="/docs/technical/sight.html">Sight</a>
-        <a href="/docs/technical/economy.html" aria-current="page">Economy</a>
-        <a href="/docs/technical/build.html">Build</a>
-      </nav>
-      <span>current match code · <a href="/docs/">design</a></span>
-    </footer>
-  </article>
+    <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 760 440" role="img" aria-label="Metal and oil flowing into banks, then the forge queue">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
+        </marker>
+      </defs>
+      <rect x="30" y="40" width="140" height="56" fill="var(--d-metal)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="100" y="74" text-anchor="middle" fill="var(--d-on)" font-size="15">deposit</text>
+      <rect x="30" y="150" width="140" height="56" fill="var(--d-oil)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="100" y="184" text-anchor="middle" fill="var(--d-on)" font-size="15">pipe · river</text>
+      <rect x="250" y="90" width="160" height="70" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="330" y="120" text-anchor="middle" font-size="15">metal bank</text>
+      <text x="330" y="142" text-anchor="middle" font-size="13">oil bank · fuel</text>
+      <rect x="490" y="90" width="150" height="70" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
+      <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
+      <rect x="250" y="250" width="160" height="56" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · MLRS · trench</text>
+      <path d="M170 68 H250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M170 178 H210 V125 H250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M410 125 H490" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <path d="M330 160 V250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
+      <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
+      <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 5 L a second</text>
+      <text x="380" y="388" text-anchor="middle" font-size="14">MLRS 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
+      <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
+    </svg>
+    </div>
+    <div class="rows">
+      <section>
+        <h2>Plans</h2>
+        <div>
+        <p>One unfinished bridge, pipe, and MLRS a side, and up to 30 trenches. Pipe, MLRS, and trenches sit on the own bank. <span class="path">MatchDirector.plan_trenches</span> lays trenches end to end along a line, and leaves out those that do not fit. Workers dig them in the order they were planned, or first the one they are sent to. A finished trench stays. A bridge plan that hits a building is refused.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Pipe</h2>
+        <div>
+        <p><span class="path">Pipe.oil</span> is what is in the pipe. A finished pipe gains 1 L every 0.2 s until it holds 0.4 L a meter, and then each liter goes to the bank. A torn one loses 10 L a second. <span class="path">Rules.pipe_route</span> finds the shortest line from the pump to the front of the still, from corner to corner around trees, buildings, trenches, metal, ponds, bridges and the base. <span class="path">Pipe.line</span> keeps it from the moment it is planned. <span class="path">pipe_view.gd</span> lays its lengths from the pump at the river to the tank at the still, a quarter of them for each load of metal. <span class="path">pipe_flow.gdshader</span> shows how far the oil has come, and <span class="path">spill_view.gd</span> runs what a tear lets out over the hills. The spill is only a show. Damage stops the flow. Enough damage frees it.</p>
+        <p>A pipe runs at any angle, so it has no body. <span class="path">Rules.off_pipes</span> keeps units out of it after each move, and <span class="path">Rules.climb</span> lifts them over its ramps. <span class="path">Rules.pipe_ramps</span> puts a ramp on every third length, or on the next one that is clear. <span class="path">Rules.over_pipe</span> leads a walk over the ramp that makes it shortest, and <span class="path">Rules.crossing</span> holds a unit to a ramp it has started on.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Deliver</h2>
+        <div>
+        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. <span class="path">MatchDirector.tick_press</span> turns spare metal into <span class="path">arms_bank</span>, <span class="path">tick_supply</span> hands rounds to soldiers and humvees near a base, and <span class="path">load_salvo</span> and <span class="path">reload_dome</span> spend them. <span class="path">machine_view.gd</span> shows the stock and the work on the forge and the still.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/technical/build.html">Next: Build</a>
+    <span>Checked against the game on 2026-12-29</span>
+  </footer>
 </body>
 </html>
