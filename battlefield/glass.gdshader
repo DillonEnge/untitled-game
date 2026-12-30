@@ -3,9 +3,14 @@ shader_type spatial;
 // What it mirrors is worked out here from where hall.sculta has it, so it needs no second picture of the hall.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
 
-// Half the size of the case, with its top's height in y, and how wide its edges look.
-uniform vec3 size = vec3(270.5, 60.0, 144.5);
-uniform float edge = 0.9;
+// The case from corner to corner, how thick its glass is, and whether it is open below.
+uniform vec3 low = vec3(-272.8, 0.0, -146.8);
+uniform vec3 high = vec3(272.8, 62.5, 146.8);
+uniform float pane = 2.5;
+uniform bool open = true;
+// How wide its edges look, and how much of the view a meter of glass takes.
+uniform float edge = 0.6;
+uniform float dense = 0.02;
 // Where the lamp is, and how bright in w.
 uniform vec4 lamp = vec4(0.0);
 uniform vec3 lamp_color = vec3(1.0);
@@ -47,6 +52,25 @@ vec3 hall(vec3 from, vec3 dir) {
 	return mix(wall, vec3(0.16, 0.15, 0.13), pillar);
 }
 
+// How far along a line it enters and leaves a box.
+vec2 crossing(vec3 from, vec3 way, vec3 a, vec3 b) {
+	vec3 one = (a - from) / way;
+	vec3 two = (b - from) / way;
+	vec3 near = min(one, two);
+	vec3 far = max(one, two);
+	return vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
+}
+
+// 1 where two sides of a box meet. A spot on a side is nearly 0 from it, and the next nearest side makes the edge.
+float seam(vec3 p, vec3 a, vec3 b, float soft) {
+	vec3 gap = abs(min(p - a, b - p));
+	if (open) {
+		gap.y = abs(b.y - p.y);
+	}
+	float to_edge = max(min(gap.x, gap.y), min(max(gap.x, gap.y), gap.z));
+	return 1.0 - smoothstep(edge - soft, edge + soft, to_edge);
+}
+
 void vertex() {
 	local = VERTEX;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -65,15 +89,29 @@ void fragment() {
 	// The lamp: a hot spot, and a soft streak round it.
 	float facing = max(dot(back, normalize(lamp.xyz - at)), 0.0);
 	shine += lamp_color * lamp.w * (pow(facing, 3000.0) * 0.9 + pow(facing, 160.0) * 0.12) * min(1.0, mirror * 8.0);
-	// A spot on a pane is nearly 0 from one side of the case. The next nearest side is where two panes meet.
-	vec3 gap = abs(vec3(size.x - abs(local.x), size.y - local.y, size.z - abs(local.z)));
-	float seam = max(min(gap.x, gap.y), min(max(gap.x, gap.y), gap.z));
-	float soft = max(fwidth(seam), 0.02);
-	float rim = 1.0 - smoothstep(edge - soft, edge + soft, seam);
-	// The green of thick glass shows in the edges, and a little at a slant.
+	// How much glass is looked through. A line comes in on the outside and out on the inside, or the other way round.
+	vec3 way = mix(look, vec3(0.00001), lessThan(abs(look), vec3(0.00001)));
+	vec3 in_low = low + pane;
+	vec3 in_high = high - pane;
+	if (open) {
+		in_low.y = -1000.0;
+	}
+	vec2 hollow = crossing(local, way, in_low, in_high);
+	float through = crossing(local, way, low, high).y;
+	if (hollow.y > max(hollow.x, 0.0) + 0.01) {
+		through = min(through, max(hollow.x, 0.0));
+	}
+	vec3 off = min(local - low, high - local);
+	bool within = min(min(off.x, open ? off.x : off.y), min(off.z, high.y - local.y)) > pane * 0.5;
+	float soft = max(max(fwidth(local.x), fwidth(local.y)), max(fwidth(local.z), 0.02));
+	// The edges of the side looked at, and through the glass those of its other side.
+	vec3 beyond = local + look * through;
+	float rim = within ? seam(local, in_low, in_high, soft) : seam(local, low, high, soft);
+	rim = max(rim, 0.55 * (within ? seam(beyond, low, high, soft) : seam(beyond, in_low, in_high, soft)));
+	// The green of glass shows where there is much of it: at a slant, and most of all along the edges.
 	float light = 0.45 + 0.55 * lamp.w;
-	float body = mix(0.03, 0.16, slant * slant * slant);
-	vec3 color = vec3(0.1, 0.17, 0.155) * light * body + shine;
+	float body = 0.02 + 0.75 * (1.0 - exp(-through * dense));
+	vec3 color = vec3(0.1, 0.42, 0.34) * light * body + shine;
 	float solid = body + mirror * 0.5;
 	ALBEDO = mix(color, vec3(0.3, 0.56, 0.5) * light * 0.55 + shine, rim);
 	ALPHA = clamp(mix(solid, 0.5, rim), 0.0, 1.0);

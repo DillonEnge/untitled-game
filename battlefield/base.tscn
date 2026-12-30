@@ -1,0 +1,95 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/sculta/base.glb" id="1"]
+
+[ext_resource type="PackedScene" path="res://assets/sculta/conveyor.glb" id="2"]
+[ext_resource type="Script" path="res://battlefield/belt_view.gd" id="3"]
+
+[sub_resource type="BoxShape3D" id="Belt"]
+size = Vector3(3.3, 4, 9.6)
+
+[sub_resource type="BoxShape3D" id="Claw"]
+size = Vector3(0.9, 4.9, 1.8)
+
+[sub_resource type="BoxShape3D" id="Pole"]
+size = Vector3(0.4, 8, 0.4)
+
+[sub_resource type="BoxShape3D" id="Plinth"]
+size = Vector3(21.4, 4, 29.4)
+
+[sub_resource type="BoxShape3D" id="Mast"]
+size = Vector3(1.4, 4, 1.4)
+
+[node name="Base" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="Conveyor" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -28)
+
+[node name="Run" type="Node3D" parent="Conveyor"]
+script = ExtResource("3")
+
+[node name="Iron" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="Claw0" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, 9.7303, 2.45, 13.7303)
+shape = SubResource("Claw")
+
+[node name="Claw1" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, 0.7071, 9.7303, 2.45, -13.7303)
+shape = SubResource("Claw")
+
+[node name="Claw2" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, 0.7071, -9.7303, 2.45, 13.7303)
+shape = SubResource("Claw")
+
+[node name="Claw3" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, -9.7303, 2.45, -13.7303)
+shape = SubResource("Claw")
+
+[node name="Pole0" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.6, 4, 26.6)
+shape = SubResource("Pole")
+
+[node name="Pole1" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.6, 4, -26.6)
+shape = SubResource("Pole")
+
+[node name="Pole2" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.6, 4, 26.6)
+shape = SubResource("Pole")
+
+[node name="Pole3" type="CollisionShape3D" parent="Iron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.6, 4, -26.6)
+shape = SubResource("Pole")
+
+[node name="Foot" type="StaticBody3D" parent="."]
+editor_description = "Stops units and lets shots over: the plinth is only 0.5 m high."
+collision_layer = 16
+collision_mask = 0
+
+[node name="Plinth" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+shape = SubResource("Plinth")
+
+[node name="Belt" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -32.4)
+shape = SubResource("Belt")
+
+[node name="Mast0" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.6, 2, 26.6)
+shape = SubResource("Mast")
+
+[node name="Mast1" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.6, 2, -26.6)
+shape = SubResource("Mast")
+
+[node name="Mast2" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.6, 2, 26.6)
+shape = SubResource("Mast")
+
+[node name="Mast3" type="CollisionShape3D" parent="Foot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.6, 2, -26.6)
+shape = SubResource("Mast")

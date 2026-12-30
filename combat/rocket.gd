@@ -6,27 +6,24 @@ var start := Vector3.ZERO
 var target := Vector3.ZERO
 var age := 0.0
 var flight := 1.0
+# A dome has sent an interceptor at it.
+var hunted := false
 
 
 func _ready() -> void:
 	Simulated.on(tick, _tick)
 
 
+# Where it is this many seconds after it left.
+func place(seconds: float) -> Vector3:
+	var t := clampf(seconds / maxf(flight, 0.05), 0.0, 1.0)
+	return start.lerp(target, t) + Vector3(0.0, sin(t * PI) * Rules.ROCKET_ARC, 0.0)
+
+
 func _tick(delta: float) -> void:
 	age += delta
-	var t := clampf(age / maxf(flight, 0.05), 0.0, 1.0)
-	position = start.lerp(target, t) + Vector3(0.0, sin(t * PI) * Rules.ROCKET_ARC, 0.0)
-	for dome: Dome in Simulated.find_all(Dome):
-		if dome.slot == slot or dome.ammo <= 0:
-			continue
-		if position.distance_to(dome.position + Vector3(0.0, 0.5, 0.0)) <= Rules.DOME_RANGE:
-			dome.ammo -= 1
-			dome.intercepts += 1
-			var there := position
-			Simulated.view(func(): Fx.live.boom(there, false))
-			queue_free()
-			return
-	if t < 1.0:
+	position = place(age)
+	if age < flight:
 		return
 	blast()
 	var there := target

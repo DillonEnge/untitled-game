@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 
 // Rings where drops land round a camera on foot. Each one picks a new place every time it is over.
 #include "res://battlefield/wind.gdshaderinc"
+#include "res://battlefield/hills.gdshaderinc"
 uniform sampler2D air_new : filter_linear, repeat_disable;
 uniform float day = 1.0;
 uniform float flash = 0.0;
@@ -23,7 +24,7 @@ void vertex() {
 	land = CAMERA_POSITION_WORLD.xz + mod(land - CAMERA_POSITION_WORLD.xz, around) - around * 0.5;
 	float pour = texture(air_new, (land - wind_at(land) * LEAN * BASE) / (HALF * 2.0) + 0.5).b;
 	bool falls = pour > 0.04 + 0.9 * chance(id + 0.71) && all(lessThan(abs(land), HALF));
-	vec3 at = vec3(land.x, 0.05, land.y) + vec3(VERTEX.x, 0.0, VERTEX.z) * mix(0.06, 0.34, sqrt(age));
+	vec3 at = vec3(land.x, 0.05 + hill_at(land), land.y) + vec3(VERTEX.x, 0.0, VERTEX.z) * mix(0.06, 0.34, sqrt(age));
 	POSITION = falls && !dry(vec3(land.x, 0.0, land.y)) ? PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0) : vec4(0.0, 0.0, 9.0, 1.0);
 }
 

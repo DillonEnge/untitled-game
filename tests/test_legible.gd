@@ -12,7 +12,16 @@ func _run() -> void:
 	await _check_view()
 	await _ticks(4)
 	var marks := current_scene.get_node("MarkLayer/Marks")
-	_check("YOUR BASE" in marks.shown and "ENEMY BASE" in marks.shown, "both bases are named from the seat")
+	_check("YOUR BASE" in marks.shown, "your base is named from the seat")
+	var floating: Array = marks._items.map(func(item: Dictionary) -> Node3D: return item.node)
+	var kept := true
+	var bare := true
+	for piece: Script in [Soldier, Worker, Humvee, Heart, Machine, Dome]:
+		for node: Node3D in Simulated.find_all(piece):
+			var mine: bool = int(node.get("team_slot") if piece in [Soldier, Worker] else node.get("slot")) == me.slot
+			kept = kept and (not mine or node in floating)
+			bare = bare and (mine or not node in floating)
+	_check(kept and bare and not current_scene.get_node("BaseSlot%d" % (1 - me.slot)) in floating, "labels float over your own pieces and never over the enemy's")
 	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Metal")), "deposits show their metal")
 	rig.look_at_table(Vector3(Rules.BASE_X, 0.0, 0.0))
 	await process_frame
@@ -55,6 +64,7 @@ func _check_view() -> void:
 			panes.append(heart.get_node("GlassBox"))
 		_check(not panes.is_empty() and panes.all(func(pane: MeshInstance3D) -> bool: return pane.material_override is ShaderMaterial), "the heart's case is shaded as glass")
 		_check(_box(heart.get_node("GlassBox")).grow(-0.05).encloses(_box(heart.get_node("Model"))), "the heart fits inside its glass")
+		_check(_box(heart.get_node("GlassBox")).grow(-1.0).encloses(_box(heart.get_node("GlassBox/Fluid"))), "liquid fills the case, inside glass over a meter thick")
 	var cam := root.get_camera_3d()
 	var down := -cam.global_basis.z
 	_check(cam.global_position.y > glass.end.y and down.y < -0.6, "camera looks down from above the glass")

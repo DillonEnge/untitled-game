@@ -53,10 +53,11 @@ func _run() -> void:
 	_check(Rules.bank(soldier.position) >= bank - 0.01, "the oil still blocks away from the bridge")
 	await _teleport(soldier, _by(1.0, AT))
 	_check(absf(soldier.position.x - bridge.position.x - 1.0) < 0.1, "a soldier can stand on the bridge")
+	_check(absf(soldier.position.y - bridge.position.y - Rules.BRIDGE_TOP) < 0.02, "and stands on its planks, %.2f m up" % (soldier.position.y - bridge.position.y))
 	_key(KEY_A, true)
 	await _ticks(60)
 	_key(KEY_A, false)
-	_check(absf(soldier.position.z - bridge.position.z) <= Rules.BRIDGE_HZ + 0.01, "a soldier cannot walk off the side of the bridge")
+	_check(absf(soldier.position.z - bridge.position.z) < Rules.RAIL.z, "the rails keep a soldier on the bridge")
 	var other: Soldier = null
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s != soldier:
@@ -69,6 +70,8 @@ func _run() -> void:
 	_check(is_instance_valid(bridge) and bridge.hp < Rules.BRIDGE_HP, "shots damage the bridge")
 	var deadline := Time.get_ticks_msec() + 30000
 	while not _bridges().is_empty() and Time.get_ticks_msec() < deadline:
+		# More rounds than one soldier carries.
+		Simulated.send_command(director.debug_arm, [me.slot, Rules.ARMS_CAP])
 		await _ticks(10)
 	_mouse(false)
 	await _ticks(6)

@@ -42,20 +42,60 @@ func _run() -> void:
 	prefs.hints = false
 	await process_frame
 	_check(not (current_scene.get_node("Hud")._help as Label).visible, "control hints can be hidden")
-	menu._next_clouds()
-	_check(prefs.clouds == 1 and "medium" in (menu._clouds as Button).text, "cloud detail can be lowered")
-	for i in 3:
-		menu._next_clouds()
-	await process_frame
-	_check("medium" in (menu._clouds as Button).text and current_scene.get_node("AirView").visible, "no detail turns the clouds off")
+	for page: String in menu._pages:
+		menu.toggle()
+		menu._show_page(page)
+		for size: Vector2i in [Vector2i(1280, 720), Vector2i(560, 300)]:
+			root.size = size
+			for i in 4:
+				await process_frame
+			_check(root.get_visible_rect().encloses((menu.get("_sheet") as Control).get_global_rect()), "the %s page fits in %s" % [page, size])
+		menu.toggle()
+	root.size = Vector2i(1280, 720)
 	var light := current_scene.get_node("DirectionalLight3D") as DirectionalLight3D
-	_check(light.shadow_enabled, "lower cloud detail keeps the shadows")
-	prefs.shadows = false
+	var air := (current_scene.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var mirror := current_scene.get_node("MirrorView") as SubViewport
+	_check(prefs.quality == prefs.Quality.AUTO and root.msaa_3d == Viewport.MSAA_2X and air.glow_enabled and current_scene.get_node("SkyView")._corners.visible and mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "a new player starts on Auto, with everything on")
+	menu._picks["quality"].item_selected.emit(menu._picks["quality"].get_item_index(prefs.Quality.LOW))
 	await process_frame
 	await process_frame
-	_check(not light.shadow_enabled, "shadows can be turned off")
+	_check(is_equal_approx(root.scaling_3d_scale, 0.7) and root.msaa_3d == Viewport.MSAA_DISABLED and not air.glow_enabled and mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Low makes the picture cheaper")
+	_check(current_scene.get_node("AirView").visible and light.shadow_enabled, "Low keeps the clouds and the shadows")
+	prefs.choose("shadows", 0)
+	await process_frame
+	await process_frame
+	_check(not light.shadow_enabled and prefs.quality == prefs.Quality.CUSTOM and prefs.clouds == 2, "one change makes the preset Custom and keeps the rest")
+	prefs.choose("bright", 1.1)
+	prefs.choose("limit", 60)
+	prefs.load_prefs()
+	_check(prefs.shadows == 0 and prefs.quality == prefs.Quality.CUSTOM and prefs.limit == 60 and is_equal_approx(prefs.bright, 1.1) and Engine.max_fps == 60, "settings are saved")
+	prefs.choose("limit", 0)
+	for i in 9:
+		prefs.measure(20.0)
+	_check(prefs.dropped == 0, "a chosen preset never changes by itself")
+	prefs.choose("quality", prefs.Quality.AUTO)
+	for i in 4:
+		prefs.measure(20.0)
+	_check(prefs.dropped == 1 and prefs.now("clouds") == 1 and is_equal_approx(prefs.now("res"), 1.0), "a slow machine loses cloud detail first")
+	prefs.measure(60.0)
+	for i in 60:
+		prefs.measure(20.0)
+	_check(prefs.dropped == prefs.DROPS.size() and prefs.now("clouds") == 2 and prefs.now("shadows") == prefs.PRESETS[prefs.Quality.HIGH].shadows, "Auto stops at its lowest step")
+	prefs.choose("msaa", 2)
+	_check(prefs.quality == prefs.Quality.CUSTOM and is_equal_approx(prefs.res, 0.6), "a change under Auto keeps what is in use")
+	# A file from before the presets.
+	var old := ConfigFile.new()
+	old.set_value("play", "shadows", false)
+	old.set_value("play", "look", 1.5)
+	old.save(prefs.path)
+	prefs.reset()
+	old.save(prefs.path)
+	prefs.load_prefs()
+	_check(prefs.shadows == 0 and prefs.look == 1.5 and prefs.quality == prefs.Quality.CUSTOM, "an older settings file still loads")
+	prefs.choose("colors", 1)
+	_check(Ui.team(1) == Ui.ORANGE and BoardView.team(1) != BoardView.team(0), "the second player can be orange")
 	prefs.reset()
 	await process_frame
-	_check(prefs.look == 1.0 and prefs.labels and prefs.hints, "reset restores the defaults")
+	_check(prefs.look == 1.0 and prefs.labels and prefs.hints and prefs.quality == prefs.Quality.AUTO and not Ui.orange, "reset restores the defaults")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(prefs.path))
 	_finish("SETTINGS")

@@ -17,12 +17,14 @@ extends SimulatedIdentity
 @export var trench_scene: PackedScene
 @export var mlrs_scene: PackedScene
 @export var rocket_scene: PackedScene
+@export var interceptor_scene: PackedScene
 @export var worker_scene: PackedScene
 @export var humvee_scene: PackedScene
 
 var host_player := 0
 var has_host := false
 var metal_bank: Dictionary[int, int] = {}
+# Oil and fuel are in liters.
 var oil_bank: Dictionary[int, int] = {}
 var fuel_bank: Dictionary[int, int] = {}
 # Seconds left on the unit now building. 0 when none has started.
@@ -37,6 +39,10 @@ var rally: Dictionary[int, Vector3] = {}
 var spawned_soldiers := 0
 var spawned_workers := 0
 var spawned_humvees := 0
+# Munitions of each side, the seconds left of the press at its forge, and whether that press has oil.
+var arms_bank: Dictionary[int, int] = {}
+var press_left: Dictionary[int, float] = {}
+var press_oil: Dictionary[int, bool] = {}
 var planned_trenches := 0
 
 
@@ -55,10 +61,16 @@ func _ready() -> void:
 	Simulated.command(debug_teleport).with_sender().dev()
 	Simulated.command(debug_break_machine).with_sender().dev()
 	Simulated.command(debug_spawn_soldier).with_sender().dev()
+	Simulated.command(debug_plant_pipe).with_sender().dev()
+	Simulated.command(debug_hurt_pipe).with_sender().dev()
+	Simulated.command(debug_hurt_units).with_sender().dev()
 	Simulated.command(debug_plant_mlrs).with_sender().dev()
 	Simulated.command(debug_fire_mlrs).with_sender().dev()
 	Simulated.command(debug_store).with_sender().dev()
+	Simulated.command(debug_empty).with_sender().dev()
 	Simulated.command(debug_order).with_sender().dev()
+	Simulated.command(debug_arm).with_sender().dev()
+	Simulated.command(debug_level).with_sender().dev()
 	Simulated.command(debug_fill_ore).with_sender().dev()
 	Simulated.command(debug_spawn_humvee).with_sender().dev()
 	Simulated.command(debug_plant_bridge).with_sender().dev()
@@ -92,24 +104,30 @@ func _join(player: int) -> void:
 		fuel_bank[slot] = 0
 		gen_left[slot] = 0.0
 		solid_only[slot] = false
+		arms_bank[slot] = Rules.ARMS_START
+		press_left[slot] = 0.0
+		press_oil[slot] = false
 		forge_queue[slot] = ""
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.team_slot == slot:
 			return
 	for i in range(Rules.START_SOLDIERS):
-		spawn_soldier(slot, i)
+		spawn_soldier(slot, i, false)
 	for i in range(Rules.START_WORKERS):
-		spawn_worker(slot, i)
+		spawn_worker(slot, i, false)
 
 
 func _tick(delta: float) -> void:
 	ensure_board()
 	tick_mlrs(delta)
+	tick_domes(delta)
 	tick_deaths()
 	tick_bridges()
 	tick_pipes(delta)
 	tick_requests()
 	tick_generation(delta)
+	tick_press(delta)
+	tick_supply()
 	tick_hearts(delta)
 
 
@@ -118,9 +136,9 @@ func ensure_board() -> void:
 		if rules.setup_done:
 			return
 		rules.setup_done = true
+		rules.ground_seed = randi_range(1, 30000)
 	spawn_buildings()
 	var trees := spawn_trees()
-	spawn_trenches()
 	spawn_deposits(trees)
 	var river := river_scene.instantiate() as OilRiver
 	river.position = Vector3(0.0, 0.0, 0.0)
@@ -189,18 +207,21 @@ func spawn_trees() -> Array[Vector3]:
 	for spot in spots:
 		for side: float in [1.0, -1.0]:
 			var tree := tree_scene.instantiate() as BoardTree
-			tree.position = spot * side
+			tree.position = on_ground(spot * side)
 			add_sibling(tree)
 	return spots
 
 
-# Clear of the river, the way between the bases, the bases, ponds, buildings, first trenches and other trees.
+# Clear of the river, the way between the bases, the bases, ponds, buildings and other trees.
 func tree_fits(at: Vector3, others: Array[Vector3]) -> bool:
 	if Rules.bank(at) < 16.0:
 		return false
 	if absf(at.z) < Rules.TREE_LANE and at.x < Rules.BASE_X + Rules.PAD.x + 6.0:
 		return false
 	if absf(at.x - Rules.BASE_X) < Rules.PAD.x + 6.0 and absf(at.z) < Rules.PAD.z + 6.0:
+		return false
+	# Where new units gather. The twin of a tree stands on the other side of the other base.
+	if absf(at.x - Rules.BASE_X) < 22.0 and absf(at.z) < Rules.BELT_END + 22.0:
 		return false
 	for pond in Air.pond_spots():
 		if Vector2(at.x - pond.x, at.z - pond.z).length() < pond.y + 4.0:
@@ -209,26 +230,10 @@ func tree_fits(at: Vector3, others: Array[Vector3]) -> bool:
 	for spot in building_spots():
 		if absf(at.x - spot.x) < 9.0 and absf(at.z - spot.z) < 9.0:
 			return false
-	# Room for a humvee to go round a trench.
-	if absf(at.x - 120.0) < 13.0 and absf(absf(at.z) - 54.0) < 9.0:
-		return false
 	for other in others:
 		if at.distance_to(other) < Rules.TREE_GAP:
 			return false
 	return true
-
-
-# Two low banks on each side, mirrored, clear of the river and the buildings.
-func spawn_trenches() -> void:
-	var spots: Array[Vector3] = [
-		Vector3(120.0, 0.0, 54.0), Vector3(120.0, 0.0, -54.0),
-		Vector3(-120.0, 0.0, -54.0), Vector3(-120.0, 0.0, 54.0),
-	]
-	for spot in spots:
-		var trench := trench_scene.instantiate() as Trench
-		trench.metal = Rules.TRENCH_COST
-		trench.position = spot
-		add_sibling(trench)
 
 
 func spawn_deposits(trees: Array[Vector3]) -> void:
@@ -248,6 +253,10 @@ func spawn_deposits(trees: Array[Vector3]) -> void:
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
 		var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
+		# None in a pond. This moves only x, so the steps after it cannot bring one back in.
+		for pond in Air.pond_spots():
+			if Vector2(absf(x) - pond.x, z - pond.z).length() < pond.y + 2.0:
+				x = signf(x) * (pond.x + (pond.y + 2.0) * (1.0 if absf(x) > 80.0 else -1.0))
 		# A deposit inside a building could not be mined. Slide it out along the table.
 		for spot in building_spots():
 			if absf(x - spot.x) < 5.0 and absf(z - spot.z) < 4.0:
@@ -256,7 +265,7 @@ func spawn_deposits(trees: Array[Vector3]) -> void:
 			var tree := spot if x > 0.0 else -spot
 			if absf(x - tree.x) < 4.0 and absf(z - tree.z) < 4.0:
 				z = tree.z + (5.0 if z >= tree.z else -5.0)
-		deposit.position = Vector3(x, 0.0, z)
+		deposit.position = on_ground(Vector3(x, 0.0, z))
 		for rules: Rules in Simulated.find_all(Rules):
 			deposit.remaining = rules.deposit_metal(deposit.position)
 		add_sibling(deposit)
@@ -271,7 +280,7 @@ func enqueue(slot: int, kind: String) -> void:
 	forge_queue[slot] = queued + kind
 
 
-func spawn_worker(slot: int, index: int) -> void:
+func spawn_worker(slot: int, index: int, rides: bool) -> void:
 	var worker := worker_scene.instantiate() as Worker
 	# Soldiers already stand on the BASE_X - 28 rank. A worker spawned there can jam against one.
 	var x := Rules.BASE_X - 32.0
@@ -283,11 +292,17 @@ func spawn_worker(slot: int, index: int) -> void:
 	worker.position = Vector3(x, 0.05, z)
 	worker.team_slot = slot
 	worker.hp = Rules.SOLDIER_HP
+	if rides:
+		worker.position = belt_start(slot)
+		worker.belt = Rules.BELT_SEC
+		worker.goal = belt_place(slot, index, -1.0)
+		worker.job = Worker.Job.WALK
+		worker.fresh = true
 	add_sibling(worker)
 	spawned_workers += 1
 
 
-func spawn_soldier(slot: int, index: int) -> void:
+func spawn_soldier(slot: int, index: int, rides: bool) -> void:
 	var soldier := soldier_scene.instantiate() as Soldier
 	# In front of the base, alternating sides of the dome, always on the table.
 	var x := Rules.BASE_X - 28.0
@@ -299,6 +314,11 @@ func spawn_soldier(slot: int, index: int) -> void:
 	soldier.position = Vector3(x, 0.05, z)
 	soldier.team_slot = slot
 	soldier.hp = Rules.SOLDIER_HP
+	if rides:
+		soldier.position = belt_start(slot)
+		soldier.belt = Rules.BELT_SEC
+		soldier.goal = belt_place(slot, index, 1.0)
+		soldier.duty = Soldier.Duty.MOVE
 	if rally.has(slot):
 		soldier.goal = rally[slot]
 		soldier.duty = Soldier.Duty.MOVE
@@ -306,7 +326,7 @@ func spawn_soldier(slot: int, index: int) -> void:
 	spawned_soldiers += 1
 
 
-func spawn_humvee(slot: int, index: int) -> void:
+func spawn_humvee(slot: int, index: int, rides: bool) -> void:
 	var humvee := humvee_scene.instantiate() as Humvee
 	var x := Rules.BASE_X - 36.0
 	if slot == 1:
@@ -317,8 +337,27 @@ func spawn_humvee(slot: int, index: int) -> void:
 	humvee.position = Vector3(x, 0.05, z)
 	humvee.slot = slot
 	humvee.hp = Rules.HUMVEE_HP
+	if rides:
+		humvee.position = belt_start(slot)
+		humvee.belt = Rules.BELT_SEC
+		humvee.rolls = true
+		humvee.goal = Vector3(humvee.position.x + float(index % 4) * 5.0 - 7.5, 0.0, -Rules.BELT_END - 14.0 - 6.0 * float(index / 4 % 2))
+		humvee.duty = Humvee.Duty.MOVE
 	add_sibling(humvee)
 	spawned_humvees += 1
+
+
+# A new unit rides the belt out of the forge and drops off outside the base. Then it makes room for the next one: soldiers gather
+# on the side of the river or go to the rally point, workers wait on the other side, and humvees roll straight ahead.
+func belt_start(slot: int) -> Vector3:
+	return Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, Rules.BELT_TOP, -Rules.BELT_FROM)
+
+
+# Where one waits then. hand is 1 toward the river and -1 away from it.
+func belt_place(slot: int, index: int, hand: float) -> Vector3:
+	var place := index % 15
+	var off := (4.5 + 3.0 * float(place % 5)) * hand
+	return Vector3(Rules.BASE_X - off if slot == 0 else off - Rules.BASE_X, 0.0, -Rules.BELT_END - 2.0 - 3.0 * float(place / 5))
 
 
 func set_rally(slot: int, at: Vector3) -> void:
@@ -352,7 +391,7 @@ func leave_goods(at: Vector3, metal: int, oil: int) -> void:
 	var pile := pickup_scene.instantiate() as Pickup
 	pile.metal = metal
 	pile.oil = oil
-	pile.position = Vector3(at.x, minf(at.y, 0.0), at.z)
+	pile.position = at
 	add_sibling(pile)
 
 
@@ -399,6 +438,8 @@ func plan_error(slot: int, kind: String, at: Vector3) -> String:
 	var clear := Rules.RIVER_HX + 0.95
 	if kind != "B" and Rules.bank(at) * (1.0 if slot == 0 else -1.0) < clear:
 		return "Your side of the river only"
+	if kind == "M" and Rules.at_belt(spot, 1.5):
+		return "Too close to the base"
 	if kind == "M" and absf(absf(spot.x) - Rules.BASE_X) < Rules.PAD.x + 5.0 and absf(spot.z) < Rules.PAD.z + 2.0:
 		return "Too close to the base"
 	if kind == "B":
@@ -425,7 +466,7 @@ func plan_error(slot: int, kind: String, at: Vector3) -> String:
 			if mlrs.slot == slot and mlrs.metal > 0:
 				return "One MLRS a side"
 		if mlrs_blocked(spot):
-			return "A building or tree is in the way"
+			return "A building, tree or pipe is in the way"
 	else:
 		return "Unknown plan"
 	return ""
@@ -449,6 +490,7 @@ func plan_pipe(slot: int, spot: Vector3) -> void:
 		if pipe.slot == slot:
 			pipe.position = spot
 			pipe.line = pipe_line(slot, spot.z)
+			pipe.ramps = pipe_ramps(pipe.line)
 			return
 	var pipe := pipe_scene.instantiate() as Pipe
 	pipe.slot = slot
@@ -456,7 +498,15 @@ func plan_pipe(slot: int, spot: Vector3) -> void:
 	pipe.flow_left = Rules.PIPE_FLOW
 	pipe.position = spot
 	pipe.line = pipe_line(slot, spot.z)
+	pipe.ramps = pipe_ramps(pipe.line)
 	add_sibling(pipe)
+
+
+func pipe_ramps(line: Array[Vector3]) -> Array[Vector3]:
+	var ramps: Array[Vector3] = []
+	for rules: Rules in Simulated.find_all(Rules):
+		ramps = rules.pipe_ramps(line)
+	return ramps
 
 
 func pipe_line(slot: int, z: float) -> Array[Vector3]:
@@ -469,13 +519,19 @@ func pipe_line(slot: int, z: float) -> Array[Vector3]:
 func plan_mlrs(slot: int, spot: Vector3) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.slot == slot:
-			mlrs.position = spot
+			mlrs.position = on_ground(spot)
 			return
 	var mlrs := mlrs_scene.instantiate() as Mlrs
 	mlrs.side = slot
 	mlrs.quaternion = Quaternion(Vector3.UP, PI * (0.5 if slot == 0 else -0.5))
-	mlrs.position = spot
+	mlrs.position = on_ground(spot)
 	add_sibling(mlrs)
+
+
+func on_ground(at: Vector3) -> Vector3:
+	for rules: Rules in Simulated.find_all(Rules):
+		return rules.on_ground(at)
+	return at
 
 
 # Which way trenches on this line run. A line too short to tell runs along the table.
@@ -555,6 +611,8 @@ func trench_error(slot: int, at: Vector3, facing: Vector2) -> String:
 			return "Off the table"
 		if Rules.bank(spot) * (1.0 if slot == 0 else -1.0) < Rules.RIVER_HX + 1.5:
 			return "Your side of the river only"
+		if Rules.at_belt(spot, 0.5):
+			return "Too close to the base"
 		if absf(absf(spot.x) - Rules.BASE_X) < Rules.PAD.x + 1.5 and absf(spot.z) < Rules.PAD.z + 1.5:
 			return "Too close to the base"
 		for pond in Air.pond_spots():
@@ -566,17 +624,27 @@ func trench_error(slot: int, at: Vector3, facing: Vector2) -> String:
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		if shuts_exit(at, facing, bridge.position.z):
 			return "It would block a bridge"
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		for ramp in pipe.ramps:
+			for i in 5:
+				var spot := at + ends * ((i - 2) * 0.5)
+				if Vector2(spot.x - ramp.x, spot.z - ramp.z).length() < Rules.RAMP_FOOT + 1.5:
+					return "A pipe ramp is in the way"
 	for rules: Rules in Simulated.find_all(Rules):
 		for building: Building in Simulated.find_all(Building):
 			if at.distance_to(building.position) < 12.0 and rules.hits_box(at - ends, at + ends, building.position, Vector3(4.0, 1.0, 4.0)):
 				return "A building is in the way"
 		for tree: BoardTree in Simulated.find_all(BoardTree):
-			if at.distance_to(tree.position) < 10.0 and rules.hits_box(at - ends, at + ends, tree.position, Vector3(Rules.TREE_HALF.x + 1.0, 1.0, Rules.TREE_HALF.z + 1.0)):
+			var trunk := Vector3(tree.position.x, 0.0, tree.position.z)
+			if at.distance_to(trunk) < 10.0 and rules.hits_box(at - ends, at + ends, trunk, Vector3(Rules.TREE_HALF.x + 1.0, 1.0, Rules.TREE_HALF.z + 1.0)):
 				return "A tree is in the way"
 	return ""
 
 
 func mlrs_blocked(at: Vector3) -> bool:
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.covers(at, Rules.RAMP_FOOT):
+			return true
 	for building: Building in Simulated.find_all(Building):
 		if absf(at.x - building.position.x) < 5.0 and absf(at.z - building.position.z) < 4.0:
 			return true
@@ -629,6 +697,7 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 		var turn := randf() * TAU
 		land.x = clampf(land.x + cos(turn) * span, -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5)
 		land.z = clampf(land.z + sin(turn) * span, -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5)
+	land.y = on_ground(land).y + 0.4
 	# One that comes down on the heart bursts on top of its case.
 	for heart: Heart in Simulated.find_all(Heart):
 		if absf(land.x - heart.position.x) < Rules.HEART_HALF.x and absf(land.z - heart.position.z) < Rules.HEART_HALF.z:
@@ -645,11 +714,13 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 
 
 func load_salvo(mlrs: Mlrs, exact: bool) -> bool:
-	var metal: int = metal_bank.get(mlrs.slot, 0)
-	if metal < Rules.SALVO_METAL:
+	# The last arms are kept for the guns.
+	var salvo := 1 if exact else Rules.SALVO
+	var arms: int = arms_bank.get(mlrs.slot, 0)
+	if arms < salvo * Rules.ROCKET_ARMS + (0 if exact else Rules.ARMS_KEEP):
 		return false
-	metal_bank[mlrs.slot] = metal - Rules.SALVO_METAL
-	mlrs.left = 1 if exact else Rules.SALVO
+	arms_bank[mlrs.slot] = arms - salvo * Rules.ROCKET_ARMS
+	mlrs.left = salvo
 	return true
 
 
@@ -658,6 +729,63 @@ func tick_mlrs(delta: float) -> void:
 		mlrs.wait = maxf(0.0, mlrs.wait - delta)
 		if mlrs.built():
 			launch_from(mlrs, mlrs.aim, false)
+
+
+# A dome shoots so that rocket and interceptor meet as the rocket comes into range, or as soon as they can after that.
+func tick_domes(delta: float) -> void:
+	for dome: Dome in Simulated.find_all(Dome):
+		reload_dome(dome, delta)
+		for rocket: Rocket in Simulated.find_all(Rocket):
+			if dome.ammo > 0 and rocket.slot != dome.slot and not rocket.hunted:
+				intercept(dome, rocket)
+
+
+# An empty tube fills from the side's arms, one at a time.
+func reload_dome(dome: Dome, delta: float) -> void:
+	var arms: int = arms_bank.get(dome.slot, 0)
+	if dome.ammo >= Rules.DOME_AMMO or arms < Rules.ROCKET_ARMS + Rules.ARMS_KEEP:
+		dome.wait = Rules.DOME_RELOAD
+		return
+	dome.wait -= delta
+	if dome.wait > 0.0:
+		return
+	dome.wait = Rules.DOME_RELOAD
+	dome.ammo += 1
+	arms_bank[dome.slot] = arms - Rules.ROCKET_ARMS
+
+
+func intercept(dome: Dome, rocket: Rocket) -> void:
+	var tube := dome.position + dome.quaternion * (Rules.DOME_MOUTH + Vector3(Rules.DOME_TUBE * (dome.ammo % 3 - 1), 0.0, 0.0))
+	var due := rocket.age
+	while due < rocket.flight - 0.05:
+		due += 0.05
+		var meet := rocket.place(due)
+		if meet.distance_to(dome.position) > Rules.DOME_RANGE:
+			continue
+		var takes := tube.distance_to(meet) / Rules.DOME_SPEED
+		var left := due - rocket.age
+		if left < takes:
+			continue
+		# Too early. A later tick sends it.
+		if left > takes + 0.1:
+			return
+		launch_interceptor(dome, rocket, tube, meet, left)
+		return
+
+
+func launch_interceptor(dome: Dome, rocket: Rocket, tube: Vector3, meet: Vector3, flight: float) -> void:
+	dome.ammo -= 1
+	rocket.hunted = true
+	var shot := interceptor_scene.instantiate() as Interceptor
+	shot.dome = dome
+	shot.prey = rocket
+	shot.start = tube
+	shot.bend = tube + dome.quaternion * Rules.DOME_WAY * tube.distance_to(meet) * 0.4
+	shot.meet = meet
+	shot.flight = flight
+	shot.position = tube
+	add_sibling(shot)
+	Simulated.view(func(): Fx.live.launch(tube))
 
 
 func tick_deaths() -> void:
@@ -669,20 +797,26 @@ func tick_deaths() -> void:
 				commander.lose_body()
 		var fell := soldier.position
 		var side := soldier.team_slot
-		Simulated.view(func(): Fx.live.death(fell, side))
+		var faced := soldier.quaternion
+		var hatted := soldier.helmet
+		Simulated.view(func(): Fx.live.death(fell, faced, side, false, hatted))
 		soldier.queue_free()
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.hp <= 0:
 			leave_goods(worker.position, worker.carry_metal, 0)
 			var fell := worker.position
 			var side := worker.team_slot
-			Simulated.view(func(): Fx.live.death(fell, side))
+			var faced := worker.quaternion
+			Simulated.view(func(): Fx.live.death(fell, faced, side, true, true))
 			worker.queue_free()
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if humvee.hp <= 0:
 			humvee.drop()
 			var wreck := humvee.position
-			Simulated.view(func(): Fx.live.boom(wreck, false))
+			var turn := humvee.quaternion
+			var big := humvee is Mlrs
+			var owner_slot := humvee.slot
+			Simulated.view(func(): Fx.live.wreck(wreck, turn, big, owner_slot))
 			humvee.queue_free()
 	for pile: Pickup in Simulated.find_all(Pickup):
 		if pile.empty():
@@ -700,13 +834,18 @@ func tick_pipes(delta: float) -> void:
 		if pipe.hp <= 0:
 			pipe.queue_free()
 			continue
-		if not pipe.flowing():
+		if not pipe.built():
 			continue
 		pipe.flow_left -= delta
 		if pipe.flow_left > 0.0:
 			continue
-		store(pipe.slot, 0, 1)
 		pipe.flow_left = Rules.PIPE_FLOW
+		if not pipe.flowing():
+			pipe.oil = maxi(0, pipe.oil - Rules.PIPE_LEAK)
+		elif pipe.oil < pipe.holds():
+			pipe.oil += Rules.PIPE_LITERS
+		else:
+			store(pipe.slot, 0, Rules.PIPE_LITERS)
 
 
 func machines_up(slot: int) -> bool:
@@ -735,28 +874,80 @@ func tick_generation(delta: float) -> void:
 			continue
 		var oil: int = oil_bank.get(slot, 0)
 		var fuel: int = fuel_bank.get(slot, 0)
-		if oil > 0 and fuel <= 0:
-			oil_bank[slot] = oil - 1
-			fuel_bank[slot] = fuel + 1
+		if oil >= Rules.CAN and fuel < Rules.CAN:
+			oil_bank[slot] = oil - Rules.CAN
+			fuel_bank[slot] = fuel + Rules.CAN
 			fuel = fuel_bank[slot]
 		# Fuel counts when the unit starts. Fuel that arrives later is kept for the next one.
 		if gen_left.get(slot, 0.0) <= 0.0:
-			solid_only[slot] = fuel <= 0
-			gen_left[slot] = Rules.GEN_BOTH if fuel > 0 else Rules.GEN_SOLID
+			solid_only[slot] = fuel < Rules.CAN
+			gen_left[slot] = Rules.GEN_BOTH if fuel >= Rules.CAN else Rules.GEN_SOLID
 		gen_left[slot] = gen_left[slot] - delta
 		if gen_left[slot] > 0.0:
 			continue
 		metal_bank[slot] = metal - cost
 		if not solid_only[slot]:
-			fuel_bank[slot] = fuel - 1
+			fuel_bank[slot] = fuel - Rules.CAN
 		if queued.substr(0, 1) == "W":
-			spawn_worker(slot, spawned_workers)
+			spawn_worker(slot, spawned_workers, true)
 		elif queued.substr(0, 1) == "H":
-			spawn_humvee(slot, spawned_humvees)
+			spawn_humvee(slot, spawned_humvees, true)
 		else:
-			spawn_soldier(slot, spawned_soldiers)
+			spawn_soldier(slot, spawned_soldiers, true)
 		forge_queue[slot] = queued.substr(1)
 		gen_left[slot] = 0.0
+
+
+# The forge presses arms beside its units, out of the metal they do not need.
+func tick_press(delta: float) -> void:
+	for slot in arms_bank.keys():
+		var left: float = press_left.get(slot, 0.0)
+		var arms: int = arms_bank.get(slot, 0)
+		if not machines_up(slot):
+			continue
+		if left <= 0.0:
+			var metal: int = metal_bank.get(slot, 0)
+			var oil: int = oil_bank.get(slot, 0)
+			if arms >= Rules.ARMS_CAP or metal <= Rules.METAL_KEEP:
+				continue
+			metal_bank[slot] = metal - 1
+			press_oil[slot] = oil >= Rules.CAN
+			if oil >= Rules.CAN:
+				oil_bank[slot] = oil - Rules.CAN
+			left = Rules.ARMS_SEC
+		left -= delta
+		press_left[slot] = maxf(0.0, left)
+		if left <= 0.0:
+			arms_bank[slot] = mini(Rules.ARMS_CAP, arms + (Rules.ARMS_OIL if press_oil.get(slot, false) else Rules.ARMS_SOLID))
+
+
+# Rounds go out by themselves: from the base to whoever is near it, and from a humvee's crate to the soldiers round it.
+func tick_supply() -> void:
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		var arms: int = arms_bank.get(humvee.slot, 0)
+		if humvee is Mlrs or humvee.hp <= 0 or arms <= Rules.ARMS_KEEP or not near_base(humvee.slot, humvee.position):
+			continue
+		var load := mini(Rules.HUMVEE_ARMS - humvee.arms, arms - Rules.ARMS_KEEP)
+		if load > 0:
+			humvee.arms += load
+			arms_bank[humvee.slot] = arms - load
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.rounds >= Rules.ROUNDS or soldier.hp <= 0:
+			continue
+		if near_base(soldier.team_slot, soldier.position):
+			var arms: int = arms_bank.get(soldier.team_slot, 0)
+			var load := mini(Rules.ROUNDS - soldier.rounds, arms)
+			soldier.rounds += load
+			arms_bank[soldier.team_slot] = arms - load
+		for humvee: Humvee in Simulated.find_all(Humvee):
+			if humvee.slot == soldier.team_slot and humvee.arms > 0 and soldier.flat(humvee.position) <= Rules.SUPPLY_RIDE:
+				var load := mini(Rules.ROUNDS - soldier.rounds, humvee.arms)
+				soldier.rounds += load
+				humvee.arms -= load
+
+
+func near_base(slot: int, at: Vector3) -> bool:
+	return Vector2(at.x - (Rules.BASE_X if slot == 0 else -Rules.BASE_X), at.z).length() <= Rules.SUPPLY_BASE
 
 
 func tick_hearts(delta: float) -> void:
@@ -789,7 +980,7 @@ func debug_clear_trees(sender: int, at: Vector3, reach: float) -> void:
 	if sender != host_player:
 		return
 	for tree: BoardTree in Simulated.find_all(BoardTree):
-		if tree.position.distance_to(at) < reach:
+		if Vector2(tree.position.x - at.x, tree.position.z - at.z).length() < reach:
 			tree.queue_free()
 
 
@@ -828,13 +1019,13 @@ func debug_break_machine(sender: int, machine: Machine) -> void:
 func debug_spawn_soldier(sender: int, slot: int) -> void:
 	if sender != host_player:
 		return
-	spawn_soldier(slot, spawned_soldiers)
+	spawn_soldier(slot, spawned_soldiers, false)
 
 
 func debug_spawn_humvee(sender: int, slot: int) -> void:
 	if sender != host_player:
 		return
-	spawn_humvee(slot, spawned_humvees)
+	spawn_humvee(slot, spawned_humvees, false)
 
 
 func debug_plant_bridge(sender: int, slot: int) -> void:
@@ -877,6 +1068,39 @@ func debug_dig(sender: int, slot: int, from: Vector3, to: Vector3) -> void:
 		add_sibling(trench)
 
 
+# A finished pipe from this z of the river.
+func debug_plant_pipe(sender: int, slot: int, z: float) -> void:
+	if sender != host_player:
+		return
+	plan_pipe(slot, plan_spot(slot, "P", Vector3(Rules.river_x(z) + (4.0 if slot == 0 else -4.0), 0.0, z)))
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot == slot:
+			pipe.add_metal(Rules.PIPE_COST)
+
+
+# Takes health off every soldier, worker and vehicle of one side.
+func debug_hurt_units(sender: int, slot: int, foot: int, vehicle: int) -> void:
+	if sender != host_player:
+		return
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == slot:
+			soldier.hp -= foot
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot == slot:
+			worker.hp -= foot
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.slot == slot:
+			humvee.hp -= vehicle
+
+
+func debug_hurt_pipe(sender: int, slot: int, amount: int) -> void:
+	if sender != host_player:
+		return
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot == slot:
+			pipe.hurt(amount)
+
+
 func debug_plant_mlrs(sender: int, slot: int) -> void:
 	if sender != host_player:
 		return
@@ -901,6 +1125,34 @@ func debug_store(sender: int, slot: int, metal: int, oil: int) -> void:
 	if sender != host_player:
 		return
 	store(slot, metal, oil)
+
+
+# Sets the arms of a side and fills its guns.
+func debug_arm(sender: int, slot: int, amount: int) -> void:
+	if sender != host_player:
+		return
+	arms_bank[slot] = amount
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == slot:
+			soldier.rounds = Rules.ROUNDS
+
+
+func debug_empty(sender: int, soldier: Soldier) -> void:
+	if sender != host_player or soldier == null:
+		return
+	soldier.rounds = 0
+
+
+# A table without hills, for tests that measure in straight lines.
+func debug_level(sender: int) -> void:
+	if sender != host_player:
+		return
+	for rules: Rules in Simulated.find_all(Rules):
+		rules.ground_seed = 0
+	for tree: BoardTree in Simulated.find_all(BoardTree):
+		tree.position = Vector3(tree.position.x, 0.0, tree.position.z)
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		deposit.position = Vector3(deposit.position.x, 0.0, deposit.position.z)
 
 
 func debug_order(sender: int, slot: int, kind: String) -> void:

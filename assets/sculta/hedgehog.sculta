@@ -1,3 +1,0 @@
-# A tank trap of three crossed beams. Z-up meters.
-_beam = box(0.18, 0.18, 2.5)
-rust = (_beam | rot(52, 0, 0)) | add(_beam | rot(52, 0, 120)) | add(_beam | rot(52, 0, 240)) | move(0, 0, 0.8)

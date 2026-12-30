@@ -54,6 +54,10 @@ func _draw() -> void:
 	if me == null:
 		return
 	_side = 1.0 if me.slot == 0 else -1.0
+	if _side > 0.0:
+		draw_set_transform(size, 0.0, -Vector2.ONE)
+	draw_texture_rect(WarView.relief, Rect2(Vector2.ZERO, size), false)
+	draw_set_transform(Vector2.ZERO)
 	var river := Rules.RIVER_HX / Rules.TABLE_HX * size.x
 	var course := PackedVector2Array()
 	for i in 49:
@@ -62,7 +66,11 @@ func _draw() -> void:
 	draw_polyline(course, Color(0.5, 0.27, 0.66), river)
 	for spot in Air.pond_spots():
 		for side: float in [1.0, -1.0]:
-			draw_circle(_map(Vector3(spot.x * side, 0.0, spot.z)), spot.y / Rules.TABLE_HX * size.x * 0.5, Color(0.16, 0.45, 0.62))
+			var edge := PackedVector2Array()
+			for i in 24:
+				var out := spot.y * Air.POND_BRIM * Air.shore(TAU * i / 24.0, spot)
+				edge.append(_map(Vector3((spot.x + cos(TAU * i / 24.0) * out) * side, 0.0, spot.z + sin(TAU * i / 24.0) * out)))
+			draw_colored_polygon(edge, Color(0.16, 0.45, 0.62))
 	for building: Building in Simulated.find_all(Building):
 		_dot(building.position, Color(0.42, 0.4, 0.36), 4.0)
 	# Cloud, fog and rain, under everything that moves.

@@ -228,7 +228,7 @@ func _orders(me) -> void:
 		Simulated.send_command(me.order_unit, ["W"])
 	elif soldiers < SOLDIERS:
 		var bank := int(director.metal_bank.get(me.slot, 0))
-		if not _mlrs_ready(me) or bank > Rules.SALVO_METAL:
+		if not _mlrs_ready(me) or bank > Rules.METAL_KEEP:
 			Simulated.send_command(me.order_unit, ["S"])
 	# Idle workers build what is planned, else they mine.
 	for worker: Worker in Simulated.find_all(Worker):
@@ -337,6 +337,10 @@ func _raid(me) -> void:
 		return
 	var body: Soldier = me.possessed
 	if body == null:
+		return
+	if body.rounds <= 0:
+		# Left alone it fetches rounds by itself. The next one goes on.
+		await _leave(me)
 		return
 	var stand := heart.position + Vector3(28.0 if me.slot == 0 else -28.0, 0.0, 14.0)
 	if body.position.distance_to(stand) > 4.0:
@@ -477,6 +481,8 @@ func _stuck_units() -> void:
 		if soldier.hp <= 0 or soldier.possessed_by != 0:
 			continue
 		if soldier.duty != Soldier.Duty.MOVE and soldier.duty != Soldier.Duty.ATTACK:
+			# It waits, so its next walk starts a new clock.
+			_stuck.erase(soldier.get_instance_id())
 			continue
 		if soldier.ride != null:
 			continue
@@ -487,14 +493,19 @@ func _stuck_units() -> void:
 		if absf(Rules.bank(soldier.position)) < Rules.RIVER_HX + 2.0 and not Simulated.find_all(Bridge).any(func(bridge: Bridge) -> bool: return bridge.built()):
 			_stuck.erase(soldier.get_instance_id())
 			continue
-		_stuck_one(soldier.get_instance_id(), soldier.team_slot, soldier.position, "soldier")
+		# In range of its prey it stands to shoot, and without rounds anywhere it just stands.
+		if soldier.duty == Soldier.Duty.ATTACK and soldier.prey_alive() and soldier.flat(soldier.prey_at()) <= Rules.AI_RANGE * 0.7 and soldier.sees(soldier.prey_at()):
+			_stuck.erase(soldier.get_instance_id())
+			continue
+		_stuck_one(soldier.get_instance_id(), soldier.team_slot, soldier.position, "soldier", "%s rounds %d goal %s prey %s" % [Soldier.Duty.find_key(soldier.duty), soldier.rounds, soldier.goal, soldier.prey_at()])
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.hp <= 0 or worker.job == Worker.Job.IDLE or worker.job == Worker.Job.MINING:
+			_stuck.erase(worker.get_instance_id())
 			continue
 		_stuck_one(worker.get_instance_id(), worker.team_slot, worker.position, "worker")
 
 
-func _stuck_one(id: int, slot: int, at: Vector3, kind: String) -> void:
+func _stuck_one(id: int, slot: int, at: Vector3, kind: String, state := "") -> void:
 	if not _stuck.has(id) or at.distance_to(_stuck[id]) >= 0.5:
 		_stuck[id] = at
 		_stuck_at[id] = Match.time
@@ -502,7 +513,7 @@ func _stuck_one(id: int, slot: int, at: Vector3, kind: String) -> void:
 	if Match.time - float(_stuck_at[id]) < STUCK_SEC or _stuck_said.has(id):
 		return
 	_stuck_said[id] = true
-	_fail("stuck %s slot %d at %.1f %.1f tick %d" % [kind, slot, at.x, at.z, Match.tick])
+	_fail("stuck %s slot %d at %.1f %.1f tick %d %s" % [kind, slot, at.x, at.z, Match.tick, state])
 
 
 func _mark() -> String:
@@ -547,8 +558,8 @@ func _progress() -> void:
 	for commander: Commander in Simulated.find_all(Commander):
 		var body := commander.possessed
 		var at := Vector3.ZERO if body == null else body.position
-		print("SIM cmd s%d mode %d carry %d at %.0f %.0f" % [
-			commander.slot, commander.mode, commander.carry_metal, at.x, at.z])
+		print("SIM cmd s%d mode %d carry %d at %.0f %.0f rounds %d signal %.2f arms %d" % [
+			commander.slot, commander.mode, commander.carry_metal, at.x, at.z, 0 if body == null else body.rounds, commander.link, _director().arms_bank.get(commander.slot, 0)])
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.hp > 0:
 			print("SIM worker s%d %s carry %d at %.0f %.0f" % [
@@ -701,7 +712,7 @@ func _free_soldier(me) -> Soldier:
 		# Each order takes a few ticks of clicking, so a unit may be gone by its turn.
 		if not is_instance_valid(soldier) or soldier.team_slot != me.slot or soldier.hp <= 0 or soldier.possessed_by != 0:
 			continue
-		if soldier.ride == null and soldier.board_for == null:
+		if soldier.ride == null and soldier.board_for == null and soldier.rounds > 0:
 			return soldier
 	return null
 

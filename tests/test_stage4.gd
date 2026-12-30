@@ -29,7 +29,7 @@ func _run() -> void:
 	await _ticks(4)
 	await _press(KEY_F)
 	await _ticks(6)
-	_check(int(me.get("carry_oil")) == 1, "river fills carry oil")
+	_check(int(me.get("carry_oil")) == Rules.CAN, "river fills carry oil")
 	var other: Node3D = null
 	for candidate: Node3D in soldiers:
 		if candidate != soldier and int(candidate.get("team_slot")) == int(soldier.get("team_slot")):
@@ -57,7 +57,7 @@ func _run() -> void:
 	await _ticks(4)
 	await _press(KEY_F)
 	await _ticks(6)
-	_check(int(me.get("carry_metal")) == 1 and int(me.get("carry_oil")) == 1, "the next soldier can gather again")
+	_check(int(me.get("carry_metal")) == 1 and int(me.get("carry_oil")) == Rules.CAN, "the next soldier can gather again")
 	Simulated.send_command(director.debug_teleport, [soldier, me.call("base_position") + Vector3(-26.0 * signf(me.call("base_position").x), 0.0, 0.0)])
 	await _ticks(2)
 	await _press(KEY_R)

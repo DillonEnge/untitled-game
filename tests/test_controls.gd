@@ -49,7 +49,7 @@ func _run() -> void:
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(0.0, 0.05, 5.0)])
 	await _ticks(6)
 	await _press(KEY_F)
-	_check(me.carry_oil == 1, "F scoops oil anywhere along the river")
+	_check(me.carry_oil == Rules.CAN, "F scoops oil anywhere along the river")
 	var other: Soldier = null
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s.team_slot == me.slot and s != soldier:
@@ -74,7 +74,7 @@ func _run() -> void:
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(0.0, 0.05, 5.0)])
 	await _ticks(6)
 	await _press(KEY_F)
-	_check(me.carry_oil == 1, "F scoops oil before leaving")
+	_check(me.carry_oil == Rules.CAN, "F scoops oil before leaving")
 	await _press(KEY_ESCAPE)
 	_check(me.mode == Commander.Mode.POSSESSED and current_scene.get_node("Menu").settings_open, "Esc opens the menu and does not leave a soldier")
 	await _press(KEY_ESCAPE)

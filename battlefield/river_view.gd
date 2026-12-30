@@ -70,6 +70,7 @@ func _ready() -> void:
 	bed.set_material(earth)
 	top.set_material(_oil)
 	mesh = top.commit(bed.commit())
+	layers = MirrorView.HIDDEN
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

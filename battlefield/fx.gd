@@ -6,7 +6,10 @@ extends Node3D
 static var live: Fx
 
 const SOUNDS := {
-	"shot": preload("res://assets/sound/shot.wav"),
+	# Real rifles, up close and from far off. One of each four is picked for every shot.
+	"shot": [preload("res://assets/sound/shot1.wav"), preload("res://assets/sound/shot2.wav"), preload("res://assets/sound/shot3.wav"), preload("res://assets/sound/shot4.wav")],
+	"far": [preload("res://assets/sound/far1.wav"), preload("res://assets/sound/far2.wav"), preload("res://assets/sound/far3.wav"), preload("res://assets/sound/far4.wav")],
+	"thud": preload("res://assets/sound/thud.wav"),
 	"hit": preload("res://assets/sound/hit.wav"),
 	"clank": preload("res://assets/sound/clank.wav"),
 	"dirt": preload("res://assets/sound/dirt.wav"),
@@ -20,6 +23,9 @@ const SOUNDS := {
 	"shake": preload("res://assets/sound/shake.wav"),
 	"laugh": preload("res://assets/sound/laugh.wav"),
 	"engine": preload("res://assets/sound/engine.wav"),
+	"dry": preload("res://assets/sound/dry.wav"),
+	"shatter": preload("res://assets/sound/shatter.wav"),
+	"splash": preload("res://assets/sound/splash.wav"),
 }
 const HELMET := preload("res://assets/sculta/helmet.glb")
 # More short effects than this at once are left out.
@@ -28,6 +34,9 @@ const MOST := 80
 const WHISTLE := 1.5
 # A rocket that lands this near shakes the view on foot.
 const SHAKE_RANGE := 60.0
+# On foot a shot from this far off, in meters, has lost its crack, and its sound takes time to come.
+const FAR_SHOT := 45.0
+const SOUND_SPEED := 340.0
 const OLIVE := Color(0.29, 0.33, 0.18)
 
 # How hard the view shakes now, 0 to 1. MacroRig reads it.
@@ -157,7 +166,7 @@ func _show_landings() -> void:
 			add_child(ring)
 			_rings[id] = ring
 			_count("landing")
-		ring.position = rocket.target - Vector3(0.0, 0.3, 0.0)
+		ring.position = Vector3(rocket.target.x, 0.1, rocket.target.z)
 		var left := rocket.flight - rocket.age
 		# It beats faster as the rocket gets near.
 		ring.visible = left < 0.6 or fmod(left, 0.5) < 0.35
@@ -170,18 +179,38 @@ func _show_landings() -> void:
 			_rings.erase(id)
 
 
+# Its place is over the table: the shader puts it on the hills.
 static func make_ring(radius: float, thick: float, color: Color) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = radius - thick
 	torus.outer_radius = radius
+	torus.rings = clampi(int(radius * 2.0), 48, 256)
+	torus.ring_segments = 8
 	ring.mesh = torus
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://battlefield/ring.gdshader")
+	mat.set_shader_parameter("color", color)
+	mat.set_shader_parameter("hill_map", WarView.hill_map)
 	# Drawn after the clouds, so an order still shows under them.
-	var mat := _glow(color)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = 2
 	ring.material_override = mat
+	# The hills lift it, and the box that decides if it is in view does not know.
+	ring.extra_cull_margin = Rules.HILL_TOP
 	return ring
+
+
+# The color of a ring, or of a plain block.
+static func tint(node: GeometryInstance3D, color: Color) -> void:
+	if node.material_override is ShaderMaterial:
+		(node.material_override as ShaderMaterial).set_shader_parameter("color", color)
+	else:
+		(node.material_override as StandardMaterial3D).albedo_color = color
+
+
+# Brighter than white, so it blooms.
+static func hot(color: Color, times: float) -> Color:
+	return Color(color.r * times, color.g * times, color.b * times, color.a)
 
 
 static func _glow(color: Color) -> StandardMaterial3D:
@@ -195,7 +224,7 @@ static func _glow(color: Color) -> StandardMaterial3D:
 
 # met is a Soldier.Hit. shooter is the player who fired, or 0 when the soldier fired on its own.
 func shot(from: Vector3, to: Vector3, met: int, shooter: int) -> void:
-	play("shot", from, -4.0)
+	_bang(from)
 	_flash(from, 0.2, Color(1.0, 0.85, 0.4), 0.08)
 	var me := _me()
 	var mine := shooter != 0 and me != null and me.owner_id == shooter
@@ -212,10 +241,32 @@ func shot(from: Vector3, to: Vector3, met: int, shooter: int) -> void:
 				_flat("hit")
 		Soldier.Hit.HELMET:
 			play("clank", to)
-			_burst(to, Color(1.0, 0.95, 0.6), 8, 4.0)
+			_burst(to, hot(Color(1.0, 0.95, 0.6), 2.0), 8, 4.0)
 			_throw_helmet(to, from.direction_to(to))
 			if mine:
 				_hit_mark("O", Color(1.0, 0.9, 0.4))
+
+
+func _bang(from: Vector3) -> void:
+	_count("shot")
+	var cam := get_viewport().get_camera_3d()
+	var far := from.distance_to(cam.global_position) if cam != null else 0.0
+	if cam != null and cam.global_position.y > Rules.GLASS_H:
+		# From the seat every shot is far off.
+		play("far", from, -5.0)
+		return
+	if far > 10.0:
+		await get_tree().create_timer(far / SOUND_SPEED).timeout
+	play("shot" if far < FAR_SHOT else "far", from, -2.0 if far < FAR_SHOT else 1.0, false)
+
+
+# A heart lands on its plates.
+func thud(at: Vector3) -> void:
+	play("thud", at, 6.0)
+	play("splash", at, -2.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		shake = maxf(shake, 0.7 - cam.global_position.distance_to(at) / SHAKE_RANGE)
 
 
 func launch(at: Vector3) -> void:
@@ -223,28 +274,60 @@ func launch(at: Vector3) -> void:
 	_flash(at, 0.9, Color(1.0, 0.8, 0.4), 0.08)
 
 
-# On the ground it digs up dirt. A rocket shot down in the air, or a wreck, only flashes.
+# On the ground it digs up dirt. In the air, or from a wreck, it only flashes.
 func boom(at: Vector3, ground: bool) -> void:
 	play("boom", at, 3.0)
 	if ground:
 		(get_node("../WarView") as WarView).crater(at)
 	_flash(at, Rules.ROCKET_RADIUS if ground else 2.5, Color(1.0, 0.6, 0.2, 0.7), 0.22)
-	_burst(at, Color(0.35, 0.3, 0.25) if ground else Color(1.0, 0.7, 0.3), 26, 11.0)
+	_burst(at, Color(0.35, 0.3, 0.25) if ground else hot(Color(1.0, 0.7, 0.3), 2.0), 26, 11.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		shake = maxf(shake, 1.0 - cam.global_position.distance_to(at) / SHAKE_RANGE)
 
 
-func death(at: Vector3, slot: int) -> void:
+# An interceptor meets its rocket: a fireball, and a puff of dark smoke that the table can see.
+func airburst(at: Vector3) -> void:
+	_count("airburst")
+	boom(at, false)
+	_flash(at, 6.0, Color(1.0, 0.35, 0.08, 0.7), 0.45)
+	_burst(at, Color(0.16, 0.15, 0.14), 18, 7.0)
+
+
+func wreck(at: Vector3, turn: Quaternion, big: bool, slot: int) -> void:
+	boom(at, false)
+	(get_node("../WarView") as WarView).wreck(at, turn, big, slot)
+
+
+# The case round a heart gives way: panes fall, and the liquid with them.
+func shatter(at: Vector3) -> void:
+	play("shatter", at, 5.0)
+	play("splash", at, 5.0)
+	for high: float in [6.0, 15.0, 25.0]:
+		_burst(at + Vector3(0.0, high, 0.0), Color(0.75, 0.95, 0.9), 26, 13.0)
+
+
+# A trigger pulled on an empty gun.
+func dry(at: Vector3) -> void:
+	play("dry", at, -6.0)
+
+
+# The jet of a soldier or worker blows up, and its parts stay on the field.
+func death(at: Vector3, turn: Quaternion, slot: int, worker: bool, hatted: bool) -> void:
 	play("death", at)
-	_burst(at + Vector3(0.0, 0.7, 0.0), Color(0.2, 0.5, 1.0) if slot == 0 else Color(0.95, 0.28, 0.22), 18, 4.0)
+	play("boom", at, -7.0, false)
+	var middle := at + Vector3(0.0, 0.7, 0.0)
+	_flash(middle, 1.5, Color(1.0, 0.6, 0.2, 0.8), 0.2)
+	_burst(middle, hot(Color(1.0, 0.7, 0.3), 2.0), 20, 8.0)
+	_burst(middle, Color(0.12, 0.11, 0.1), 12, 4.0)
+	(get_node("../WarView") as WarView).fallen(at, turn, slot, worker, hatted)
 
 
 func _watch_heads(me: Commander) -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if _started("ping%d" % head.slot, head.ping_left):
 			_flat("ping")
-			_burst(head.ping_at, Color.WHITE, 8, 3.0)
+			_burst(WarView.on_ground(head.ping_at), Color.WHITE, 8, 3.0)
 		if _started("emote%d" % head.slot, head.emote_left):
 			_tell(head.emote, me != null and me.slot == head.slot)
 
@@ -265,12 +348,13 @@ func _tell(kind: int, mine: bool) -> void:
 	_notice_left = 1.8
 
 
-func play(what: String, at: Vector3, db := 0.0) -> void:
-	_count(what)
+func play(what: String, at: Vector3, db := 0.0, counts := true) -> void:
+	if counts:
+		_count(what)
 	if get_child_count() > MOST or _volume() <= 0.0:
 		return
 	var player := AudioStreamPlayer3D.new()
-	player.stream = SOUNDS[what]
+	player.stream = SOUNDS[what].pick_random() if SOUNDS[what] is Array else SOUNDS[what]
 	# From the seat over the table every fight is far off, so sound carries farther the higher the camera is.
 	var cam := get_viewport().get_camera_3d()
 	player.unit_size = 14.0 + (maxf(0.0, cam.global_position.y) if cam != null else 0.0)
@@ -321,12 +405,15 @@ func _flash(at: Vector3, radius: float, color: Color, seconds: float) -> void:
 	sphere.radial_segments = 12
 	sphere.rings = 6
 	ball.mesh = sphere
-	ball.material_override = _glow(color)
+	var mat := _glow(hot(color, 2.5))
+	ball.material_override = mat
 	add_child(ball)
 	ball.global_position = at
 	ball.scale = Vector3.ONE * 0.3
 	var tween := ball.create_tween()
 	tween.tween_property(ball, "scale", Vector3.ONE, seconds)
+	if color.a < 1.0:
+		tween.parallel().tween_property(mat, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(ball.queue_free)
 
 
@@ -341,7 +428,7 @@ func _burst(at: Vector3, color: Color, count: int, speed: float) -> void:
 	box.size = Vector3.ONE * maxf(0.07, far * 0.0035)
 	box.material = _glow(color)
 	bits.mesh = box
-	bits.amount = count
+	bits.amount = count if bool(get_node("/root/Prefs").call("now", "effects")) else maxi(3, count / 2)
 	bits.one_shot = true
 	bits.explosiveness = 1.0
 	bits.lifetime = 0.7
@@ -350,9 +437,9 @@ func _burst(at: Vector3, color: Color, count: int, speed: float) -> void:
 	bits.initial_velocity_min = speed * 0.5
 	bits.initial_velocity_max = speed
 	bits.finished.connect(bits.queue_free)
+	# Before it joins the tree: the first bits fly at that moment.
+	bits.position = at
 	add_child(bits)
-	bits.global_position = at
-	bits.emitting = true
 
 
 func _throw_helmet(at: Vector3, way: Vector3) -> void:

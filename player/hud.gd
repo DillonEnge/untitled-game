@@ -3,6 +3,7 @@ extends CanvasLayer
 # The match on screen: banks and hearts on top, map and command cards below, prompts while on foot, and alerts.
 
 const KINDS := {"W": "Worker", "S": "Soldier", "H": "Humvee"}
+const REFUSED := "Thick cloud or fog cuts the signal to that soldier"
 const PLANS := {"B": "Bridge", "P": "Pipe", "M": "MLRS", "T": "Trench"}
 const PLAN_COSTS := {"B": Rules.BRIDGE_COST, "P": Rules.PIPE_COST, "M": Rules.MLRS_COST, "T": Rules.TRENCH_COST}
 # Which key each command has, shown on its button.
@@ -14,6 +15,7 @@ const QUIET_SEC := 8.0
 var _root: Control
 var _top: PanelContainer
 var _bank: Label
+var _arms: Label
 var _army: Label
 var _sky: Label
 var _hearts := {}
@@ -46,6 +48,7 @@ var _done := {}
 var _heart := -1
 var _players := 0
 var _manned := false
+var _low := false
 @onready var _orders := get_node("../Orders") as Orders
 @onready var _menu := get_node("../Menu")
 @onready var _rig := get_node("../MacroRig")
@@ -72,6 +75,9 @@ func _build_top() -> void:
 	var row := Ui.row(_top)
 	row.add_theme_constant_override("separation", 14)
 	_bank = Ui.label(row)
+	_arms = Ui.label(row)
+	_arms.mouse_filter = Control.MOUSE_FILTER_STOP
+	_arms.tooltip_text = "Rounds for guns, rockets and the dome. The forge makes more by itself from any metal over %d, and twice as much with oil.\nSoldiers fill up near your base or beside a humvee, and go for rounds on their own when they run out." % Rules.METAL_KEEP
 	_army = Ui.label(row, "", Ui.MUTED)
 	_gap(row)
 	for who: String in ["You", "Enemy"]:
@@ -139,7 +145,7 @@ func _build_bottom() -> void:
 		_build[kind] = Ui.card(plans, PLANS[kind], func() -> void: _orders.build(kind), {
 			"B": "The only way over the river.",
 			"P": "Brings oil to the base. Oil becomes fuel, and fuel makes units faster.",
-			"M": "Fires %d rockets at the enemy side while deployed with a soldier in it. A salvo costs %d metal. It drives when packed up." % [Rules.SALVO, Rules.SALVO_METAL],
+			"M": "Fires %d rockets at the enemy side while deployed with a soldier in it. A salvo costs %d arms, and the last %d are kept for guns. It drives when packed up." % [Rules.SALVO, Rules.SALVO * Rules.ROCKET_ARMS, Rules.ARMS_KEEP],
 			"T": "Low cover on your side.",
 		}[kind])
 	Ui.label(build, "Workers build and mine what you send them to", Ui.MUTED, Ui.SMALL)
@@ -244,7 +250,7 @@ func _place(foot: bool) -> void:
 	_top.size = Vector2(view.x - edge * 2.0, 0.0)
 	# A narrow screen keeps the banks, the hearts and the menu.
 	_sky.visible = view.x > 760.0
-	_army.visible = view.x > 900.0
+	_army.visible = view.x > 1000.0
 	for who: String in _hearts:
 		_hearts[who].bar.custom_minimum_size.x = clampf(view.x * 0.15, 138.0, 170.0) if view.x > 760.0 else 100.0
 	var under := _top.position.y + _top.size.y + 6.0
@@ -279,7 +285,17 @@ func _write(label: Label, text: String, color := Ui.INK) -> void:
 
 
 func _refresh_top(me: Commander, director: MatchDirector) -> void:
-	_bank.text = "Metal %d   Oil %d   Fuel %d" % [director.metal_bank.get(me.slot, 0), director.oil_bank.get(me.slot, 0), director.fuel_bank.get(me.slot, 0)]
+	# A narrow screen leaves out the fuel, which the still shows too.
+	var narrow := _root.size.x < 700.0
+	_bank.text = "Metal %d   Oil %d L" % [director.metal_bank.get(me.slot, 0), director.oil_bank.get(me.slot, 0)] + ("" if narrow else "   Fuel %d L" % director.fuel_bank.get(me.slot, 0))
+	var arms: int = director.arms_bank.get(me.slot, 0)
+	_write(_arms, "Arms %d" % arms if narrow else "Arms %d/%d" % [arms, Rules.ARMS_CAP], Ui.BAD if arms < Rules.ARMS_KEEP else Ui.INK)
+	if arms < Rules.ARMS_KEEP and director.arms_bank.has(me.slot):
+		if not _low:
+			_alert("Arms are low. The forge needs spare metal", Ui.BAD)
+		_low = true
+	elif arms > Rules.ARMS_KEEP * 3 / 2:
+		_low = false
 	var soldiers := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot and s.hp > 0).size()
 	var workers := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.team_slot == me.slot and w.hp > 0)
 	var resting := workers.filter(func(w: Worker) -> bool: return w.idle()).size()
@@ -358,7 +374,7 @@ func _refresh_build(me: Commander) -> void:
 			states["B"] = "Built" if bridge.built() else "%d/%d metal" % [bridge.metal, Rules.BRIDGE_COST]
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if pipe.slot == me.slot:
-			states["P"] = ("Built" if pipe.flowing() else "Leaks") if pipe.built() else "%d/%d metal" % [pipe.metal, Rules.PIPE_COST]
+			states["P"] = (("%d L/s" % roundi(Rules.PIPE_LITERS / Rules.PIPE_FLOW) if pipe.oil >= pipe.holds() else "Filling") if pipe.flowing() else "Leaks") if pipe.built() else "%d/%d metal" % [pipe.metal, Rules.PIPE_COST]
 	var mlrs_up := false
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.slot == me.slot:
@@ -443,6 +459,10 @@ func _refresh_help(me: Commander) -> void:
 	match me.mode:
 		Commander.Mode.TABLE:
 			_help.text = _table_help() if hints else ""
+			if me.cut_left > 0.0:
+				_help.text = "Signal lost. Your soldier holds its ground"
+			elif me.refused > 0.0:
+				_help.text = REFUSED
 		Commander.Mode.SPECTATING:
 			_help.text = "Your soldier died. Back at the table in %.1f s" % me.spectator_left
 		Commander.Mode.POSSESSING:
@@ -451,8 +471,10 @@ func _refresh_help(me: Commander) -> void:
 			if me.possessed != null and is_instance_valid(me.possessed):
 				_prompts.text = "    ".join(_foot_prompts(me)) if hints else ""
 				_refresh_body(me)
-				if me.leave_blocked > 0.0:
-					_help.text = _way_back(me)
+				if me.refused > 0.0:
+					_help.text = REFUSED
+				elif me.fogged:
+					_help.text = "Thick cloud or fog cuts your signal: %d%% left" % ceili(me.link * 100.0)
 	_help.visible = _help.text != "" and not _menu.settings_open
 	_prompts.visible = _prompts.text != "" and not _menu.settings_open
 
@@ -503,9 +525,11 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 			out.append(_prompt("U", "Deploy", _deploy_word(me.possessed.ride).to_lower()))
 		out.append(_prompt("E", "Ride", "get out"))
 		return out
+	if me.possessed.rounds <= 0:
+		out.append("No rounds: go to your base or a humvee with some")
 	if me.carry_metal < Rules.CARRY_CAP and (me.pile_near(false) != null or me.deposit_near() != null):
 		out.append(_prompt("F", "Gather", "take metal"))
-	elif me.carry_oil < Rules.CARRY_CAP and (me.pile_near(true) != null or me.river_near()):
+	elif me.carry_oil < Rules.CAN and (me.pile_near(true) != null or me.river_near()):
 		out.append(_prompt("F", "Gather", "take oil"))
 	if me.carry_metal + me.carry_oil > 0 and me.possessed.position.distance_to(me.base_position()) <= Rules.BASE_RANGE:
 		out.append(_prompt("R", "Deliver", "store it"))
@@ -515,17 +539,10 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 		out.append(_prompt("E", "Ride", "get in"))
 	var look: Vector3 = _rig.sight()
 	if me.faces_head(look):
-		out.append(_prompt("Q", "Hop", "return to the table") if me.way_out() else _way_back(me))
+		out.append(_prompt("Q", "Hop", "return to the table"))
 	elif me.hop_target(look) != null:
 		out.append(_prompt("Q", "Hop", "hop into this soldier"))
 	return out
-
-
-func _way_back(me: Commander) -> String:
-	for rules: Rules in Simulated.find_all(Rules):
-		if rules.blocker(me.possessed.position + Vector3(0.0, Rules.EYE_H, 0.0), FocusHead.seat(me.slot)) == "cloud":
-			return "Thick cloud or fog blocks the way back"
-	return "Cover blocks the way back"
 
 
 func _prompt(key: String, button: String, what: String) -> String:
@@ -534,11 +551,13 @@ func _prompt(key: String, button: String, what: String) -> String:
 
 func _refresh_body(me: Commander) -> void:
 	var body := me.possessed
-	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Helmet on" if body.helmet else "No helmet"]
+	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Rounds %d/%d" % [body.rounds, Rules.ROUNDS], "Helmet on" if body.helmet else "No helmet"]
+	if me.link < 1.0:
+		words.append("Signal %d%%" % ceili(me.link * 100.0))
 	if me.carry_metal > 0:
 		words.append("Metal %d" % me.carry_metal)
 	if me.carry_oil > 0:
-		words.append("Oil %d" % me.carry_oil)
+		words.append("Oil %d L" % me.carry_oil)
 	var squad := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.duty == Soldier.Duty.FOLLOW and s.leader == body).size()
 	if squad > 0:
 		words.append("Squad %d" % squad)
@@ -551,7 +570,7 @@ func _refresh_body(me: Commander) -> void:
 		words.append(Ui.mlrs_status(body.ride))
 	elif body.ride != null:
 		words.append("Humvee %d/%d" % [body.ride.hp, Rules.HUMVEE_HP])
-	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 else Ui.INK)
+	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 or me.link < 0.5 else Ui.INK)
 
 
 # ---- Alerts
@@ -605,6 +624,7 @@ func _forget() -> void:
 	_heart = -1
 	_players = 0
 	_manned = false
+	_low = false
 
 
 func _alert(text: String, color: Color, at := Vector3.ZERO) -> void:

@@ -2,6 +2,7 @@ shader_type spatial;
 // Crude oil running down its bed: slick streaks that drift fastest in the middle, a rainbow film, scum along the banks,
 // and the bank's shadow on it. river_view.gd gives each point its way from the middle in UV.x and its way downstream in UV.y, in meters.
 
+#include "res://battlefield/mirror.gdshaderinc"
 uniform vec3 lamp = vec3(0.0, 360.0, 0.0);
 // Half the width of the oil, and how far it lies under the ground.
 uniform float half_width = 3.6;
@@ -57,4 +58,7 @@ void fragment() {
 	ALBEDO = color;
 	SPECULAR = 0.8 * (1.0 - shade);
 	ROUGHNESS = 0.22;
+	// Oil is nearly black, so it mirrors better than water. The walls of the bed hide the far view near the banks.
+	float slant = 1.0 - clamp(dot(vec3(0.0, 1.0, 0.0), normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz)), 0.0, 1.0);
+	EMISSION = mirrored(SCREEN_UV, up.xz * 0.05, vec3(0.03, 0.028, 0.04)) * (0.1 + 0.8 * pow(slant, 4.0)) * (1.0 - 0.7 * smoothstep(0.75, 1.0, across));
 }

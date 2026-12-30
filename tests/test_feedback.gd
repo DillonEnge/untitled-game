@@ -9,11 +9,24 @@ func _run() -> void:
 	await _dismiss_workers()
 	var fx := current_scene.get_node("Fx") as Fx
 	for name: String in Fx.SOUNDS:
-		_check((Fx.SOUNDS[name] as AudioStream).get_length() > 0.05, "the %s sound is there" % name)
+		for sound: AudioStream in (Fx.SOUNDS[name] if Fx.SOUNDS[name] is Array else [Fx.SOUNDS[name]]):
+			_check(sound.get_length() > 0.05, "the %s sound is there" % name)
+	var debris := (current_scene.get_node("WarView") as WarView).debris
+	_check(Debris.parts("soldier").size() >= 8 and Debris.parts("humvee").size() >= 9, "a soldier comes apart in %d parts and a humvee in %d" % [Debris.parts("soldier").size(), Debris.parts("humvee").size()])
+	await _until(func() -> bool: return debris.heaps.size() == 1 and debris.flying.is_empty(), 12.0)
+	_check(debris.heaps.size() == 1, "the parts of a killed worker come to rest on the field")
+	var mine: Soldier = Simulated.find_all(Soldier).filter(func(one: Soldier) -> bool: return one.team_slot == 0)[0]
+	_check(mine.get_node_or_null("Sparks") == null, "a sound soldier does not spark")
+	Simulated.send_command(director.debug_hurt_units, [0, 1, 0])
+	await _until(func() -> bool: return mine.get_node_or_null("Sparks") != null, 3.0)
+	_check(mine.get_node_or_null("Sparks") != null and not (mine.get_node("Smoke") as CPUParticles3D).emitting, "a hurt soldier sparks")
+	Simulated.send_command(director.debug_hurt_units, [0, 1, 0])
+	await _until(func() -> bool: return (mine.get_node("Smoke") as CPUParticles3D).emitting, 3.0)
+	_check((mine.get_node("Smoke") as CPUParticles3D).emitting, "one that is nearly gone smokes too")
 	_check(int(fx.played.get("death", 0)) == 1, "a death is heard")
 
 	Simulated.send_command(director.debug_plant_mlrs, [1 - me.slot])
-	Simulated.send_command(director.debug_store, [1 - me.slot, Rules.SALVO_METAL, 0])
+	Simulated.send_command(director.debug_arm, [1 - me.slot, Rules.ARMS_CAP])
 	await _ticks(6)
 	var side := 1.0 if me.slot == 0 else -1.0
 	var spot := Vector3(60.0 * side, 0.0, 6.0)

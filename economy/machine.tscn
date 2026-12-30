@@ -1,14 +1,16 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://economy/machine.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/forge.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/sculta/still.glb" id="3"]
 
+[ext_resource type="Script" path="res://economy/machine_view.gd" id="4"]
+
 [sub_resource type="BoxShape3D" id="Solid"]
 size = Vector3(8, 7, 8)
 
 [node name="Machine" type="AnimatableBody3D"]
-collision_layer = 2
+collision_layer = 3
 collision_mask = 0
 script = ExtResource("1")
 
@@ -19,3 +21,6 @@ shape = SubResource("Solid")
 [node name="Forge" parent="." instance=ExtResource("2")]
 
 [node name="Still" parent="." instance=ExtResource("3")]
+
+[node name="Works" type="Node3D" parent="."]
+script = ExtResource("4")

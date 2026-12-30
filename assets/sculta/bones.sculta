@@ -1,4 +1,0 @@
-# Ribs, a spine and a skull, half in the mud. Z-up meters.
-_rib = tube([(0, 0, 0.05), (0.17, 0, 0.17), (0.2, 0, 0.03)], r=0.022)
-bone = box(0.07, 1.0, 0.07, at=(0, 0, 0.05)) | add([_rib | move(0, y * 0.15, 0) for y in range(-2, 3)]) | add([_rib | mirror(x) | move(0, y * 0.15, 0) for y in range(-2, 3)]) | add(box(0.2, 0.24, 0.19, at=(0.09, 0.68, 0.09))) | add(box(0.06, 0.62, 0.06) | rot(0, 0, 52) | move(0.42, -0.5, 0.04))
-char = box(0.05, 0.04, 0.05, at=(0.05, 0.8, 0.11)) | add(box(0.05, 0.04, 0.05, at=(0.14, 0.8, 0.11)))

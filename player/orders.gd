@@ -331,7 +331,7 @@ func site(at: Vector2) -> Node3D:
 	var reach := PICK_TOUCH
 	for work: Array in works:
 		var spot: Vector3 = (work[0] as Pipe).near_point(ground) if work[0] is Pipe else work[0].position
-		var d := get_viewport().get_camera_3d().unproject_position(spot).distance_to(at)
+		var d := get_viewport().get_camera_3d().unproject_position(WarView.on_ground(spot)).distance_to(at)
 		var off: Vector3 = (work[0] as Trench).local(ground) if work[0] is Trench else ground - spot
 		if absf(off.x) <= work[1] and absf(off.z) <= 2.5:
 			d = 0.0
@@ -591,7 +591,7 @@ func _refuse(why: String) -> void:
 
 
 func _flash(at: Vector3, color: Color) -> void:
-	flashes.append({"at": at * GROUND, "color": color, "left": 0.6})
+	flashes.append({"at": WarView.on_ground(at), "color": color, "left": 0.6})
 
 
 # The see-through shape of what is being placed, green where it can go and red where it cannot.
@@ -610,10 +610,11 @@ func _show_ghost() -> void:
 		_show_line(ghost, at)
 		return
 	var fits := place_error(at) == ""
-	ghost.position = (_director().plan_spot(Ui.me().slot, placing, at) if placing in BUILDS.values() else at) + Vector3(0.0, 0.1, 0.0)
+	# A block stands on the ground. A ring finds it by itself.
+	ghost.position = (WarView.on_ground(_director().plan_spot(Ui.me().slot, placing, at)) if placing in BUILDS.values() else at * GROUND) + Vector3(0.0, 0.1, 0.0)
 	if placing == "P":
 		_show_pipe(ghost)
-	(ghost.material_override as StandardMaterial3D).albedo_color = Color(Ui.GOOD if fits else Ui.BAD, 0.6)
+	Fx.tint(ghost, Color(Ui.GOOD if fits else Ui.BAD, 0.6))
 
 
 # How far the own launcher reaches, while it is being aimed or is selected.
@@ -633,10 +634,11 @@ func _show_line(ghost: MeshInstance3D, at: Vector3) -> void:
 	var director := _director()
 	var from := director.trench_start(at) if trench_from == Vector3.INF else trench_from
 	var now := [from, at.snapped(Vector3.ONE * 0.2), Simulated.find_all(Trench).size(), trench_from]
-	if now == _drawn and ghost.position.is_equal_approx(from + Vector3(0.0, 0.1, 0.0)):
+	var foot := WarView.on_ground(from)
+	if now == _drawn and ghost.position.is_equal_approx(foot + Vector3(0.0, 0.1, 0.0)):
 		return
 	_drawn = now
-	ghost.position = from + Vector3(0.0, 0.1, 0.0)
+	ghost.position = foot + Vector3(0.0, 0.1, 0.0)
 	trench_count = 0
 	trench_why = "Your side of the river only" if trench_from == Vector3.INF and Rules.bank(at) * (1.0 if Ui.me().slot == 0 else -1.0) < Rules.RIVER_HX else ""
 	var pieces: Array[Transform3D] = []
@@ -647,7 +649,8 @@ func _show_line(ghost: MeshInstance3D, at: Vector3) -> void:
 		var spots := director.trench_run(Ui.me().slot, from, at)
 		var fits := _fitting(spots, facing)
 		for i in spots.size():
-			pieces.append(Transform3D(turn, spots[i] - from))
+			var lies := WarView.tip(spots[i], Basis(turn.get_rotation_quaternion()), Vector2(Rules.TRENCH_STEP * 0.5, 1.2))
+			pieces.append(Transform3D(lies * Basis.from_scale(turn.get_scale()), WarView.on_ground(spots[i]) - foot))
 			colors.append(Color(Ui.GOOD if fits[i] else Ui.BAD, 0.6))
 	(ghost.material_override as StandardMaterial3D).albedo_color = Color(1.0, 1.0, 1.0, 0.8)
 	_lay_ghost(ghost, pieces, colors)
@@ -655,13 +658,17 @@ func _show_line(ghost: MeshInstance3D, at: Vector3) -> void:
 
 # The whole way of a planned pipe. The preview's own block marks the pump.
 func _show_pipe(ghost: MeshInstance3D) -> void:
-	var line: Array[Vector3] = (Simulated.find_all(Rules)[0] as Rules).pipe_route(Ui.me().slot, ghost.position.z)
+	var rules := Simulated.find_all(Rules)[0] as Rules
+	var line: Array[Vector3] = rules.pipe_route(Ui.me().slot, ghost.position.z)
+	var ramps := rules.pipe_ramps(line)
 	var pieces: Array[Transform3D] = []
 	var colors: Array[Color] = []
 	for i in range(1, line.size()):
-		var leg := line[i] - line[i - 1]
-		pieces.append(Transform3D(Basis(Vector3.UP, atan2(-leg.z, leg.x)) * Basis.from_scale(Vector3(leg.length(), 0.6, 1.2)), (line[i] + line[i - 1]) * 0.5 - line[0]))
-		colors.append(Color.WHITE)
+		for bit in PipeView.over_hills(line[i - 1], line[i]):
+			if pieces.size() < PipeView.MOST:
+				var over := ramps.any(func(ramp: Vector3) -> bool: return Vector2(bit.origin.x - ramp.x, bit.origin.z - ramp.z).length() < 1.0)
+				pieces.append(Transform3D(bit.basis * Basis.from_scale(Vector3(PipeView.PIECE, 0.6, Rules.RAMP_HALF.z * 2.0 if over else 1.2)), bit.origin - ghost.position))
+				colors.append(Color.WHITE)
 	_lay_ghost(ghost, pieces, colors)
 
 

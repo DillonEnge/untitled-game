@@ -6,9 +6,13 @@ extends SimulatedIdentity
 var slot := 0
 var metal := 0
 var hp := 12
-var flow_left := 4.0
+var flow_left: float = Rules.PIPE_FLOW
+# The liters in it now.
+var oil := 0
 # The line it follows, on the ground: the pump, each turn, and the still. Rules.pipe_route() finds it.
 var line: Array[Vector3] = []
+# Where units can go over it once it is finished, see Rules.pipe_ramps().
+var ramps: Array[Vector3] = []
 
 
 func built() -> bool:
@@ -17,6 +21,14 @@ func built() -> bool:
 
 func flowing() -> bool:
 	return built() and hp >= Rules.PIPE_HP
+
+
+# The liters it holds when it is full.
+func holds() -> int:
+	var long := 0.0
+	for i in range(1, line.size()):
+		long += line[i - 1].distance_to(line[i])
+	return roundi(long * Rules.PIPE_HOLDS)
 
 
 func needs() -> bool:
@@ -75,6 +87,9 @@ func struck(from: Vector3, to: Vector3) -> float:
 		var start := Vector3(a.dot(along), a.y, a.dot(across))
 		var way := Vector3(b.dot(along), b.y, b.dot(across)) - start
 		for rules: Rules in Simulated.find_all(Rules):
+			# It lies on the hills, so its height is that of the ground where the shot passes over it.
+			var over := 0.0 if absf(way.z) < 0.001 else clampf(-start.z / way.z, 0.0, 1.0)
+			start.y -= rules.ground(from.lerp(to, over))
 			var span := rules.slab(Vector2(0.0, 1.0), start.x - long * 0.5, way.x, long * 0.5)
 			span = rules.slab(span, start.y - Rules.PIPE_HZ, way.y, Rules.PIPE_HZ)
 			span = rules.slab(span, start.z, way.z, Rules.PIPE_HZ)

@@ -59,7 +59,7 @@ func _process(_delta: float) -> void:
 	lines.append("table +/-%.1f x +/-%.1f glass h %.1f" % [Rules.TABLE_HX, Rules.TABLE_HZ, Rules.GLASS_H])
 	lines.append("bases +X slot0  -X slot1")
 	lines.append("possess owner %d glow %s spectator %.1f" % [owner, str(glow), spectator])
-	lines.append("carry metal %d oil %d" % [carry_m, carry_o])
+	lines.append("carry metal %d oil %d L" % [carry_m, carry_o])
 	lines.append("gun reload %.2f range %.0f" % [maxf(0.0, reload), Rules.GUN_RANGE])
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		lines.append("deposit %d left %d" % [deposit.deposit_id, deposit.remaining])
@@ -68,20 +68,20 @@ func _process(_delta: float) -> void:
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		for slot in director.gen_left.keys():
 			lines.append("gen s%d t %.1f solid_only %s" % [slot, director.gen_left[slot], str(director.solid_only.get(slot, false))])
-			lines.append("bank s%d metal %d oil %d fuel %d queue %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, ""))])
+			lines.append("bank s%d metal %d oil %d L fuel %d L queue %s" % [slot, int(director.metal_bank.get(slot, 0)), int(director.oil_bank.get(slot, 0)), int(director.fuel_bank.get(slot, 0)), str(director.forge_queue.get(slot, ""))])
 	for pile: Pickup in Simulated.find_all(Pickup):
-		lines.append("drop metal %d oil %d at %.1f %.1f" % [pile.metal, pile.oil, pile.position.x, pile.position.z])
+		lines.append("drop metal %d oil %d L at %.1f %.1f" % [pile.metal, pile.oil, pile.position.x, pile.position.z])
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		lines.append("bridge s%d z %.1f metal %d/%d hp %d" % [bridge.slot, bridge.position.z, bridge.metal, Rules.BRIDGE_COST, bridge.hp])
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		lines.append("pipe s%d z %.1f metal %d/%d hp %d flow %.1f" % [pipe.slot, pipe.position.z, pipe.metal, Rules.PIPE_COST, pipe.hp, pipe.flow_left])
+		lines.append("pipe s%d z %.1f metal %d/%d hp %d oil %d/%d L" % [pipe.slot, pipe.position.z, pipe.metal, Rules.PIPE_COST, pipe.hp, pipe.oil, pipe.holds()])
 	for heart: Heart in Simulated.find_all(Heart):
 		lines.append("heart s%d hp %d glass %d" % [heart.slot, heart.hp, heart.glass_hp])
 	for dome: Dome in Simulated.find_all(Dome):
 		lines.append("dome s%d ammo %d intercepts %d" % [dome.slot, dome.ammo, dome.intercepts])
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		lines.append(Mlrs.State.find_key(mlrs.state) + " MLRS s%d metal %d/%d hp %d wait %.1f crew %s aim %s %.1f %.1f" % [mlrs.slot, mlrs.metal, Rules.MLRS_COST, mlrs.hp, mlrs.wait, "yes" if mlrs.driver != null else "no", "yes" if mlrs.aimed else "no", mlrs.aim.x, mlrs.aim.z])
-	lines.append("buildings %d trees %d trenches %d rockets %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Rocket).size()])
+	lines.append("buildings %d trees %d trenches %d rockets %d interceptors %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Rocket).size(), Simulated.find_all(Interceptor).size()])
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		lines.append("soldier s%d %s hp %d" % [soldier.team_slot, Soldier.Duty.find_key(soldier.duty), soldier.hp])
 	for worker: Worker in Simulated.find_all(Worker):

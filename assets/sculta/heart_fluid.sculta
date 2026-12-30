@@ -1,0 +1,2 @@
+# The room for the liquid the cyber heart floats in: the hollow of heart_box. battlefield/fluid.gdshader fills it to its level. Z-up meters.
+heart_fluid = box(16.56, 24.56, 29.5, at=(0, 0, 16.5))

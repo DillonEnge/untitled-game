@@ -16,7 +16,7 @@ var _gone := LONG
 func show_shot(from: Vector3, to: Vector3) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.85, 0.35)
+	mat.albedo_color = Color(3.0, 2.3, 0.8)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = mat
 	_from = from

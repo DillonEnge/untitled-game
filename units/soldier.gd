@@ -3,7 +3,8 @@ extends SimulatedCharacterBody3D
 
 # HOLD stands and shoots a near enemy. MOVE walks to a point. ATTACK chases one foe.
 # FOLLOW stays beside a possessed soldier and shoots what that soldier hit last.
-enum Duty { HOLD, MOVE, ATTACK, FOLLOW }
+# FETCH goes for rounds, and back to where it stood. A soldier that runs dry on its own does so by itself.
+enum Duty { HOLD, MOVE, ATTACK, FOLLOW, FETCH }
 # What a shot met. The effects read it.
 enum Hit { NOTHING, COVER, HURT, HELMET }
 
@@ -13,7 +14,16 @@ const SHOWS := 1.0
 var possessed_by := 0
 var hp := 3
 var team_slot := 0
+# The far foot of the pipe ramp it is on its way over, see Rules.crossing().
+var over := Vector3.ZERO
+# See Rules.rested().
+var rest := Vector3.ZERO
 var gun_wait := 0.0
+var rounds: int = Rules.ROUNDS
+# Where it goes back to with fresh rounds.
+var post := Vector3.ZERO
+# Seconds left on the belt out of the forge, see Rules.belt_spot().
+var belt := 0.0
 var duty: Duty = Duty.HOLD
 var goal := Vector3.ZERO
 var prey: Soldier
@@ -54,6 +64,17 @@ func take_shot(height: float) -> Hit:
 		return Hit.HELMET
 	apply_hurt(Rules.HEAD_DAMAGE)
 	return Hit.HURT
+
+
+# On the belt of its forge. Orders wait until it stands on the ground.
+func ride_belt(delta: float) -> void:
+	belt = maxf(0.0, belt - delta)
+	velocity = Vector3.ZERO
+	for rules: Rules in Simulated.find_all(Rules):
+		position = rules.belt_spot(team_slot, belt)
+	if belt <= 0.0:
+		var at := position
+		Simulated.view(func(): Fx.live.play("thud", at, -9.0))
 
 
 func follow(who: Soldier, side: float) -> void:
@@ -123,6 +144,9 @@ func order_attack_worker(foe: Worker) -> void:
 func _step(delta: float, input: PlayInput) -> void:
 	if hp <= 0:
 		return
+	if belt > 0.0:
+		ride_belt(delta)
+		return
 	gun_wait -= delta
 	if ride != null and is_instance_valid(ride):
 		shape.disabled = true
@@ -134,7 +158,7 @@ func _step(delta: float, input: PlayInput) -> void:
 	shape.disabled = false
 	if board_for != null and (not is_instance_valid(board_for) or board_for.driver != null):
 		board_for = null
-	elif board_for != null and flat(board_for.position) <= Rules.HUMVEE_BOARD:
+	elif board_for != null and board_for.belt <= 0.0 and flat(board_for.position) <= Rules.HUMVEE_BOARD:
 		board_for.take(self)
 		shape.disabled = true
 		position = ride.position
@@ -157,10 +181,17 @@ func _step(delta: float, input: PlayInput) -> void:
 	quaternion = facing
 	if input.fire and gun_wait <= 0.0:
 		gun_wait = Rules.GUN_RELOAD
-		shoot(facing, input.pitch)
+		if rounds > 0:
+			shoot(facing, input.pitch)
+		else:
+			var here := position
+			Simulated.view(func(): Fx.live.dry(here))
 
 
 func think(delta: float) -> void:
+	if rounds <= 0 and (duty == Duty.HOLD or duty == Duty.ATTACK) and flat(supply()) > 0.0:
+		post = position
+		change_duty(Duty.FETCH)
 	match duty:
 		Duty.MOVE:
 			if board_for != null and is_instance_valid(board_for):
@@ -200,22 +231,57 @@ func think(delta: float) -> void:
 			var aim := prey_at() if prey_alive() else mark
 			face_at(aim)
 			try_shot(aim, Rules.GUN_RANGE, delta)
+		Duty.FETCH:
+			if rounds > 0:
+				goal = post
+				change_duty(Duty.MOVE)
+				stand(delta)
+				return
+			var from := supply()
+			if flat(from) <= 0.0:
+				change_duty(Duty.HOLD)
+				stand(delta)
+			else:
+				walk_to(from, delta)
 		_:
 			stand(delta)
 			try_hold_shot(delta)
 
 
+# The nearest place of its side that has rounds and that it can walk to: the base, or a humvee with some in its crate.
+# Its own spot for none.
+func supply() -> Vector3:
+	var best := position
+	var near := 10000.0
+	var open := false
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		open = open or bridge.built()
+	var home := Vector3(Rules.BASE_X if team_slot == 0 else -Rules.BASE_X, 0.0, 0.0)
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		if int(director.arms_bank.get(team_slot, 0)) > 0 and (open or (Rules.bank(home) >= 0.0) == (Rules.bank(position) >= 0.0)):
+			near = flat(home)
+			best = home
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.slot != team_slot or humvee.arms <= 0 or flat(humvee.position) >= near:
+			continue
+		if open or (Rules.bank(humvee.position) >= 0.0) == (Rules.bank(position) >= 0.0):
+			near = flat(humvee.position)
+			best = humvee.position
+	return best
+
+
 # A goal in a trench is reached at the bottom, not on its rim.
 func is_down(at: Vector3) -> bool:
 	for rules: Rules in Simulated.find_all(Rules):
-		return rules.floor_y(position) <= rules.floor_y(at) + 0.1
+		return rules.dip(position) <= rules.dip(at) + 0.1
 	return true
 
 
 # Where others look for it. Down in a trench it is out of sight along the ground, until it shoots and its head shows.
 func seen_at() -> Vector3:
-	if position.y < -0.4 and gun_wait > -SHOWS:
-		return position + Vector3(0.0, 0.35, 0.0)
+	for rules: Rules in Simulated.find_all(Rules):
+		if gun_wait > -SHOWS and rules.dip(position) < -0.4:
+			return position + Vector3(0.0, 0.35, 0.0)
 	return position
 
 
@@ -263,7 +329,7 @@ func try_hold_shot(delta: float) -> void:
 
 
 func try_shot(at: Vector3, reach: float, delta: float) -> void:
-	if flat(at) > reach or not sees(at):
+	if rounds <= 0 or flat(at) > reach or not sees(at):
 		wind = 0.0
 		return
 	wind += delta
@@ -307,6 +373,12 @@ func walk_to(at: Vector3, delta: float) -> void:
 	var speed := Rules.SOLDIER_SPEED
 	for rules: Rules in Simulated.find_all(Rules):
 		dest = rules.way(position, at, 0.4)
+		over = rules.crossing(position, dest, over, 0.4)
+		if over != Vector3.ZERO:
+			dest = over
+		rest = rules.rested(rest, position, at, delta)
+		if rules.stuck(rest):
+			dest = rules.way(position, rules.aside(rest, at), 0.4)
 		speed = rules.pace(speed, position)
 	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
 	if to.length() > 0.4:
@@ -321,23 +393,16 @@ func walk_to(at: Vector3, delta: float) -> void:
 
 
 func step_body(delta: float) -> void:
-	if not is_on_floor():
-		velocity += get_gravity() * delta
+	velocity.y = 0.0
 	for rules: Rules in Simulated.find_all(Rules):
 		position = rules.dry_spot(position)
 		velocity = rules.dry_velocity(position, velocity, delta)
-		# In a trench the table's top does not hold it up.
-		if minf(rules.floor_y(position), rules.floor_y(position + velocity * delta)) < 0.0:
-			set_collision_mask_value(4, false)
-		else:
-			set_collision_mask_value(4, true)
+	var was := position
 	move_and_slide()
 	for rules: Rules in Simulated.find_all(Rules):
-		position = rules.on_table(position)
-		var low := rules.floor_y(position)
-		if low < 0.0 or position.y < 0.0:
-			position.y = low
-			velocity.y = 0.0
+		position = rules.on_table(rules.off_rails(was, rules.off_pipes(was, position, 0.4), 0.22))
+		# The ground has no body. Nothing leaves it, so its height is all there is to it.
+		position.y = rules.floor_y(position)
 
 
 # The first thing on the crosshair's line stops the shot: an enemy is hurt, anything else is cover.
@@ -346,14 +411,21 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 	var space := Simulated.rewind_3d()
 	if space == null:
 		return
+	rounds -= 1
 	var from := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var to := from + facing * Quaternion(Vector3.RIGHT, pitch) * Vector3(0.0, 0.0, -Rules.GUN_RANGE)
-	var query := PhysicsRayQueryParameters3D.create(from, to, 11)
+	var query := PhysicsRayQueryParameters3D.create(from, to, 3)
 	query.exclude = [self]
 	var hit := space.intersect_ray(query)
 	var met := Hit.NOTHING
 	if not hit.is_empty():
 		to = hit.position
+	# Neither has the ground.
+	var dug := 2.0
+	for rules: Rules in Simulated.find_all(Rules):
+		dug = rules.ground_hit(from, to)
+	if dug <= 1.0:
+		to = from.lerp(to, dug)
 	# A pipe has no body, because it lies at any angle.
 	var pipe: Pipe = null
 	var nearest := 1.0
@@ -366,6 +438,8 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 		to = from.lerp(to, nearest)
 		pipe.hurt(Rules.GUN_DAMAGE)
 		met = Hit.COVER if pipe.slot == team_slot else Hit.HURT
+	elif dug <= 1.0:
+		met = Hit.COVER
 	elif not hit.is_empty():
 		met = Hit.COVER
 		var foe: Soldier = null

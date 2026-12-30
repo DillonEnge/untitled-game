@@ -13,6 +13,7 @@ const REACH := 34.0
 const RISE := 6.0
 
 var _roll := 0.0
+var _layer := 0
 
 
 func _ready() -> void:
@@ -51,6 +52,12 @@ func _process(delta: float) -> void:
 	var turn := Quaternion(Vector3.UP, collar.direction_to(joint))
 	($Neck as Node3D).global_transform = Transform3D(Basis(turn) * Basis.from_scale(Vector3(1.0, collar.distance_to(joint), 1.0)), collar)
 	# At the table your camera is inside your own head. It appears once the camera has flown clear of it.
+	# Under the table your own legs would stand between the water and what it mirrors.
+	var layer := MirrorView.HIDDEN_HALL if _is_mine(head) else SkyView.HALL_LAYER
+	if _layer != layer:
+		_layer = layer
+		for mesh: MeshInstance3D in head.get_node("Body/Model").find_children("*", "MeshInstance3D", true, false):
+			mesh.layers = layer
 	visible = not _is_mine(head) or get_viewport().get_camera_3d().global_position.distance_to(global_position) > CLEAR
 
 

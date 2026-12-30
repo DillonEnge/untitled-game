@@ -14,15 +14,9 @@ const SPLASH_NEAR := 22.0
 
 # How many steps each pixel takes through the air, for each detail in the menu.
 const STEPS: Array[int] = [24, 12, 8]
-# Below this many frames a second for SLOW_SEC, the detail drops by itself until the game closes.
-const SLOW := 45.0
-const SLOW_SEC := 4
 
 # The small map's picture of the same air, one pixel a cell.
 static var cover: ImageTexture
-
-# How far the detail has dropped below the one chosen in the menu.
-static var dropped := 0
 
 var _old: ImageTexture
 var _new: ImageTexture
@@ -34,10 +28,6 @@ var _close: Array[MultiMeshInstance3D] = []
 var _label: Label
 var _seen := -1.0
 var _blend := 1.0
-var _time := 0.0
-var _frames := 0
-var _worst := 0.0
-var _slow := 0
 
 
 func _ready() -> void:
@@ -55,6 +45,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	(_label.get_parent() as CanvasLayer).visible = Prefs.fps
+	_label.text = "%d frames a second, slowest %d ms" % [Prefs.rate, Prefs.worst]
 	if _mat == null:
 		_setup()
 	for air: Air in Simulated.find_all(Air):
@@ -80,7 +71,7 @@ func _process(delta: float) -> void:
 		_seen = air.wait
 		_blend = minf(1.0, _blend + delta / Air.STEP)
 		_mat.set_shader_parameter("blend", _blend)
-		_mat.set_shader_parameter("steps", STEPS[detail()])
+		_mat.set_shader_parameter("steps", STEPS[int(Prefs.now("clouds"))])
 		_mat.set_shader_parameter("lamp", air.lamp() if air.lamp().y > 0.0 else Vector3(90.0, 300.0, 160.0))
 		var day := smoothstep(0.0, SkyView.FULL, air.lamp().y)
 		_mat.set_shader_parameter("day", day)
@@ -97,7 +88,6 @@ func _process(delta: float) -> void:
 			wet.set_shader_parameter("swirls", swirls)
 		for close in _close:
 			close.visible = get_viewport().get_camera_3d().global_position.y < Rules.GLASS_H
-	_measure(delta)
 
 
 func _setup() -> void:
@@ -128,6 +118,7 @@ func _setup() -> void:
 	ring.size = Vector2.ONE
 	_close.append(_shower(ring, SPLASHES, "res://battlefield/splash.gdshader", SPLASH_NEAR))
 	(get_node("../WarView") as WarView)._mud.set_shader_parameter("air_new", _new)
+	(get_node("../SkyView") as SkyView)._water.set_shader_parameter("air_new", _new)
 
 
 # The shader puts every one of them in its place, so they all start in the middle.
@@ -142,12 +133,14 @@ func _shower(what: Mesh, count: int, shader: String, around: float) -> MultiMesh
 	wet.shader = load(shader)
 	wet.set_shader_parameter("air_new", _new)
 	wet.set_shader_parameter("around", around)
+	wet.set_shader_parameter("hill_map", WarView.hill_map)
 	_wet.append(wet)
 	var rain := MultiMeshInstance3D.new()
 	rain.multimesh = many
 	rain.material_override = wet
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rain.top_level = true
+	rain.layers = MirrorView.HIDDEN
 	rain.custom_aabb = AABB(Vector3(-Rules.TABLE_HX, 0.0, -Rules.TABLE_HZ), Vector3(Rules.TABLE_HX * 2.0, Rules.GLASS_H, Rules.TABLE_HZ * 2.0))
 	add_child(rain)
 	return rain
@@ -202,27 +195,3 @@ func _mark(air: Air) -> Image:
 		if air.pour[i] > 0.015:
 			marks.fill_rect(Rect2i(i % Air.COLS, i / Air.COLS, 1, 1).grow(3).intersection(Rect2i(0, 0, Air.COLS, Air.ROWS)), Color.WHITE)
 	return marks
-
-
-static func detail() -> int:
-	return mini(Prefs.clouds + dropped, STEPS.size() - 1)
-
-
-func _measure(delta: float) -> void:
-	# A tab in the background stops drawing. That is not a slow machine.
-	if delta > 0.5:
-		return
-	_time += delta
-	_frames += 1
-	_worst = maxf(_worst, delta)
-	if _time < 1.0:
-		return
-	var rate := _frames / _time
-	_label.text = "%d frames a second, slowest %d ms" % [roundi(rate), roundi(_worst * 1000.0)]
-	_slow = _slow + 1 if rate < SLOW else 0
-	if _slow >= SLOW_SEC and detail() < STEPS.size() - 1:
-		dropped += 1
-		_slow = 0
-	_time = 0.0
-	_frames = 0
-	_worst = 0.0

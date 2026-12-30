@@ -1,9 +1,9 @@
 class_name Trench
 extends SimulatedAnimatableBody3D
 
-# A trench units on foot go down into. Its body only keeps vehicles out. Nothing is dug until workers finish it. Starting trenches spawn finished.
+# A trench units on foot go down into. Its body only keeps vehicles out. Nothing is dug until workers finish it.
 # Several laid end to end, or across each other, make one: Rules.floor_y takes the deepest, and trench.gdshader opens the walls between them.
-# slot -1 is a neutral trench placed at the start.
+# Its place is on the table, at height 0, whatever the hills do: trench.gdshader lifts the model onto the ground.
 var slot := -1
 var metal := 0
 # Planned trenches are dug in this order. find_all() keeps none.
@@ -33,7 +33,7 @@ func add_metal(amount: int) -> void:
 
 # A spot on the table seen from this trench: x along it, z across it.
 func local(at: Vector3) -> Vector3:
-	return Rules.into(at - position, facing)
+	return Rules.into(Vector3(at.x - position.x, 0.0, at.z - position.z), facing)
 
 
 # The nearest spot on its middle line, no farther out than where its floor ends.

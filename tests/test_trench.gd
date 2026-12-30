@@ -7,9 +7,7 @@ func _run() -> void:
 	if not await _boot():
 		return
 	await _dismiss_workers()
-	_check(Simulated.find_all(Trench).size() == 4, "a match starts with four trenches")
-	for trench: Trench in Simulated.find_all(Trench):
-		_check(trench.built() and trench.slot == -1, "a starting trench is finished and neutral")
+	_check(Simulated.find_all(Trench).is_empty(), "a match starts without trenches")
 	var side := 1.0 if me.slot == 0 else -1.0
 	Simulated.send_command(director.debug_clear_trees, [Vector3(56.0 * side, 0.0, 0.0), 30.0])
 	await _ticks(4)
@@ -37,7 +35,7 @@ func _run() -> void:
 		await _ticks(15)
 		crossed += 1
 	_check(is_instance_valid(soldier) and soldier.position.z < plan.position.z - 2.0, "a soldier walks through an unfinished trench")
-	Simulated.send_command(director.debug_store, [me.slot, 1, 1])
+	Simulated.send_command(director.debug_store, [me.slot, 1, Rules.CAN])
 	Simulated.send_command(director.debug_order, [me.slot, "W"])
 	var born := 0
 	while Simulated.find_all(Worker).is_empty() and born < 40:
@@ -58,7 +56,7 @@ func _run() -> void:
 	if not is_instance_valid(plan) or not plan.built():
 		quit(1)
 		return
-	_check(Simulated.find_all(Trench).size() == 5, "the finished trench stays with the starting four")
+	_check(Simulated.find_all(Trench).size() == 1, "the finished trench stays")
 	Simulated.send_command(director.debug_teleport, [soldier, plan.position + Vector3(0.0, 0.05, 4.0)])
 	await _ticks(6)
 	var beyond := plan.position + Vector3(0.0, 0.0, -4.0)

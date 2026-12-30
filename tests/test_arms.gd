@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 
-# More metal on each bank, trenches that hide, and an MLRS the dome can shoot down.
+# More metal on each bank, a trench that hides, and an MLRS the dome can shoot down.
 
 
 func _run() -> void:
@@ -26,7 +26,6 @@ func _run() -> void:
 				far_left = deposit.remaining
 	_check(bank_metal > Rules.BRIDGE_COST, "each bank holds more than one bridge of metal")
 	_check(far_d <= near_d or far_left > near_left, "a deposit farther from base holds more metal")
-	_check(Simulated.find_all(Trench).size() == 4, "four trenches stand on the table")
 	_check(Simulated.find_all(Mlrs).is_empty(), "no MLRS stands until one is planned")
 
 	var soldier: Soldier = null
@@ -34,6 +33,10 @@ func _run() -> void:
 		if s.team_slot == me.slot:
 			soldier = s
 			break
+	var line := Vector3(110.0 if me.slot == 0 else -110.0, 0.0, -60.0)
+	Simulated.send_command(director.debug_clear_trees, [line, 25.0])
+	Simulated.send_command(director.debug_dig, [me.slot, line, line])
+	await _ticks(6)
 	var trench: Trench = Simulated.find_all(Trench)[0]
 	var beside := trench.position + Vector3(7.0, 0.05, 0.0)
 	await _possess(soldier)
@@ -56,7 +59,7 @@ func _run() -> void:
 	var building: Building = Simulated.find_all(Building)[0]
 	var before := Simulated.find_all(Building).size()
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
-	Simulated.send_command(director.debug_store, [me.slot, 4 * Rules.SALVO_METAL, 0])
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ARMS_CAP])
 	await _ticks(6)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, building.position])
 	await _until_clear()
@@ -92,8 +95,23 @@ func _run() -> void:
 	var glass := heart.glass_hp
 	await _reload(me.slot)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, dome.position])
-	await _until_clear()
-	_check(dome.ammo == ammo - 1 and dome.intercepts >= 1, "the dome shoots an MLRS rocket down")
+	var sent := 0
+	var high := 0.0
+	var apart := 1000.0
+	var deadline := Time.get_ticks_msec() + 15000
+	await _ticks(4)
+	while Simulated.find_all(Rocket).size() > 0 and Time.get_ticks_msec() < deadline:
+		sent = maxi(sent, Simulated.find_all(Interceptor).size())
+		for shot: Interceptor in Simulated.find_all(Interceptor):
+			for rocket: Rocket in Simulated.find_all(Rocket):
+				apart = shot.position.distance_to(rocket.position)
+				high = rocket.position.y
+		await process_frame
+	await _ticks(4)
+	_check(sent == 1 and Simulated.find_all(Interceptor).is_empty(), "the dome sends one interceptor at one rocket")
+	_check(dome.ammo == ammo - 1 and dome.intercepts == 1, "the dome shoots an MLRS rocket down")
+	_check(apart < 8.0 and high > 5.0, "they meet in the air (%.1f m apart in the last picture, %.1f m up)" % [apart, high])
+	_check(int(Fx.live.played.get("airburst", 0)) == 1, "and explode there")
 	_check(heart.hp == hp and heart.glass_hp == glass, "an intercepted rocket does not reach the heart")
 	_finish("ARMS")
 

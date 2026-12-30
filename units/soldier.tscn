@@ -12,7 +12,7 @@ height = 1.48
 
 [node name="Soldier" type="CharacterBody3D"]
 script = ExtResource("1")
-collision_mask = 9
+collision_mask = 17
 _tracer = ExtResource("6")
 rewind = true
 
