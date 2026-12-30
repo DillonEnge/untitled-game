@@ -56,6 +56,9 @@ func _run() -> void:
 		if unit.team_slot == me.slot:
 			soldier = unit
 			break
+	# Fog would keep the player out.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	await _ticks(4)
 	_point_at(soldier.global_position)
 	await _press(KEY_E)
 	await _land()
@@ -67,6 +70,7 @@ func _run() -> void:
 	var stand := pipe.near_point(Vector3(40.0 if me.slot == 0 else -40.0, 0.05, pipe.position.z + 3.0))
 	stand += Vector3(0.0, 0.05, 3.0)
 	await _teleport(soldier, stand)
+	await _until(func() -> bool: return pipe.oil > 10, 20.0)
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
 	_mouse(true)
 	var hurt := 0
@@ -78,6 +82,9 @@ func _run() -> void:
 	_check(is_instance_valid(pipe) and not pipe.flowing(), "a damaged pipe stops flowing")
 	await _ticks(4)
 	_check(look._burst.visible, "a damaged pipe shows where it is torn")
+	var torn := pipe.tear()
+	var gap := torn - look._burst.global_position
+	_check(Vector2(gap.x, gap.z).length() < Rules.PIPE_PIECE * 0.6, "the leak is where a worker is sent to")
 	# With nobody left to repair it, the pipe has to stay dry.
 	await _dismiss_workers()
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
@@ -107,7 +114,9 @@ func _run() -> void:
 	await _press(KEY_Q)
 	await _land_table()
 	_check(me.mode == Commander.Mode.TABLE, "the player is back at the table")
-	await _put_to_build("P")
+	orders._assign([_own_worker()], pipe, pipe.position)
+	_check((orders.flashes[-1].at as Vector3).distance_to(pipe.tear()) < 1.0, "the order to patch it shows at the leak")
+	await _ticks(4)
 	var patched := 0
 	while is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP and patched < 240:
 		await _ticks(60)

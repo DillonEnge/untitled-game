@@ -36,13 +36,26 @@ floor = box(5260, 3300, 40, at=(0, 0, -502)) | add([box(260 * (4 - i), 2700, 80,
 # Light panels in the ceiling, and the lamp on the arbiter's desk.
 light = union([box(1500, 90, 16, at=(0, y, 1490)) for y in [-420, 0, 420]] + [box(90, 1900, 16, at=(x, 0, 1490)) for x in [-1700, 1700]])
 
-# A banner in each player's color on both sides of the backdrop behind them. Slot 0 stands at +Y.
-_banner = extrude2d([(-95, 590), (95, 590), (95, 10), (0, -70), (-95, 10)], -6, 6, plane="xz")
-blue = union([_banner | move(x, 945, 0) for x in [-780, 780]]) | add(box(2, 44, 28, at=(296, 163, 62)))
-red = union([_banner | move(x, -945, 0) for x in [-780, 780]]) | add(box(2, 44, 28, at=(296, -163, 62)))
+# A banner in each player's color on both sides of the backdrop behind them, and that player's flag on the table. Slot 0 stands at +Y.
+# All of it is cloth. A banner hangs from a rod, in folds that open towards its loose end.
+def _fold(x, d) = (3 + 13 * d) * sin(x * 0.075 + 0.5 * d) + 3 * d * sin(x * 0.17 + 2)
+def _hang(x, d) = 590 - d * (650 - 0.72 * abs(x))
+_drop = [0, 0.12, 0.28, 0.46, 0.64, 0.82, 0.96]
+_across = [-95 + 9.5 * i for i in range(21)]
+_banner = sheet([[(x * (1 - 0.07 * d), _fold(x, d), _hang(x, d)) for x in _across] for d in _drop], t=2.5)
+_hem = sheet([[(x * (1 - 0.07 * d), _fold(x, d), _hang(x, d)) for x in _across] for d in [0.96, 1.0]], t=4)
+# The flag is tied to its pole at both corners. Its free end sinks and gathers.
+_u = [i / 14 for i in range(15)]
+def _wave(u, v) = 4.6 * u * sin(u * 10.5 + 1.1 * v) + 1.6 * u * sin(u * 21 + 2.5 * v)
+def _flag(side) = sheet([[(296 + _wave(u, v), side * (142 + 43 * u - 9 * u * u - 7 * u * v), 74 - 30 * v - 17 * u * u - 3 * u * v + 2.5 * u * v * v) for u in _u] for v in [0, 0.2, 0.4, 0.6, 0.8, 1]], t=0.5)
+blue = union([_banner | move(x, 940, 0) for x in [-780, 780]]) | add(_flag(1))
+red = union([_banner | rot(0, 0, 180) | move(x, -940, 0) for x in [-780, 780]]) | add(_flag(-1))
+_rod = cyl(5, 226, segs=8, axis=x, at=(0, 0, 593)) | add(sphere(11, segs=8, at=(-116, 0, 593))) | add(sphere(11, segs=8, at=(116, 0, 593)))
+_rods = union([_rod | add(_hem) | move(x, 940, 0) for x in [-780, 780]]) | add(union([_rod | add(_hem) | rot(0, 0, 180) | move(x, -940, 0) for x in [-780, 780]]))
+_pole = cyl(1.0, 78, segs=8, at=(296, -141, 38)) | add(sphere(2.6, segs=8, at=(296, -141, 78))) | add(cyl(9, 2.4, segs=14, at=(296, -141, 0.2))) | add(cone(5, 1.4, 5, segs=10, at=(296, -141, 3.4)))
+gold = _rods | add(_pole) | add(_pole | mirror(y))
 
-# On the table: a score sheet, a glass of water and a small flag's pole for each player.
+# On the table: a score sheet and a glass of water for each player.
 _side = box(34, 24, 0.8, at=(-236, -162, -0.7)) | add(cyl(1.4, 26, segs=6, axis=x, at=(-206, -162, 0.2)))
-_pole = cyl(1.2, 78, segs=6, at=(296, -141, 38)) | add(cyl(8, 3, segs=10, at=(296, -141, 0.2)))
-paper = _side | add(_side | rot(0, 0, 180)) | add(_pole) | add(_pole | mirror(y))
+paper = _side | add(_side | rot(0, 0, 180))
 water = cyl(9, 26, segs=8, at=(206, -164, 12)) | add(cyl(9, 26, segs=8, at=(-206, 164, 12)))

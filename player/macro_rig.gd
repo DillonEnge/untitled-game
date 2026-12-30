@@ -15,11 +15,14 @@ const AIM_FOV := 25.0
 const TURN_SPEED := 0.9
 # Rest slightly toward your own base.
 const REST := 0.12
-# Where the flight into a soldier has finished turning toward it, and where it starts turning to the soldier's own view.
-const FLIGHT_TURNED := 0.45
-const FLIGHT_LEVELS := 0.5
+# On the way into a unit and back the camera does not travel. It closes in on the goal, jumps halfway, and opens up again.
+# signal_view.gd hides the jump. This many meters around the goal are in view just before it.
+const CLOSE_UP := 7.0
+# The angle right after the jump, in degrees.
+const WAKE_FOV := 112.0
 # How many frames each view of _warm_up() stays. The lights and the haze follow the camera one frame late.
-const WARM_FRAMES := 2
+# A few more paints come into view with each of them, so that the bar keeps moving.
+const WARM_FRAMES := 6
 
 var _turn := REST
 var _tilt := 0.0
@@ -48,8 +51,14 @@ var _held := false
 # The humvee being driven and its last heading, so the view turns with it.
 var _ride: Humvee
 var _ride_yaw := 0.0
+# The arms, the rifle and the cab. fx.gd tells it of shots, and the crosshair reads it.
+var hands: Node3D = preload("res://player/hands_view.gd").new()
+# The eyes follow a step up or down a little late.
+var _eye_y := 0.0
 # Hides the views of _warm_up(). Gone once they are drawn.
 var _cover: CanvasLayer
+# How much of _warm_up() is done.
+var _done: ProgressBar
 var _warmed := 0
 # Holds one small box for each paint that is first seen in the middle of a match.
 var _paints: Node3D
@@ -61,6 +70,7 @@ func _ready() -> void:
 	_cam = Camera3D.new()
 	_cam.current = true
 	add_child(_cam)
+	add_child(hands)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if DisplayServer.get_name() != "headless":
 		_cover = CanvasLayer.new()
@@ -68,6 +78,8 @@ func _ready() -> void:
 		var sheet := ColorRect.new()
 		sheet.color = Color(0.03, 0.03, 0.04)
 		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# A drawn line has a shader of its own, and the sight on foot would be the first. This one does not show.
+		sheet.draw.connect(func() -> void: sheet.draw_line(Vector2.ZERO, Vector2(9.0, 9.0), sheet.color, 2.0))
 		_cover.add_child(sheet)
 		var line := Label.new()
 		line.text = "Setting up the table"
@@ -75,6 +87,18 @@ func _ready() -> void:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sheet.add_child(line)
+		sheet.theme = Ui.theme()
+		_done = ProgressBar.new()
+		_done.show_percentage = false
+		_done.max_value = 1.0
+		_done.step = 0.0
+		_done.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 4, 0, 0, Color.TRANSPARENT))
+		_done.set_anchors_preset(Control.PRESET_CENTER)
+		_done.offset_left = -160.0
+		_done.offset_right = 160.0
+		_done.offset_top = 26.0
+		_done.offset_bottom = 36.0
+		sheet.add_child(_done)
 		add_child(_cover)
 	_touch = get_parent().get_node_or_null("TouchPad") as CanvasLayer
 	if _touch:
@@ -191,7 +215,7 @@ func _process(delta: float) -> void:
 		Commander.Mode.TABLE, Commander.Mode.SPECTATING:
 			_place_macro(slot, delta)
 		Commander.Mode.POSSESSING:
-			_place_flight(commander)
+			_place_flight(commander, delta)
 		Commander.Mode.LEAVING:
 			_place_return(commander)
 		Commander.Mode.POSSESSED:
@@ -222,11 +246,9 @@ func _warm_up(slot: int) -> bool:
 		[middle + Vector3.UP * (Rules.GLASS_H + 5.0), seat],
 		[seat.lerp(middle, 0.4), seat],
 		[seat, Vector3.ZERO],
-		# The same for lightning, and for the moon, which are lights of another kind.
-		[middle + Vector3.UP * Rules.EYE_H, seat, "bolt"],
-		[seat, Vector3.ZERO, "bolt"],
+		# The same for the moon, which is a light of another kind.
+		[middle + Vector3.UP * Rules.EYE_H, seat, "moon"],
 		[seat, Vector3.ZERO, "moon"],
-		[seat, Vector3.ZERO, "moon bolt"],
 	]
 	if _paints == null:
 		_show_paints()
@@ -234,21 +256,27 @@ func _warm_up(slot: int) -> bool:
 	process_priority = 100
 	var step := _warmed / WARM_FRAMES
 	_warmed += 1
+	# The first views find the most to compile, so the bar runs ahead of the count to keep to the time it takes.
+	_done.value = pow(float(_warmed) / float(views.size() * WARM_FRAMES), 0.35)
 	if step >= views.size():
 		_cover.queue_free()
 		_cover = null
 		_paints.queue_free()
+		hands.call("enter", self)
+		hands.call("enter", null)
 		process_priority = 0
 		return false
 	_cam.fov = Rules.SOLDIER_FOV
 	_cam.near = 0.05
 	_cam.look_at_from_position(views[step][0], views[step][1])
+	hands.call("warm", _cam, slot)
+	var batch := ceilf(float(_paints.get_child_count()) / float(WARM_FRAMES - 1))
+	for paint: Node3D in _paints.get_children():
+		paint.visible = paint.get_index() < batch * ((_warmed - 1) % WARM_FRAMES)
 	# In the views of the table they lie on it, where the moon and lightning reach them.
 	_paints.global_position = Vector3(0.0, 1.0, 0.0) if views[step][1] == Vector3.ZERO else _cam.global_transform * Vector3(0.0, 0.0, -4.0)
 	var lights: String = views[step][2] if views[step].size() > 2 else ""
-	if "bolt" in lights:
-		(get_node("../Storm").get("_light") as Light3D).visible = true
-	if "moon" in lights:
+	if lights == "moon":
 		(get_node("../SkyView").get("_spot") as Light3D).visible = false
 		(get_node("../SkyView").get("_light") as Light3D).visible = true
 	return true
@@ -270,17 +298,31 @@ func _show_paints() -> void:
 	lit.emission_enabled = true
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * 0.3
+	# The bodies of the players, plain and glowing. The haze does not reach them, and only the light of the hall does.
+	var body := BoardView.material()
+	body.disable_fog = true
+	var shining := body.duplicate() as StandardMaterial3D
+	shining.emission_enabled = true
 	# What the war leaves behind.
 	var war := get_node("../WarView")
-	for paint: Material in [WarView.lying(Color.WHITE), WarView.wall_paint(), SpillView.paint(), Debris.paint(), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "char"), war.call("_color", "tree"), plan, lit, storm.get("_ink"), storm.get("_haze"), placed.material_override, ring.material_override, Fx._glow(Color.WHITE), Fx._glow(Color(1.0, 1.0, 1.0, 0.5))]:
+	# Drawing many at once is a shader of its own, and each one takes a while to compile. So only what is drawn that way gets it.
+	var white := Fx._glow(Color.WHITE)
+	var burnt := war.call("_color", "char") as Material
+	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), body, shining, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
+	var many: Array[Material] = [WarView.lying(Color.WHITE), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "tree"), plan, lit, placed.material_override, burnt, white]
+	for paint in single:
 		_kept.append(paint)
 		var one := MeshInstance3D.new()
 		one.mesh = box
 		one.material_override = paint
 		one.position.x = _paints.get_child_count() * 0.12 - 1.0
+		if paint == body or paint == shining:
+			one.layers = SkyView.HALL_LAYER
 		_paints.add_child(one)
-		_paints.add_child(_many(box, paint, one.position + Vector3(0.0, 0.5, 0.0)))
-	# Flying bits are drawn many at once, which is a shader of its own.
+	for paint in many:
+		_kept.append(paint)
+		_paints.add_child(_many(box, paint, Vector3(_paints.get_child_count() * 0.12 - 2.6, 0.5, 0.0)))
+	# Flying bits.
 	var tinted := WarView.smoke_paint()
 	tinted.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	_kept.append(tinted)
@@ -313,6 +355,8 @@ func _change_view(next: Commander.Mode, commander: Commander) -> void:
 		# Step into the body facing the enemy base.
 		_yaw = PI * 0.5 if slot == 0 else -PI * 0.5
 		_pitch = -0.1
+	if next != Commander.Mode.POSSESSED:
+		hands.call("enter", null)
 	if hopped and commander != null and is_instance_valid(commander.possessed):
 		# The new soldier keeps its own facing, so the camera lands looking that way.
 		var forward := commander.possessed.quaternion * Vector3(0.0, 0.0, -1.0)
@@ -360,47 +404,78 @@ func _place_possessed(commander: Commander, delta: float) -> void:
 	# A dead soldier can be gone a frame before the mode says so. Hold the view until then.
 	if not is_instance_valid(commander.possessed):
 		return
-	var ride := commander.possessed.ride
-	if ride != null and is_instance_valid(ride):
-		# A look to the side stays to the side while the humvee turns. Getting in faces the view forward.
-		var heading := ride.global_rotation.y
-		_yaw = _yaw + angle_difference(_ride_yaw, heading) if ride == _ride else heading
-		_ride_yaw = heading
-	_ride = ride
 	_sight_fov = lerpf(_sight_fov, AIM_FOV if _zoom_held() else Rules.SOLDIER_FOV, 1.0 - exp(-delta * 18.0))
 	_cam.fov = _sight_fov
-	_cam.global_position = _eye(commander.possessed)
+	_place_inside(commander, delta)
+
+
+# The camera behind the eyes of the unit, with what they see of it.
+func _place_inside(commander: Commander, delta: float) -> void:
+	var body := commander.possessed
+	var ride := body.ride
 	var jolt := Vector2.ZERO
 	if Fx.live != null and Fx.live.shake > 0.0:
 		jolt = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * Fx.live.shake * 0.035 * Prefs.shake
-	_cam.rotation = Vector3(_pitch + jolt.x, _yaw + jolt.y, 0.0)
+	if ride != null and is_instance_valid(ride):
+		hands.call("enter", ride)
+		# A look to the side stays to the side while the humvee turns. Getting in faces the view forward.
+		var heading := ride.global_rotation.y
+		if ride != _ride:
+			_yaw = heading
+			_pitch = -0.06
+		else:
+			_yaw += angle_difference(_ride_yaw, heading)
+		_ride_yaw = heading
+		_ride = ride
+		var seat: Transform3D = hands.call("seat", ride, Prefs.shake, delta)
+		var look := Basis.from_euler(Vector3(_pitch + jolt.x + hands.punch, _yaw - heading + jolt.y, hands.roll))
+		_cam.global_transform = Transform3D(seat.basis * look, seat * (hands.shift as Vector3))
+		hands.call("show_cab", ride, seat, _move().x if ride.driver == body else 0.0, commander.slot, delta)
+		return
+	_ride = null
+	if hands.get("_unit") != body:
+		hands.call("enter", body)
+		_eye_y = body.global_position.y
+	_eye_y = lerpf(_eye_y, body.global_position.y, 1.0 - exp(-delta * 16.0))
+	_eye_y = clampf(_eye_y, body.global_position.y - 0.25, body.global_position.y + 0.25)
+	hands.call("glide", body, _yaw, _pitch, _zoom_held(), Prefs.shake, delta)
+	var turn := Basis.from_euler(Vector3(_pitch + jolt.x + hands.punch, _yaw + jolt.y, hands.roll))
+	_cam.global_transform = Transform3D(turn, Vector3(body.global_position.x, _eye_y + Rules.EYE_H, body.global_position.z))
+	hands.call("show_rifle", _cam, commander.slot)
 
 
-# The zoom into a soldier: turn toward it, fly at it, then level out into its own view.
+# Into a unit: the view locks on it and closes in, and behind the rush the camera is already in its head.
 # It ends exactly on _place_possessed(), so the last step is not a cut.
-func _place_flight(commander: Commander) -> void:
+func _place_flight(commander: Commander, delta: float) -> void:
 	if not is_instance_valid(commander.possessed):
 		return
 	var t := clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0)
-	var eye := _eye(commander.possessed)
-	var way := _from.direction_to(eye)
-	var turned := _ease(t / FLIGHT_TURNED)
-	var levelled := _ease((t - FLIGHT_LEVELS) / (1.0 - FLIGHT_LEVELS))
-	var yaw := lerp_angle(lerp_angle(_from_yaw, atan2(-way.x, -way.z), turned), _yaw, levelled)
-	var pitch := lerpf(lerpf(_from_pitch, asin(clampf(way.y, -1.0, 1.0)), turned), _pitch, levelled)
-	_cam.global_position = _from.lerp(eye, _ease(t))
-	_cam.rotation = Vector3(pitch, yaw, 0.0)
-	_cam.fov = lerpf(_from_fov, Rules.SOLDIER_FOV, _ease(t))
+	if t < 0.5:
+		_close_in(_eye(commander.possessed), t * 2.0)
+		return
+	_cam.fov = lerpf(WAKE_FOV, Rules.SOLDIER_FOV, 1.0 - pow(1.0 - (t - 0.5) * 2.0, 3.0))
+	_place_inside(commander, delta)
 
 
-# The zoom back out: fly from the soldier's eyes to the seat and settle on the table view.
+# Back out: a last look up at your own head, and then its eyes open on the table.
 func _place_return(commander: Commander) -> void:
-	var seat := FocusHead.seat(commander.slot)
-	var table := _table_view(commander.slot)
-	var eased := _ease(clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0))
-	_cam.global_position = _from.lerp(seat, eased)
-	_cam.rotation = Vector3(lerpf(_from_pitch, table.x, eased), lerp_angle(_from_yaw, table.y, eased), 0.0)
-	_cam.fov = lerpf(_from_fov, _fov, eased)
+	var t := clampf(commander.possess_time / Rules.POSSESS_SEC, 0.0, 1.0)
+	if t < 0.5:
+		_close_in(FocusHead.seat(commander.slot), t * 2.0)
+		return
+	_cam.global_position = FocusHead.seat(commander.slot)
+	_cam.rotation = _table_view(commander.slot)
+	_cam.fov = lerpf(_fov * 0.8, _fov, _ease((t - 0.5) * 2.0))
+
+
+func _close_in(goal: Vector3, part: float) -> void:
+	var way := _from.direction_to(goal)
+	var turned := _ease(part * 1.4)
+	var near := clampf(rad_to_deg(2.0 * atan(CLOSE_UP * 0.5 / maxf(_from.distance_to(goal), 1.0))), 1.5, _from_fov * 0.7)
+	_cam.global_position = _from
+	_cam.rotation = Vector3(lerpf(_from_pitch, asin(clampf(way.y, -1.0, 1.0)), turned), lerp_angle(_from_yaw, atan2(-way.x, -way.z), turned), 0.0)
+	# By parts and not by degrees, so it closes in at an even pace.
+	_cam.fov = _from_fov * pow(near / _from_fov, part * part)
 
 
 func _eye(soldier: Soldier) -> Vector3:
@@ -420,6 +495,11 @@ func _fill_input() -> void:
 	var inside := play and _mode == Commander.Mode.POSSESSED
 	_input.yaw = _yaw
 	_input.pitch = _pitch
+	if inside and _ride != null:
+		# The seat leans with the ground, so what is in the middle of the view is somewhere else.
+		var ahead := sight()
+		_input.yaw = atan2(-ahead.x, -ahead.z)
+		_input.pitch = asin(clampf(ahead.y, -1.0, 1.0))
 	_input.move = _move() if inside else Vector2.ZERO
 	_input.focus = pointer()
 	_input.hop = inside and (Input.is_physical_key_pressed(KEY_Q) or _touching("hop"))

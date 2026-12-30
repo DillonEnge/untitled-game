@@ -83,6 +83,9 @@ func _run() -> void:
 	_mouse(false)
 	await _ticks(4)
 	_check(int(fx.played.get("shot", 0)) >= 1 and int(fx.played.get("mark", 0)) >= 1, "a hit of your own shows a hit mark")
+	_check(int(fx.played.get("beat", 0)) >= 2, "the hearts are heard beating")
+	for running: Node3D in Simulated.find_all(Dome) + Simulated.find_all(Machine).filter(func(one: Machine) -> bool: return one.kind == 0):
+		_check(running.get_node_or_null("Running") != null, "the %s is heard running" % ("dome" if running is Dome else "forge"))
 	_check(int(fx.played.get("tracer", 0)) >= 1, "a round flies from the gun")
 	deadline = Time.get_ticks_msec() + 8000
 	while int(fx.played.get("hurt", 0)) == 0 and Time.get_ticks_msec() < deadline:

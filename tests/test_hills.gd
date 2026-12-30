@@ -40,6 +40,31 @@ func _run() -> void:
 			break
 	_check(hidden, "a hill hides what is behind it")
 
+	# Ramps lie on the ground under them, and go down into it all round.
+	for z: float in [-60.0, 60.0]:
+		for i in 2:
+			Simulated.send_command(director.debug_plant_pipe, [0 if z < 0.0 else 1, z])
+			await _ticks(6)
+	var gap := -9.0
+	var steep := 0.0
+	var ramps := 0
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		for i in pipe.ramps.size():
+			var bed := pipe.beds[i]
+			var lies := PipeView.lie(pipe.ramps[i], bed)
+			ramps += 1
+			steep = maxf(steep, absf(bed.z))
+			for turn in 32:
+				# The lowest edge of pipe_ramp.sculta.
+				var way := Vector2.from_angle(TAU * turn / 32.0)
+				way /= maxf(absf(way.x), absf(way.y))
+				var foot := lies * Vector3(way.x * 3.6, -3.0, way.y * 5.5)
+				gap = maxf(gap, foot.y - rules.ground(foot))
+	_check(ramps > 4 and steep > 0.1 and gap < 0.0, "%d ramps lie on slopes up to %.2f, their edges %.2f m or more in the ground" % [ramps, steep, -gap])
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		Simulated.send_command(director.debug_hurt_pipe, [pipe.slot, Rules.PIPE_HP])
+	await _ticks(6)
+
 	# A flight over the hills follows them, with the jet blowing backward.
 	var soldier := _own_soldier()
 	var side := 1.0 if me.slot == 0 else -1.0
@@ -109,6 +134,8 @@ func _run() -> void:
 		for depth in spill.depth:
 			deep = maxf(deep, depth)
 		_check(deep < 4.0, "the column has fallen, %.1f m deep at most" % deep)
+	await create_timer(1.5).timeout
+	_check(int(Fx.live.played.get("beat", 0)) > 0 and int(Fx.live.played.get("bare", 0)) > 0, "a heart sounds dull behind its glass, and clear without it")
 	var body := heart.get_meta("body") as HeartBody
 	for i in 900:
 		body._fall(heart.position, 1.0 / 60.0)

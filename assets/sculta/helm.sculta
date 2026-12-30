@@ -1,0 +1,15 @@
+# A steering wheel and the arms on it, around the middle of the wheel. It faces the driver, along -Y. Z-up meters.
+# player/hands_view.gd turns and tilts it.
+_spoke = box(0.36, 0.018, 0.035)
+_hub = cyl(0.045, 0.04, segs=10, axis=y)
+helm = torus(0.19, 0.016, segs=20) | rot(90, 0, 0) | add(_spoke) | add(box(0.03, 0.018, 0.18, at=(0, 0, -0.095))) | add(_hub)
+_arm = tube([(0.3, -0.46, -0.3), (0.29, -0.2, -0.13), (0.215, -0.045, -0.01)], r=0.024)
+_piston = tube([(0.32, -0.44, -0.33), (0.3, -0.18, -0.165)], r=0.01)
+steel = _arm | add(_arm | mirror(x)) | add(_piston) | add(_piston | mirror(x))
+_joint = sphere(0.036, segs=8) | move(0.29, -0.2, -0.13) | add(sphere(0.032, segs=8) | move(0.215, -0.045, -0.01))
+_finger = [box(0.05, 0.05, 0.017) | rot(0, 12 * (i - 1), 0) | move(0.192, 0, 0.026 * (i - 1)) for i in range(3)]
+_thumb = box(0.018, 0.02, 0.055) | rot(0, 25, 0) | move(0.165, -0.022, 0.03)
+_hand = _joint | add(union(_finger)) | add(_thumb)
+dark = _hand | add(_hand | mirror(x))
+_cuff = cyl(0.046, 0.15, segs=8, axis=y) | rot(33, 0, 2) | move(0.295, -0.33, -0.215)
+arms = _cuff | add(_cuff | mirror(x))

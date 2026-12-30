@@ -139,18 +139,23 @@ func _lay(torn: bool) -> void:
 	laid = count * _pipe.metal / Rules.PIPE_COST
 	var middle := count / 2
 	var over: Array[int] = []
+	var lies: Array[Transform3D] = []
 	for i in count:
-		if _pipe.ramps.any(func(ramp: Vector3) -> bool: return Vector2(pieces[i].origin.x - ramp.x, pieces[i].origin.z - ramp.z).length() < 1.0):
-			over.append(i)
+		for j in _pipe.ramps.size():
+			var ramp := _pipe.ramps[j]
+			if Vector2(pieces[i].origin.x - ramp.x, pieces[i].origin.z - ramp.z).length() < 1.0:
+				over.append(i)
+				lies.append(lie(ramp, _pipe.beds[j]))
+				break
 	# A ramp would hide the tear.
 	if middle in over:
 		middle += 1
 	var open := over.filter(func(i: int) -> bool: return i < laid).size()
 	for i in over.size():
 		for many: MultiMesh in _ramps[0]:
-			many.set_instance_transform(i, pieces[over[i]].orthonormalized())
+			many.set_instance_transform(i, lies[i])
 		for many: MultiMesh in _ramps[1]:
-			many.set_instance_transform(over.size() - 1 - i, pieces[over[i]].orthonormalized())
+			many.set_instance_transform(over.size() - 1 - i, lies[i])
 	_burst.transform = pieces[middle]
 	var gone := line[0].distance_to(line[1])
 	for i in count:
@@ -187,6 +192,14 @@ func _lay(torn: bool) -> void:
 		_pumps[i].visible = (_pipe.metal > 0) == (i == 0)
 		_taps[i].transform = Transform3D(facing, WarView.on_ground(line[last]))
 		_taps[i].visible = _pipe.built() == (i == 0)
+
+
+# A ramp lies flat on the ground under all of it, and not only along the pipe.
+static func lie(ramp: Vector3, bed: Vector3) -> Transform3D:
+	var along := Vector3(cos(ramp.y), bed.y, sin(ramp.y)).normalized()
+	var across := Vector3(-sin(ramp.y), bed.z, cos(ramp.y))
+	var up := across.cross(along).normalized()
+	return Transform3D(Basis(along, up, along.cross(up)), Vector3(ramp.x, bed.x, ramp.z))
 
 
 # The lengths of one leg of a pipe, laid over the hills. Each stretches a little to fit.

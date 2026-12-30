@@ -56,7 +56,7 @@ func _run() -> void:
 	_check(lowest < -0.75, "a soldier walks down into a trench")
 	_check(absf(soldier.position.y) < 0.05, "and climbs out of it")
 
-	var building: Building = Simulated.find_all(Building)[0]
+	var building := _farthest(Simulated.find_all(Building), me.slot) as Building
 	var before := Simulated.find_all(Building).size()
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
 	Simulated.send_command(director.debug_arm, [me.slot, Rules.ARMS_CAP])
@@ -65,7 +65,7 @@ func _run() -> void:
 	await _until_clear()
 	_check(Simulated.find_all(Building).size() == before - 1, "an MLRS rocket knocks a building down")
 
-	var tree: BoardTree = Simulated.find_all(BoardTree)[0]
+	var tree := _farthest(Simulated.find_all(BoardTree), me.slot) as BoardTree
 	var trees_before := Simulated.find_all(BoardTree).size()
 	await _reload(me.slot)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, tree.position])
@@ -114,6 +114,19 @@ func _run() -> void:
 	_check(int(Fx.live.played.get("airburst", 0)) == 1, "and explode there")
 	_check(heart.hp == hp and heart.glass_hp == glass, "an intercepted rocket does not reach the heart")
 	_finish("ARMS")
+
+
+# The one farthest from the enemy dome, which would shoot down a rocket that comes near it.
+func _farthest(things: Array, slot: int) -> Node3D:
+	var enemy: Dome = null
+	for dome: Dome in Simulated.find_all(Dome):
+		if dome.slot != slot:
+			enemy = dome
+	var best: Node3D = things[0]
+	for thing: Node3D in things:
+		if thing.position.distance_to(enemy.position) > best.position.distance_to(enemy.position):
+			best = thing
+	return best
 
 
 func _until_clear() -> void:

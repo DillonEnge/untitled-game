@@ -1,0 +1,13 @@
+# A box of arms: planks with iron bands, rope handles, and two rockets showing through the slats of the lid. The part arms_box has the color of its side. Z-up meters.
+_body = box(1.5, 0.95, 0.62, at=(0, 0, 0.35)) | cut(box(1.34, 0.79, 0.6, at=(0, 0, 0.46)))
+_slats = [box(1.5, 0.17, 0.05, at=(0, y, 0.68)) for y in (-0.39, 0, 0.39)]
+plank = _body | add(union(_slats))
+_band = box(0.1, 1.0, 0.72, at=(0.5, 0, 0.36)) | cut(box(0.2, 0.9, 0.62, at=(0.5, 0, 0.36)))
+_foot = box(0.14, 1.0, 0.06, at=(0.5, 0, 0.03))
+iron = _band | add(_band | mirror(x)) | add(_foot) | add(_foot | mirror(x))
+_shell = cyl(0.09, 0.95, segs=8, axis=x, at=(-0.08, 0.2, 0.56)) | add(cyl(0.09, 0.95, segs=8, axis=x, at=(-0.08, -0.2, 0.56)))
+steel = _shell
+_tip = extrude2d([(0.4, -0.08), (0.62, 0), (0.4, 0.08)], 0.5, 0.62, plane="xy")
+fire = (_tip | move(0, 0.2, 0)) | add(_tip | move(0, -0.2, 0))
+_plate = box(0.42, 0.03, 0.26, at=(0, 0.49, 0.36))
+arms_box = _plate | add(_plate | mirror(y))

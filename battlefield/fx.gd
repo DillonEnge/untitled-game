@@ -11,11 +11,17 @@ const SOUNDS := {
 	"far": [preload("res://assets/sound/far1.wav"), preload("res://assets/sound/far2.wav"), preload("res://assets/sound/far3.wav"), preload("res://assets/sound/far4.wav")],
 	"thud": preload("res://assets/sound/thud.wav"),
 	"hit": preload("res://assets/sound/hit.wav"),
-	"clank": preload("res://assets/sound/clank.wav"),
-	"dirt": preload("res://assets/sound/dirt.wav"),
-	"launch": preload("res://assets/sound/launch.wav"),
+	# Recordings too, see cut_blasts.py. A round sounds by what it strikes, in the order of Soldier.On.
+	"clank": [preload("res://assets/sound/clank1.wav"), preload("res://assets/sound/clank2.wav")],
+	"dirt": [preload("res://assets/sound/dirt1.wav"), preload("res://assets/sound/dirt2.wav"), preload("res://assets/sound/dirt3.wav")],
+	"metal": [preload("res://assets/sound/metal1.wav"), preload("res://assets/sound/metal2.wav"), preload("res://assets/sound/metal3.wav"), preload("res://assets/sound/metal4.wav")],
+	"wood": [preload("res://assets/sound/wood1.wav"), preload("res://assets/sound/wood2.wav"), preload("res://assets/sound/wood3.wav")],
+	"stone": [preload("res://assets/sound/stone1.wav"), preload("res://assets/sound/stone2.wav"), preload("res://assets/sound/stone3.wav")],
+	"glass": [preload("res://assets/sound/glass1.wav"), preload("res://assets/sound/glass2.wav")],
+	"launch": [preload("res://assets/sound/launch1.wav"), preload("res://assets/sound/launch2.wav"), preload("res://assets/sound/launch3.wav"), preload("res://assets/sound/launch4.wav")],
 	"whistle": preload("res://assets/sound/whistle.wav"),
-	"boom": preload("res://assets/sound/boom.wav"),
+	"boom": [preload("res://assets/sound/boom1.wav"), preload("res://assets/sound/boom2.wav"), preload("res://assets/sound/boom3.wav")],
+	"farboom": [preload("res://assets/sound/farboom1.wav"), preload("res://assets/sound/farboom2.wav")],
 	"death": preload("res://assets/sound/death.wav"),
 	"hurt": preload("res://assets/sound/hurt.wav"),
 	"ping": preload("res://assets/sound/ping.wav"),
@@ -26,6 +32,11 @@ const SOUNDS := {
 	"dry": preload("res://assets/sound/dry.wav"),
 	"shatter": preload("res://assets/sound/shatter.wav"),
 	"splash": preload("res://assets/sound/splash.wav"),
+	"beat": [preload("res://assets/sound/beat1.wav"), preload("res://assets/sound/beat2.wav"), preload("res://assets/sound/beat3.wav")],
+	"bare": [preload("res://assets/sound/bare1.wav"), preload("res://assets/sound/bare2.wav"), preload("res://assets/sound/bare3.wav")],
+	"strike": [preload("res://assets/sound/strike1.wav"), preload("res://assets/sound/strike2.wav"), preload("res://assets/sound/strike3.wav")],
+	"fire": preload("res://assets/sound/fire.wav"),
+	"dome": preload("res://assets/sound/dome.wav"),
 }
 const HELMET := preload("res://assets/sculta/helmet.glb")
 # More short effects than this at once are left out.
@@ -36,7 +47,14 @@ const WHISTLE := 1.5
 const SHAKE_RANGE := 60.0
 # On foot a shot from this far off, in meters, has lost its crack, and its sound takes time to come.
 const FAR_SHOT := 45.0
+const FAR_BLAST := 110.0
+const STRUCK: Array[String] = ["dirt", "metal", "wood", "stone", "glass", "splash"]
+const DUST: Array[Color] = [Color(0.55, 0.52, 0.45), Color(1.0, 0.8, 0.45), Color(0.6, 0.45, 0.28), Color(0.62, 0.61, 0.58), Color(0.75, 0.9, 0.95), Color(0.2, 0.18, 0.2)]
 const SOUND_SPEED := 340.0
+# The end of the barrel in gun.sculta.
+const MUZZLE := Vector3(0.26, 0.89, -0.8)
+# The heart, the forge and the dome are at full strength this near, in meters. Ten times as far off they are 20 dB down.
+const REACH := 9.0
 const OLIVE := Color(0.29, 0.33, 0.18)
 
 # How hard the view shakes now, 0 to 1. MacroRig reads it.
@@ -63,11 +81,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	var hum := (SOUNDS["engine"] as AudioStreamWAV).duplicate() as AudioStreamWAV
-	hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	hum.loop_end = int(hum.get_length() * hum.mix_rate)
 	_engine = AudioStreamPlayer.new()
-	_engine.stream = hum
+	_engine.stream = endless(SOUNDS["engine"])
 	add_child(_engine)
 	var layer := CanvasLayer.new()
 	layer.layer = 0
@@ -112,6 +127,8 @@ func _process(delta: float) -> void:
 	_hum(me)
 	_show_landings()
 	_watch_heads(me)
+	for dome: Dome in Simulated.find_all(Dome):
+		run(dome, "dome", Vector3(0.0, 1.5, 0.0), -5.0)
 
 
 # ponytail: works around Cheetah 0.52.0. A web release leaves out the dev() commands, but is packed with the debug build's
@@ -222,18 +239,42 @@ static func _glow(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-# met is a Soldier.Hit. shooter is the player who fired, or 0 when the soldier fired on its own.
-func shot(from: Vector3, to: Vector3, met: int, shooter: int) -> void:
-	_bang(from)
-	_flash(from, 0.2, Color(1.0, 0.85, 0.4), 0.08)
+func _own(shooter: int) -> bool:
 	var me := _me()
-	var mine := shooter != 0 and me != null and me.owner_id == shooter
+	return shooter != 0 and me != null and me.owner_id == shooter
+
+
+# By path and by name: a test compiles this file before the autoload names exist.
+func _hands() -> Node:
+	return get_node("../MacroRig").get("hands")
+
+
+# Where the trail of a shot starts. The player who fired sees it leave the rifle in their hands, and anybody else the gun as it
+# is drawn, which tips with the jet of the soldier.
+func leaves(soldier: Node3D, muzzle: Vector3, shooter: int) -> Vector3:
+	if _own(shooter):
+		return _hands().call("muzzle", get_viewport().get_camera_3d())
+	var gun := soldier.get_node_or_null("Gun") as Node3D if is_instance_valid(soldier) else null
+	return gun.global_transform * MUZZLE if gun != null else muzzle
+
+
+# met is a Soldier.Hit. shooter is the player who fired, or 0 when the soldier fired on its own.
+func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
+	var mine := _own(shooter)
+	_bang(from, mine)
+	if mine:
+		_hands().call("fired")
+	else:
+		_flash(from, 0.2, Color(1.0, 0.85, 0.4), 0.08)
 	# The round has to get there first.
 	await get_tree().create_timer(from.distance_to(to) / Tracer.SPEED).timeout
+	if on == Soldier.On.DIRT and absf(Rules.bank(to)) < Rules.RIVER_HX:
+		on = Soldier.On.WET
+	if met == Soldier.Hit.COVER or met == Soldier.Hit.HURT:
+		play(STRUCK[on], to, -3.0)
 	match met:
 		Soldier.Hit.COVER:
-			play("dirt", to)
-			_burst(to, Color(0.55, 0.52, 0.45), 6, 2.0)
+			_burst(to, hot(DUST[on], 1.5) if on == Soldier.On.METAL else DUST[on], 6, 2.0)
 		Soldier.Hit.HURT:
 			_burst(to, Color(0.9, 0.3, 0.15), 10, 3.0)
 			if mine:
@@ -247,17 +288,35 @@ func shot(from: Vector3, to: Vector3, met: int, shooter: int) -> void:
 				_hit_mark("O", Color(1.0, 0.9, 0.4))
 
 
-func _bang(from: Vector3) -> void:
+func _bang(from: Vector3, mine: bool) -> void:
+	if mine:
+		# In your own hands it is the loudest thing there is.
+		_flat("shot", 0.0)
+		return
 	_count("shot")
 	var cam := get_viewport().get_camera_3d()
 	var far := from.distance_to(cam.global_position) if cam != null else 0.0
 	if cam != null and cam.global_position.y > Rules.GLASS_H:
 		# From the seat every shot is far off.
-		play("far", from, -5.0)
+		play("far", from, -13.0)
 		return
 	if far > 10.0:
 		await get_tree().create_timer(far / SOUND_SPEED).timeout
 	play("shot" if far < FAR_SHOT else "far", from, -2.0 if far < FAR_SHOT else 1.0, false)
+
+
+# Far off a blast is only its rumble, and comes later.
+func _blast(at: Vector3, db: float, counts := true) -> void:
+	if counts:
+		_count("boom")
+	var cam := get_viewport().get_camera_3d()
+	var far := at.distance_to(cam.global_position) if cam != null else 0.0
+	if cam != null and cam.global_position.y > Rules.GLASS_H:
+		play("farboom", at, db - 2.0, false)
+		return
+	if far > 10.0:
+		await get_tree().create_timer(far / SOUND_SPEED).timeout
+	play("boom" if far < FAR_BLAST else "farboom", at, db, false)
 
 
 # A heart lands on its plates.
@@ -276,7 +335,7 @@ func launch(at: Vector3) -> void:
 
 # On the ground it digs up dirt. In the air, or from a wreck, it only flashes.
 func boom(at: Vector3, ground: bool) -> void:
-	play("boom", at, 3.0)
+	_blast(at, 3.0)
 	if ground:
 		(get_node("../WarView") as WarView).crater(at)
 	_flash(at, Rules.ROCKET_RADIUS if ground else 2.5, Color(1.0, 0.6, 0.2, 0.7), 0.22)
@@ -315,7 +374,7 @@ func dry(at: Vector3) -> void:
 # The jet of a soldier or worker blows up, and its parts stay on the field.
 func death(at: Vector3, turn: Quaternion, slot: int, worker: bool, hatted: bool) -> void:
 	play("death", at)
-	play("boom", at, -7.0, false)
+	_blast(at, -7.0, false)
 	var middle := at + Vector3(0.0, 0.7, 0.0)
 	_flash(middle, 1.5, Color(1.0, 0.6, 0.2, 0.8), 0.2)
 	_burst(middle, hot(Color(1.0, 0.7, 0.3), 2.0), 20, 8.0)
@@ -348,7 +407,7 @@ func _tell(kind: int, mine: bool) -> void:
 	_notice_left = 1.8
 
 
-func play(what: String, at: Vector3, db := 0.0, counts := true) -> void:
+func play(what: String, at: Vector3, db := 0.0, counts := true, reach := 0.0) -> void:
 	if counts:
 		_count(what)
 	if get_child_count() > MOST or _volume() <= 0.0:
@@ -357,8 +416,14 @@ func play(what: String, at: Vector3, db := 0.0, counts := true) -> void:
 	player.stream = SOUNDS[what].pick_random() if SOUNDS[what] is Array else SOUNDS[what]
 	# From the seat over the table every fight is far off, so sound carries farther the higher the camera is.
 	var cam := get_viewport().get_camera_3d()
-	player.unit_size = 14.0 + (maxf(0.0, cam.global_position.y) if cam != null else 0.0)
+	# With a reach of its own a sound stays in its place, and is only faint from the seat.
+	player.unit_size = reach if reach > 0.0 else 14.0 + (maxf(0.0, cam.global_position.y) if cam != null else 0.0)
 	player.volume_db = db + linear_to_db(_volume())
+	# Any louder and it breaks up.
+	player.max_db = 0.0
+	if reach > 0.0:
+		# Right beside it, it is as loud as sound gets without breaking up.
+		player.max_db = minf(-3.5, player.volume_db)
 	player.pitch_scale = randf_range(0.93, 1.07)
 	player.finished.connect(player.queue_free)
 	add_child(player)
@@ -366,14 +431,41 @@ func play(what: String, at: Vector3, db := 0.0, counts := true) -> void:
 	player.play()
 
 
+# The sound of a machine that runs, for as long as this is called each frame. It belongs to the machine, and goes with it.
+func run(machine: Node3D, what: String, at: Vector3, db: float) -> void:
+	var player := machine.get_node_or_null("Running") as AudioStreamPlayer3D
+	if player == null:
+		player = AudioStreamPlayer3D.new()
+		player.name = "Running"
+		player.stream = endless(SOUNDS[what])
+		player.unit_size = REACH
+		player.position = at
+		machine.add_child(player)
+	var loud := db_to_linear(db) * _volume()
+	if loud < 0.01:
+		player.stop()
+		return
+	player.volume_db = linear_to_db(loud)
+	if not player.playing:
+		# Two of them side by side are not in step.
+		player.play(randf() * player.stream.get_length())
+
+
+static func endless(sound: AudioStreamWAV) -> AudioStreamWAV:
+	var out := sound.duplicate() as AudioStreamWAV
+	out.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	out.loop_end = int(out.get_length() * out.mix_rate)
+	return out
+
+
 # A sound with no place: your own hits, pings and gestures.
-func _flat(what: String) -> void:
+func _flat(what: String, db := -4.0) -> void:
 	_count(what)
 	if get_child_count() > MOST or _volume() <= 0.0:
 		return
 	var player := AudioStreamPlayer.new()
-	player.stream = SOUNDS[what]
-	player.volume_db = linear_to_db(_volume()) - 4.0
+	player.stream = SOUNDS[what].pick_random() if SOUNDS[what] is Array else SOUNDS[what]
+	player.volume_db = linear_to_db(_volume()) + db
 	player.finished.connect(player.queue_free)
 	add_child(player)
 	player.play()

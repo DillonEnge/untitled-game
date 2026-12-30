@@ -34,8 +34,20 @@ for name, source, at, long, highs in CUTS:
     start = int((at - 0.12) * RATE) + int(np.argmax(near > 0.2 * near.max())) - 60
     sound = sound[start:start + int(long * RATE)].copy()
     sound /= np.abs(sound).max()
-    # Lifts the body of the shot and its echo under the crack, as an ear would.
-    sound = np.tanh(sound * (2.6 if highs else 2.0)) * 0.9
+    # The crack is one spike, far over all that follows, and alone it sounds like a click. So the spike is held down and the
+    # blast under it brought up, or a gun would be quieter than anything else in the war.
+    level = np.sqrt(np.convolve(sound**2, np.ones(192) / 192, "same"))
+    sound /= np.maximum(level, 0.02 * level.max()) ** 0.55
+    if not highs:
+        # The weight of it: what is below 220 Hz, twice.
+        waves = np.fft.rfft(sound)
+        waves *= 1 + 1.0 / (1 + (np.fft.rfftfreq(len(sound), 1 / RATE) / 220) ** 4)
+        sound = np.fft.irfft(waves, len(sound))
+    # All of one kind are as loud as each other in their first eighth of a second.
+    drive = 0.5 / np.sqrt(np.mean(sound[:3840] ** 2))
+    while np.sqrt(np.mean(np.tanh(sound[:3840] * drive) ** 2)) < (0.56 if highs else 0.66):
+        drive *= 1.05
+    sound = np.tanh(sound * drive) * 0.95
     sound[:40] *= np.linspace(0, 1, 40)
     tail = int(0.45 * long * RATE)
     sound[-tail:] *= np.linspace(1, 0, tail) ** 2

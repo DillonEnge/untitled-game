@@ -17,6 +17,8 @@ var left := 0
 var metal := 0
 var aim := Vector3.ZERO
 var aimed := false
+# Whether it has got its first salvo, which the workers bring along.
+var stocked := false
 
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
@@ -48,13 +50,20 @@ func boardable() -> bool:
 	return built() and super()
 
 
+func hold() -> int:
+	return Rules.MLRS_ARMS
+
+
 func top_speed() -> float:
 	return Rules.MLRS_SPEED
 
 
-# In front of the pod, over the cab roof.
 func eye() -> Vector3:
-	return Vector3(0.0, 2.4, -1.5)
+	return Vector3(-0.4, 1.72, -1.3)
+
+
+func cab() -> float:
+	return 0.95
 
 
 func rooted() -> bool:

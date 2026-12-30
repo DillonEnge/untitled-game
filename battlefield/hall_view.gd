@@ -61,16 +61,17 @@ func _shade(part: String) -> ShaderMaterial:
 	_mats.append(mat)
 	mat.set_shader_parameter("paint", COLORS[part])
 	mat.set_shader_parameter("glow", 1.0 if part == "light" else 0.0)
+	mat.set_shader_parameter("cloth", 1.0 if part in ["blue", "red"] else 0.0)
 	return mat
 
 
 func _process(_delta: float) -> void:
 	for air: Air in Simulated.find_all(Air):
-		var at := air.lamp()
-		var day := smoothstep(0.0, SkyView.FULL, at.y)
+		var from := SkyView.shine(air)
+		from.w *= SPILL
 		for mat in _mats:
-			mat.set_shader_parameter("lamp", Vector4(at.x, at.y, at.z, SPILL * smoothstep(-SkyView.BULB, SkyView.FULL * 0.5, at.y)))
-			mat.set_shader_parameter("lamp_color", SkyView.LOW_LIGHT.lerp(SkyView.DAY_LIGHT, day))
+			mat.set_shader_parameter("lamp", from)
+			mat.set_shader_parameter("lamp_color", SkyView.shade(air))
 
 
 # Text on a board, facing the table. at is where it hangs before it is turned round the hall.

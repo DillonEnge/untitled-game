@@ -44,7 +44,7 @@ func _run() -> void:
 	await _air_for(above, 60.0, 1.2, 0.0, 2.0)
 	_check(rules.blocker(eye, head) == "cloud", "a thick cloud stands between the soldier and its head")
 	_check(absf(me.link - 0.667) < 0.05 and absf(fade.lost - 0.333) < 0.08, "2 s of cloud takes a third of the signal: %.2f left" % me.link)
-	_check("cloud or fog" in (hud._help as Label).text and "Signal" in (hud._body as Label).text, "the player is told that cloud or fog takes the signal")
+	_check("cloud or fog" in (hud._help as Label).text and not "%" in (hud._help as Label).text + (hud._body as Label).text, "the player is told that cloud or fog takes the signal, in words only")
 	var walked := soldier.position
 	_key(KEY_W, true)
 	await _air_for(above, 60.0, 1.2, 0.0, 0.5)
@@ -54,7 +54,7 @@ func _run() -> void:
 	_check(me.link == 1.0, "clear air brings it all back")
 
 	# Leaving works in the thickest fog and costs nothing. At night the fog stays.
-	Simulated.send_command(director.debug_set_hour, [100.0])
+	Simulated.send_command(director.debug_set_hour, [Air.NOON + Air.DAY * 0.5])
 	await _air_for(Vector3.ZERO, 999.0, 0.0, 1.0, 1.0)
 	_look_at(head)
 	await _ticks(4)

@@ -6,12 +6,16 @@ extends SimulatedCharacterBody3D
 # FETCH goes for rounds, and back to where it stood. A soldier that runs dry on its own does so by itself.
 enum Duty { HOLD, MOVE, ATTACK, FOLLOW, FETCH }
 # What a shot met. The effects read it.
+# What a round struck, for the sound of it.
+enum On { DIRT, METAL, WOOD, STONE, GLASS, WET }
 enum Hit { NOTHING, COVER, HURT, HELMET }
 
 # How long after its next shot is ready a soldier in a trench still shows its head.
 const SHOWS := 1.0
 
 var possessed_by := 0
+# True until a new one from the forge has arrived or got an order. It then turns to the enemy.
+var fresh := false
 var hp := 3
 var team_slot := 0
 # The far foot of the pipe ramp it is on its way over, see Rules.crossing().
@@ -99,6 +103,7 @@ func call_target(foe: Soldier, hand: Worker, at: Vector3) -> void:
 
 func change_duty(next: Duty) -> void:
 	duty = next
+	fresh = false
 	wind = 0.0
 	if next != Duty.ATTACK:
 		prey = null
@@ -175,8 +180,9 @@ func _step(delta: float, input: PlayInput) -> void:
 	var wish := right * input.move.x + fwd * -input.move.y
 	if wish.length() > 1.0:
 		wish = wish.normalized()
-	velocity.x = wish.x * speed
-	velocity.z = wish.z * speed
+	var glide := Vector3(velocity.x, 0.0, velocity.z).move_toward(wish * speed, Rules.SOLDIER_ACCEL * delta)
+	velocity.x = glide.x
+	velocity.z = glide.z
 	step_body(delta)
 	quaternion = facing
 	if input.fire and gun_wait <= 0.0:
@@ -197,6 +203,8 @@ func think(delta: float) -> void:
 			if board_for != null and is_instance_valid(board_for):
 				goal = board_for.position
 			if flat(goal) <= 1.2 and is_down(goal):
+				if fresh:
+					quaternion = Rules.front(team_slot)
 				change_duty(Duty.HOLD)
 				stand(delta)
 			else:
@@ -262,7 +270,7 @@ func supply() -> Vector3:
 			near = flat(home)
 			best = home
 	for humvee: Humvee in Simulated.find_all(Humvee):
-		if humvee.slot != team_slot or humvee.arms <= 0 or flat(humvee.position) >= near:
+		if humvee is Mlrs or humvee.slot != team_slot or humvee.arms <= 0 or flat(humvee.position) >= near:
 			continue
 		if open or (Rules.bank(humvee.position) >= 0.0) == (Rules.bank(position) >= 0.0):
 			near = flat(humvee.position)
@@ -418,6 +426,7 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 	query.exclude = [self]
 	var hit := space.intersect_ray(query)
 	var met := Hit.NOTHING
+	var on := On.METAL
 	if not hit.is_empty():
 		to = hit.position
 	# Neither has the ground.
@@ -438,12 +447,20 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 		to = from.lerp(to, nearest)
 		pipe.hurt(Rules.GUN_DAMAGE)
 		met = Hit.COVER if pipe.slot == team_slot else Hit.HURT
+		on = On.GLASS
 	elif dug <= 1.0:
 		met = Hit.COVER
+		on = On.DIRT
 	elif not hit.is_empty():
 		met = Hit.COVER
 		var foe: Soldier = null
 		var hand: Worker = null
+		if hit.collider is Building or hit.collider is Deposit:
+			on = On.STONE
+		elif hit.collider is BoardTree or hit.collider is Bridge or hit.collider is Pickup:
+			on = On.WOOD
+		elif hit.collider is Heart:
+			on = On.GLASS
 		if hit.collider is Soldier:
 			if (hit.collider as Soldier).team_slot != team_slot:
 				foe = hit.collider as Soldier
@@ -476,9 +493,9 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 	Simulated.view(func():
 		var streak := _tracer.instantiate() as Tracer
 		get_tree().current_scene.add_child(streak)
-		streak.show_shot(muzzle, to)
+		streak.show_shot(Fx.live.leaves.bind(self, muzzle, shooter), to)
 		Fx.live._count("tracer")
-		Fx.live.shot(muzzle, to, met, shooter)
+		Fx.live.shot(muzzle, to, met, shooter, on)
 	)
 
 

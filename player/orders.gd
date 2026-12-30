@@ -12,7 +12,7 @@ const DRAG := 6.0
 const GAP := 2.2
 const GROUND := Vector3(1.0, 0.0, 1.0)
 const BUILDS := {KEY_B: "B", KEY_P: "P", KEY_M: "M", KEY_T: "T"}
-const TRAINS := {KEY_Z: "W", KEY_X: "S", KEY_C: "H"}
+const TRAINS := {KEY_Z: "W", KEY_X: "S", KEY_C: "H", KEY_J: "A"}
 const EMOTES := {KEY_N: FocusHead.Emote.NOD, KEY_K: FocusHead.Emote.SHAKE, KEY_L: FocusHead.Emote.LAUGH}
 
 # Own soldiers and workers, and humvees and launchers with a driver.
@@ -369,7 +369,7 @@ func order(at: Vector2) -> void:
 		if hands.is_empty() or work == null:
 			_move(selected, ground)
 			return
-		_assign(hands, work)
+		_assign(hands, work, ground)
 		var others := selected.filter(func(unit: Node3D) -> bool: return not unit is Worker)
 		if not others.is_empty():
 			_move(others, ground)
@@ -399,7 +399,7 @@ func work_verb(work: Node3D) -> String:
 	return "Mine" if work is Deposit or work is Pickup else "Build"
 
 
-func _assign(hands: Array, work: Node3D) -> void:
+func _assign(hands: Array, work: Node3D, at: Vector3) -> void:
 	var me := Ui.me()
 	for hand: Worker in hands:
 		if (work is Deposit or work is Pickup) and not hand.can_reach(work.position):
@@ -413,7 +413,11 @@ func _assign(hands: Array, work: Node3D) -> void:
 			Simulated.send_command(me.send_dig, [hand, work])
 		else:
 			Simulated.send_command(me.send_build, [hand, "B" if work is Bridge else "P" if work is Pipe else "M"])
-	_flash(work.position, Ui.GOOD)
+	# A pipe is long: show the leak, or the part of the plan that was meant.
+	var spot := work.position
+	if work is Pipe:
+		spot = (work as Pipe).tear() if (work as Pipe).built() else (work as Pipe).near_point(at)
+	_flash(spot, Ui.GOOD)
 
 
 # Units sent to one spot stand side by side there, so they do not push for the same place.

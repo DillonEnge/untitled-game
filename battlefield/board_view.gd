@@ -23,6 +23,7 @@ const PARTS := {
 	"iron": Color(0.2, 0.205, 0.225),
 	"suit": Color(0.06, 0.06, 0.07),
 	"dark": Color(0.12, 0.12, 0.14),
+	"helm": Color(0.09, 0.09, 0.1),
 	"pane": Color(0.16, 0.24, 0.3),
 	"light": Color(1.0, 0.95, 0.75),
 	"fire": Color(1.0, 0.75, 0.2),
@@ -60,6 +61,8 @@ const POD_TILT := 0.75
 # A soldier hides its helmet while the camera is this close to its eyes, in meters.
 const HELMET_CLEAR := 1.0
 
+var _beats := 0
+
 
 func _process(delta: float) -> void:
 	var mine := _my_slot()
@@ -86,7 +89,7 @@ func _process(delta: float) -> void:
 		(humvee.get_node("Model") as Node3D).basis = lean
 		humvee.set_meta("lean", lean)
 		if not humvee is Mlrs or (humvee as Mlrs).built():
-			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, false)
+			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
 	for worker: Worker in Simulated.find_all(Worker):
 		var seen := _seen(worker, worker.team_slot == mine)
 		worker.visible = seen or worker.team_slot == mine
@@ -130,8 +133,19 @@ func _process(delta: float) -> void:
 	for shot: Interceptor in Simulated.find_all(Interceptor):
 		_paint(shot, Color(0.95, 0.96, 1.0))
 		(shot.get_node("Model") as Node3D).look_at(shot.global_position + shot.heading())
+	# The sound of a beat comes with its first stroke.
+	var beats := int(Time.get_ticks_msec() / 1000.0 / BEAT_SEC)
+	var strikes := beats != _beats
+	_beats = beats
 	for heart: Heart in Simulated.find_all(Heart):
 		_paint(heart, HEART)
+		if strikes and heart.hp > 0 and Fx.live != null:
+			# The whole case sounds, so it comes from the nearest of its glass and drowns out the rest there. The glass dulls it,
+			# until it breaks. From the seat you hear your own farther, which is in your chest.
+			var own := heart.slot == mine and eye.y > Rules.GLASS_H
+			var middle := heart.global_position + Vector3(0.0, Rules.HEART_HALF.y, 0.0)
+			var nearest := eye.clamp(middle - Rules.HEART_HALF, middle + Rules.HEART_HALF)
+			Fx.live.play("beat" if heart.glass_hp > 0 else "bare", nearest, 3.5, true, Fx.REACH * (4.0 if own else 1.0))
 		for mesh: MeshInstance3D in _meshes(heart.get_node("Model")):
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("beat", beat(heart))
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("squeeze", squeeze(heart))
@@ -151,8 +165,10 @@ func _process(delta: float) -> void:
 		_paint(deposit, Color(0.55, 0.62, 0.72) if deposit.remaining > 0 else Color(0.25, 0.26, 0.28))
 	for pile: Pickup in Simulated.find_all(Pickup):
 		_paint(pile, Color(0.72, 0.58, 0.28))
+	for box: ArmsBox in Simulated.find_all(ArmsBox):
+		_paint(box, team(box.slot))
 	for bridge: Bridge in Simulated.find_all(Bridge):
-		_paint(bridge, team(bridge.slot).lerp(Color(0.75, 0.6, 0.4), 0.6))
+		_paint(bridge, team(bridge.slot).darkened(0.15))
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		_paint(pipe, Color(0.31, 0.16, 0.38) if pipe.flowing() else team(pipe.slot).lerp(Color(0.31, 0.16, 0.38), 0.5))
 	for head: FocusHead in Simulated.find_all(FocusHead):

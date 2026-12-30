@@ -1,7 +1,7 @@
 extends "res://tests/harness.gd"
 
-# Watches the flight from the table into a soldier, and from one soldier into another.
-# On a drawn frame the camera may turn and move this much at most: anything more is a cut.
+# Watches the way from the table into a soldier, and from one soldier into another.
+# On a drawn frame the camera may turn this much at most. It jumps once, and the rush has to hide that.
 const TURN_PER_FRAME := 0.12
 
 
@@ -17,7 +17,7 @@ func _run() -> void:
 	await _possess(first)
 	await _ticks(10)
 	_check(me.mode == Commander.Mode.POSSESSING and first.owner_id == 0, "the soldier does not obey during the flight")
-	_check(not (hud.get("_cross") as Label).visible, "there is no crosshair during the flight")
+	_check(not (hud.get("_cross") as Control).visible, "there is no crosshair during the flight")
 	_key(KEY_ESCAPE, true)
 	await _ticks(4)
 	_key(KEY_ESCAPE, false)
@@ -81,6 +81,8 @@ func _fly(what: String, soldier: Soldier) -> void:
 	var distance := start.distance_to(soldier.global_position)
 	var last := cam.global_transform
 	var last_fov := cam.fov
+	var jumps := 0
+	var hidden := false
 	var most_move := 0.0
 	var most_turn := 0.0
 	var most_fov := 0.0
@@ -92,9 +94,13 @@ func _fly(what: String, soldier: Soldier) -> void:
 	while after < 6 and Time.get_ticks_msec() < deadline:
 		await process_frame
 		var step := cam.global_position.distance_to(last.origin)
-		most_move = maxf(most_move, step)
-		most_turn = maxf(most_turn, (-cam.global_basis.z).angle_to(-last.basis.z))
-		most_fov = maxf(most_fov, absf(cam.fov - last_fov))
+		if step > 1.0:
+			jumps += 1
+			hidden = float(current_scene.get_node("Signal").get("rush")) > 0.99
+		else:
+			most_move = maxf(most_move, step)
+			most_turn = maxf(most_turn, (-cam.global_basis.z).angle_to(-last.basis.z))
+			most_fov = maxf(most_fov, absf(cam.fov - last_fov))
 		if cam.global_position.distance_to(soldier.global_position) > last.origin.distance_to(soldier.global_position) + 0.05:
 			backward = true
 		if me.mode == Commander.Mode.POSSESSED:
@@ -107,9 +113,9 @@ func _fly(what: String, soldier: Soldier) -> void:
 		last_fov = cam.fov
 	print("     %s: %.0f m in %d frames, most %.2f m, %.3f rad, %.2f fov in a frame, %.3f m on landing" % [what, distance, frames, most_move, most_turn, most_fov, landing])
 	_check(frames > 10, "%s: the camera flies" % what)
-	# The ease peaks at 1.875 times the average speed.
-	_check(most_move < distance / frames * 1.875 * 1.6 + 0.05, "%s: no jump in place" % what)
-	_check(most_turn < TURN_PER_FRAME and most_fov < 2.0, "%s: no jump in aim or zoom" % what)
+	_check(jumps == 1 and hidden, "%s: it jumps once, and the rush hides it" % what)
+	_check(most_move < 0.1, "%s: else it stays where it is" % what)
+	_check(most_turn < TURN_PER_FRAME and most_fov < 6.0, "%s: no jump in aim or zoom" % what)
 	_check(landing < 0.1, "%s: the landing is not a cut" % what)
 	_check(not backward, "%s: the camera only gets closer" % what)
 	_check(cam.global_position.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) < 0.2 and is_equal_approx(cam.fov, Rules.SOLDIER_FOV), "%s: it ends in the soldier's eyes" % what)
@@ -123,6 +129,8 @@ func _fly_back(what: String) -> void:
 	var distance := start.distance_to(seat)
 	var last := cam.global_transform
 	var last_fov := cam.fov
+	var jumps := 0
+	var hidden := false
 	var most_move := 0.0
 	var most_turn := 0.0
 	var most_fov := 0.0
@@ -134,9 +142,13 @@ func _fly_back(what: String) -> void:
 	while after < 6 and Time.get_ticks_msec() < deadline:
 		await process_frame
 		var step := cam.global_position.distance_to(last.origin)
-		most_move = maxf(most_move, step)
-		most_turn = maxf(most_turn, (-cam.global_basis.z).angle_to(-last.basis.z))
-		most_fov = maxf(most_fov, absf(cam.fov - last_fov))
+		if step > 1.0:
+			jumps += 1
+			hidden = float(current_scene.get_node("Signal").get("rush")) > 0.99
+		else:
+			most_move = maxf(most_move, step)
+			most_turn = maxf(most_turn, (-cam.global_basis.z).angle_to(-last.basis.z))
+			most_fov = maxf(most_fov, absf(cam.fov - last_fov))
 		if cam.global_position.distance_to(seat) > last.origin.distance_to(seat) + 0.05:
 			backward = true
 		if me.mode == Commander.Mode.TABLE:
@@ -149,8 +161,9 @@ func _fly_back(what: String) -> void:
 		last_fov = cam.fov
 	print("     %s: %.0f m in %d frames, most %.2f m, %.3f rad, %.2f fov in a frame, %.3f m on landing" % [what, distance, frames, most_move, most_turn, most_fov, landing])
 	_check(frames > 10, "%s: the camera flies" % what)
-	_check(most_move < distance / maxf(float(frames), 1.0) * 1.875 * 1.6 + 0.05, "%s: no jump in place" % what)
-	_check(most_turn < TURN_PER_FRAME and most_fov < 2.0, "%s: no jump in aim or zoom" % what)
+	_check(jumps == 1 and hidden, "%s: it jumps once, and the rush hides it" % what)
+	_check(most_move < 0.1, "%s: else it stays where it is" % what)
+	_check(most_turn < TURN_PER_FRAME and most_fov < 6.0, "%s: no jump in aim or zoom" % what)
 	_check(landing < 0.1, "%s: the landing is not a cut" % what)
 	_check(not backward, "%s: the camera only gets closer to the seat" % what)
 	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Rules.CAM_FOV), "%s: it ends at the seat" % what)

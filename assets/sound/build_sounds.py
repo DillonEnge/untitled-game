@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the sounds in this folder from noise and sine waves, all but the gunshots, which cut_guns.py takes from recordings. Needs numpy, and ffmpeg for the music. Run: python3 assets/sound/build_sounds.py"""
+"""Makes the sounds in this folder from noise and sine waves, all but the gunshots, which cut_guns.py takes from recordings. Needs numpy, and ffmpeg for the air conditioning. Run: python3 assets/sound/build_sounds.py"""
 import os
 import subprocess
 import wave
@@ -53,16 +53,6 @@ def save(name, sound, peak=0.85):
 noise(span(0.28))
 t = span(0.09)
 save("hit", tone(t, 1500, 900) * fade(t, 45) + 0.3 * noise(t) * fade(t, 80))
-t = span(0.6)
-save("clank", sum(np.sin(2 * np.pi * f * t) * fade(t, d) for f, d in ((1130, 7), (1870, 9), (2790, 12), (4210, 16))) + noise(t) * fade(t, 90))
-t = span(0.16)
-save("dirt", noise(t, 6) * fade(t, 30), 0.5)
-t = span(0.5)
-save("launch", noise(t, 5) * np.minimum(1, t * 25) * fade(t, 3.5) + 0.4 * tone(t, 160, 520) * fade(t, 5))
-t = span(1.5)
-save("whistle", tone(t, 1900, 620) * np.linspace(0.15, 1, len(t)), 0.6)
-t = span(1.6)
-save("boom", noise(t, 24) * fade(t, 3.4) + 0.9 * tone(t, 95, 26) * fade(t, 3.5) + 0.5 * noise(t) * fade(t, 22), 0.95)
 t = span(0.45)
 save("death", (tone(t, 330, 95) + 0.4 * noise(t, 4)) * fade(t, 6))
 t = span(0.3)
@@ -116,80 +106,77 @@ def shaped(length, envelope):
     return out[:length]
 
 
-# Whispers with no words in them: breath through the shapes a mouth takes for each vowel, with an s or a sh between.
-VOWELS = ((730, 1090, 2440), (270, 2290, 3010), (530, 1840, 2480), (570, 840, 2410), (300, 870, 2240))
-for number in range(1, 5):
-    plan = []
-    end = 0.15
-    for i in range(int(rng.integers(5, 9))):
-        long = rng.uniform(0.11, 0.24)
-        plan.append((end, long, VOWELS[rng.integers(5)], rng.uniform(0.5, 1.0), rng.choice([0.0, 4200.0, 6500.0])))
-        end += long + rng.uniform(0.03, 0.12) + (0.25 if rng.random() < 0.2 else 0.0)
-
-    def mouth(now, pitches):
-        out = np.zeros(len(pitches))
-        for start, long, vowel, force, hiss in plan:
-            along = (now - start) / long
-            if -0.35 < along < 0.0 and hiss:
-                out += 0.5 * force * np.exp(-(((pitches - hiss) / 1300) ** 2))
-            if 0.0 <= along <= 1.0:
-                out += force * np.sin(np.pi * along) ** 0.7 * sum(a * np.exp(-(((pitches - f) / w) ** 2)) for f, w, a in zip(vowel, (110, 160, 240), (0.7, 1.0, 0.8)))
-        return out
-
-    save("whisper%d" % number, shaped(int(RATE * (end + 0.3)), mouth), 0.6)
-
-
-# The music of the hall: slow dark chords over a low drone, and a few far notes. Everything wraps round, so the loop has no seam.
-LONG = 80
+# The air conditioning of the hall: a duct that rumbles, a fan far off, and air through a grille. It is made of whole
+# turns in the loop, so there is no seam.
+LONG = 24
 size = LONG * RATE
-
-
-def wrap(sound, start):
-    out = np.zeros(size)
-    np.add.at(out, (np.arange(len(sound)) + int(start * RATE)) % size, sound)
-    return out
-
-
-def note(key):
-    """The pitch of a piano key, moved a hair so that it fits the loop a whole number of times."""
-    return round(440 * 2 ** ((key - 69) / 12) * LONG) / LONG
-
-
-def pad(key, start, long, ear):
-    t = span(long)
-    swell = np.sin(np.pi * t / long) ** 1.2
-    drift = 1 + 0.0016 * ear * np.sin(2 * np.pi * t / 11)
-    turn = 2 * np.pi * np.cumsum(note(key) * drift) / RATE
-    return wrap(swell * sum(np.sin(turn * n + n * ear) / n**2.1 for n in range(1, 7)), start)
-
-
-def far_note(key, start):
-    t = span(6.0)
-    return wrap(np.minimum(1, t * 60) * sum(np.sin(2 * np.pi * note(key) * n * t) * fade(t, 0.8 + 0.9 * n) / n**1.3 for n in range(1, 6)), start)
-
-
-CHORDS = ((38, 57, 62, 65, 76), (46, 58, 62, 65, 74), (43, 58, 62, 69, 74), (45, 57, 64, 69, 73))
-NOTES = [(float(rng.uniform(i * 5.0, i * 5.0 + 3.5)), int(rng.choice(CHORDS[int(i * 5.0 // 20)][1:])) + 12 * int(rng.integers(0, 2))) for i in range(16) if rng.random() < 0.75]
 t = span(LONG)
-sides = []
-for ear in (-1.0, 1.0):
-    dry = 0.13 * np.sin(2 * np.pi * note(26) * t) * (1 + 0.3 * np.sin(2 * np.pi * 4 * t / LONG + ear)) + 0.08 * np.sin(2 * np.pi * note(33) * t + ear)
-    for i, chord in enumerate(CHORDS):
-        for key in chord:
-            dry = dry + 0.24 * pad(key, i * 20 - 4, 28, ear)
-    for start, key in NOTES:
-        dry = dry + (0.3 + 0.08 * ear * np.sin(start)) * far_note(key, start)
-    # A large empty room, different for each ear.
-    room = rng.normal(0, 1, int(RATE * 5.5)) * fade(span(5.5), 1.15)
-    room = np.convolve(room, np.ones(9) / 9, "same")
-    room /= np.sqrt(np.sum(room**2))
-    wet = np.fft.irfft(np.fft.rfft(dry) * np.fft.rfft(room, size), size)
-    sides.append(dry + 0.8 * wet)
-both = np.stack(sides, 1)
+pitches = np.fft.rfftfreq(size, 1 / RATE)
+low = np.maximum(pitches, 1)
+
+
+def air(ear):
+    def hiss(shape):
+        out = np.fft.irfft(shape * np.exp(2j * np.pi * rng.random(len(pitches))), size)
+        return out / np.std(out)
+
+    rumble = hiss(np.exp(-((np.log2(low / 85)) ** 2) / 0.9))
+    grille = hiss(np.exp(-((np.log2(low / 620)) ** 2) / 2.6) / low**0.25)
+    slow = 1 + 0.12 * np.sin(2 * np.pi * 2 * t / LONG + ear) + 0.07 * np.sin(2 * np.pi * 5 * t / LONG + 2 * ear)
+    fan = sum(a * np.sin(2 * np.pi * f * t + ear * f) for f, a in ((58, 0.5), (116, 0.22), (174, 0.1)))
+    return 0.55 * rumble * slow + 0.3 * grille * (2 - slow) + 0.3 * fan
+
+
+both = np.stack([air(0.0), air(1.3)], 1)
 both = both / np.max(np.abs(both)) * 0.8
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "3", os.path.join(HERE, "hall.ogg")], input=(both * 32767).astype("<i2").tobytes(), check=True)
+
+
+# One calm breath, in through the nose and out through the mouth.
+for number in range(1, 4):
+    into, rest, out_of = rng.uniform(1.2, 1.5), rng.uniform(0.25, 0.4), rng.uniform(1.6, 2.0)
+    color = rng.uniform(0.9, 1.1)
+
+    def breath(now, pitches):
+        if now < into:
+            force = np.sin(np.pi * now / into) ** 1.4
+            return 0.55 * force * (np.exp(-(((pitches - 1500 * color) / 700) ** 2)) + 0.35 * np.exp(-(((pitches - 3300) / 900) ** 2)))
+        now -= into + rest
+        if 0 < now < out_of:
+            force = np.minimum(1, now / 0.25) * (1 - now / out_of) ** 1.3
+            return force * (np.exp(-(((pitches - 520 * color) / 260) ** 2)) + 0.45 * np.exp(-(((pitches - 1250 * color) / 420) ** 2)))
+        return np.zeros(len(pitches))
+
+    save("breath%d" % number, shaped(int(RATE * (into + rest + out_of + 0.2)), breath), 0.5)
+
+
+# Somebody in the seats moves: cloth against cloth, and a shoe on the floor.
+for number in range(1, 5):
+    rubs = [(rng.uniform(0.0, 0.9), rng.uniform(0.12, 0.4), rng.uniform(0.3, 1.0), rng.uniform(1500, 3200)) for _ in range(int(rng.integers(3, 6)))]
+
+    def cloth(now, pitches):
+        out = np.zeros(len(pitches))
+        for start, long, force, middle in rubs:
+            along = (now - start) / long
+            if 0 < along < 1:
+                out += force * np.sin(np.pi * along) ** 1.5 * np.exp(-(((pitches - middle) / 1300) ** 2))
+        return out
+
+    moved = shaped(int(RATE * 1.5), cloth)
+    t = span(1.5)
+    if number % 2 == 0:
+        late = np.maximum(0, t - 0.95)
+        moved = moved / np.max(np.abs(moved)) + (t > 0.95) * 0.5 * noise(t, 30) * fade(late, 40)
+    save("shuffle%d" % number, moved, 0.5)
 print("SOUNDS OK")
 
 # A heart that falls out of its case.
 t = span(1.0)
 save("thud", noise(t, 40) * fade(t, 9) + 1.2 * tone(t, 72, 30) * fade(t, 6) + 0.25 * noise(t, 5) * fade(t, 26), 0.95)
+
+# The way into a unit: breath drawn in, one heartbeat, a rush, and a circuit that comes on.
+t = span(1.3)
+swell = np.clip(t / 0.5, 0, 1) ** 2.2 * np.where(t < 0.5, 1, fade(t - 0.5, 6))
+beat = lambda at, force: force * (t > at) * tone(t, 95, 38) * fade(np.maximum(0, t - at), 13)
+chirp = (t > 0.68) * (np.sin(2 * np.pi * 880 * t) + 0.6 * np.sin(2 * np.pi * 1320 * t)) * fade(np.maximum(0, t - 0.68), 11) * np.minimum(1, np.maximum(0, t - 0.68) * 60)
+save("dive", 0.9 * noise(t, 14) * swell + 0.25 * noise(t, 3) * swell**2 + beat(0.02, 0.9) + beat(0.5, 1.6) + 0.13 * chirp, 0.85)

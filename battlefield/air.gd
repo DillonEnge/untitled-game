@@ -8,18 +8,25 @@ const COLS := 30
 const ROWS := 16
 const CELL := 18.0
 const STEP := 0.2
-const DAY := 120.0
-const LIGHT := 80.0
-const NOON := 40.0
+const DAY := 360.0
+const LIGHT := 240.0
+const NOON := 120.0
 const LAMP_R := 360.0
 # All the water: ponds, wet ground, vapor, cloud and fog. More water makes a stormier table.
 const WATER := 360.0
 const POND_FULL := 240.0
-# A pond keeps at least this part of its radius when the water is low.
-const POND_DRY := 0.65
-# How deep the bowl of a pond is, and how far out toward its edge the water stands when it is full.
-const POND_DEEP := 0.9
-const POND_BRIM := 0.88
+const POND_COUNT := 6
+# How far out toward its edge the water of a pond stands when it is all but dry, and how far it could ever rise. With POND_HALF
+# of water it stands midway. Most days a pond holds about that, so a little rain shows and it never sticks at either end.
+const POND_LOW := 0.4
+const POND_HIGH := 1.02
+const POND_HALF := 12.0
+# How deep the bowl of a pond is.
+const POND_DEEP := 1.2
+# How long it is from one spell of clouds to the next, in seconds. Between them the sky clears.
+const SPELL := 100.0
+# The part of the fog that turns to dew each second.
+const DEW := 0.03
 const RAIN_START := 0.95
 const RAIN_STOP := 0.4
 # The part of a raining cloud that falls each second.
@@ -62,8 +69,10 @@ var hour := NOON
 var wait := 0.0
 # This match's chance. The wind and the first clouds follow from it, so every machine has the same ones.
 var luck := 0.0
-# The ponds' present part of their full radius.
-var level := 1.0
+# The water in each pond: those of pond_spots(), each on the +X half and then on the other.
+var store: PackedFloat32Array = []
+# The pond that the rain on each cell runs to: the nearest.
+var basin: PackedInt32Array = []
 var warm: PackedFloat32Array = []
 var wet: PackedFloat32Array = []
 var vapor: PackedFloat32Array = []
@@ -119,13 +128,33 @@ func downpour(at: Vector3) -> float:
 
 
 func in_pond(at: Vector3) -> bool:
-	return pond_at(at) < level * POND_BRIM
+	return pond_at(at) < brim(pond_near(at))
 
 
 # How far under the ground a unit goes here: down the bank of a pond, and no farther than the top of its water.
 func sink(at: Vector3) -> float:
-	var out := maxf(pond_at(at), level * POND_BRIM)
+	var out := maxf(pond_at(at), brim(pond_near(at)))
 	return 0.0 if out >= 1.0 else POND_DEEP * (1.0 - out * out)
+
+
+# How far out toward its edge the water of a pond stands now. Rain raises it, and the lamp dries it.
+func brim(pond: int) -> float:
+	var water := POND_FULL / float(POND_COUNT) if store.is_empty() else store[pond]
+	return minf(0.98, lerpf(POND_LOW, POND_HIGH, water / (water + POND_HALF)))
+
+
+# Which pond is nearest, as store counts them.
+static func pond_near(at: Vector3) -> int:
+	var best := 0
+	var least := 1000000.0
+	var spots := pond_spots()
+	for i in spots.size():
+		var x := absf(at.x) - spots[i].x
+		var z := at.z - spots[i].z
+		if x * x + z * z < least:
+			least = x * x + z * z
+			best = i * 2 + (0 if at.x >= 0.0 else 1)
+	return best
 
 
 # How far out of the nearest pond's middle a spot is: 0 in the middle, 1 on its edge, and 9 away from all of them.
@@ -226,6 +255,11 @@ func lamp() -> Vector3:
 	return Vector3(cos(turn) * LAMP_R, sin(turn) * LAMP_R, 0.0)
 
 
+# The one of the two lamps that is up. The moon sits across from the heat lamp, and rises as that one sets.
+func shine() -> Vector3:
+	return lamp() if lamp().y > 0.0 else -lamp()
+
+
 # Each pond on the +X half, with its full radius in y. They sit clear of buildings, cover, bases and deposits.
 static func pond_spots() -> Array[Vector3]:
 	return [Vector3(77.0, 20.0, 35.0), Vector3(77.0, 20.0, -35.0), Vector3(217.0, 25.0, 0.0)]
@@ -250,6 +284,8 @@ func fill_air() -> void:
 	pour.resize(size)
 	charge.resize(size)
 	share.resize(size)
+	basin.resize(size)
+	store.resize(POND_COUNT)
 	warm.fill(0.6)
 	luck = randf() * 1000.0
 	var spots := pond_spots()
@@ -259,6 +295,7 @@ func fill_air() -> void:
 		var z := (float(i / COLS) + 0.5) * CELL - Rules.TABLE_HZ
 		# Damp here and dry there, in patches, or the first clouds would be the same on both sides.
 		vapor[i] = 0.25 + 0.12 * sin(x * 0.021 + luck) * sin(z * 0.034 + luck * 1.7) + 0.1 * sin(x * 0.047 - z * 0.029 + luck * 2.3)
+		basin[i] = pond_near(Vector3(x, 0.0, z))
 		for spot in spots:
 			var dx := absf(x) - spot.x
 			var dz := z - spot.z
@@ -268,14 +305,17 @@ func fill_air() -> void:
 		total += share[i]
 	for i in size:
 		share[i] /= total
+	store.fill(ponds() / float(POND_COUNT))
 
 
 # What happens inside each cell: heat, evaporation, cloud, fog and rain. Water only changes place.
 func react() -> void:
 	var at := lamp()
-	var pond := ponds()
-	level = maxf(POND_DRY, sqrt(clampf(pond / POND_FULL, 0.0, 1.0)))
-	var pull := 0.9 * STEP * minf(1.0, pond / POND_FULL)
+	var full := POND_FULL / float(POND_COUNT)
+	# A match starts in a clear spell.
+	var brewing := smoothstep(-0.1, 0.7, sin(TAU * (hour - NOON) / SPELL - 0.3))
+	var gain: PackedFloat32Array = []
+	gain.resize(POND_COUNT)
 	for i in COLS * ROWS:
 		var sun := 0.0
 		if at.y > 0.0:
@@ -294,21 +334,30 @@ func react() -> void:
 		var steam := vapor[i]
 		var high := cloud[i]
 		var low := fog[i]
-		steam += minf(pull * 12.0 * heat * share[i], pond * share[i])
+		var home := basin[i]
+		var pond := store[home]
+		# Nothing dries in the rain.
+		var lifted := minf(0.9 * STEP * minf(1.0, pond / full) * 12.0 * heat, pond) * share[i] * (1.0 - pour[i])
+		steam += lifted
+		gain[home] -= lifted
 		var dry := minf(damp, 0.048 * STEP * heat)
 		damp -= dry
 		steam += dry
 		# Warm air lifts vapor into cloud. Cool ground turns it to fog, and warm ground burns fog off.
 		# Both happen in patches that wander, so no two mornings look alike.
-		var up := steam * 0.3 * patch(i, 0.0) * STEP * clampf(heat - 0.42, 0.0, 1.0)
+		var up := steam * 0.3 * patch(i, 0.0) * STEP * clampf(heat - 0.42, 0.0, 1.0) * brewing
 		steam -= up
 		high += up
-		var down := steam * 1.3 * patch(i, 40.0) * STEP * clampf(0.46 - heat, 0.0, 1.0)
+		var down := steam * 0.45 * patch(i, 40.0) * STEP * clampf(0.46 - heat, 0.0, 1.0)
 		steam -= down
 		low += down
 		var burn := low * minf(1.0, 2.2 * STEP * clampf(heat - 0.34, 0.0, 1.0))
 		low -= burn
 		steam += burn
+		# Fog settles as dew, or a long night would fill the whole table.
+		var dew := low * DEW * STEP
+		low -= dew
+		damp += dew
 		if high > RAIN_START:
 			raining[i] = 1
 		elif high <= RAIN_STOP:
@@ -322,15 +371,26 @@ func react() -> void:
 		else:
 			charge[i] -= charge[i] * LEAK * STEP
 		if strength > 0.01:
-			# Most of the rain runs to the ponds, which hold what is counted nowhere else.
+			# Most of the rain runs to the nearest pond.
 			var drop := high * RAIN_FALL * STEP * strength
 			high -= drop
 			damp += drop * 0.45
-		damp -= damp * 0.02 * STEP
+			gain[home] += drop * 0.55
+		var seep := damp * 0.02 * STEP
+		damp -= seep
+		gain[home] += seep
 		wet[i] = damp
 		vapor[i] = steam
 		cloud[i] = high
 		fog[i] = low
+	var held := 0.0
+	for i in POND_COUNT:
+		store[i] = maxf(0.0, store[i] + gain[i])
+		held += store[i]
+	# What rounding made or lost is made up here.
+	var off := (ponds() - held) / float(POND_COUNT)
+	for i in POND_COUNT:
+		store[i] = maxf(0.0, store[i] + off)
 
 
 func bolt_at() -> Vector3:
@@ -379,18 +439,19 @@ func swirl(kind: int) -> float:
 # The wind blows along the lines where this is level, faster where they are close. It is 0 at the glass, so no wind
 # blows into a wall and cloud does not pile up there. x and z run from 0 to 1 over the table.
 # It is one swirl over the whole table, two side by side each way, and four. Its slope is at most 6 PI.
-func stream(x: float, z: float, a: float, b: float, c: float, d: float) -> float:
+static func stream(x: float, z: float, a: float, b: float, c: float, d: float) -> float:
 	return sin(PI * x) * (a * sin(PI * z) + c * sin(TAU * z)) + sin(TAU * x) * (b * sin(PI * z) + d * sin(TAU * z))
 
 
 # Meters a second at a place, with the wind along Z in y.
 func wind(at: Vector3) -> Vector2:
+	return gust(at, swirl(0), swirl(1), swirl(2), swirl(3))
+
+
+# The same for swirls that turn this hard.
+static func gust(at: Vector3, a: float, b: float, c: float, d: float) -> Vector2:
 	var x := clampf(at.x / (2.0 * Rules.TABLE_HX) + 0.5, 0.0, 1.0)
 	var z := clampf(at.z / (2.0 * Rules.TABLE_HZ) + 0.5, 0.0, 1.0)
-	var a := swirl(0)
-	var b := swirl(1)
-	var c := swirl(2)
-	var d := swirl(3)
 	var here := stream(x, z, a, b, c, d)
 	var force := WIND / 6.0 * Rules.TABLE_HZ / PI
 	return Vector2(stream(x, z + 0.01, a, b, c, d) - here, 0.0) * force * 100.0 / Rules.TABLE_HZ + Vector2(0.0, here - stream(x + 0.01, z, a, b, c, d)) * force * 100.0 / Rules.TABLE_HX

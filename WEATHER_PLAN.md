@@ -14,7 +14,7 @@ Today a timer switches the whole table between clear (45 s), rain (30 s) and fog
 
 Nobody needs a forecast panel. Low ponds and heavy clouds mean rain soon. A setting lamp means fog soon.
 
-One day lasts 120 s: 80 s of light and 40 s of dark. A match starts at noon.
+One day lasts 6 minutes: 4 of light and 2 of dark. (It was 120 s at first.) A match starts at noon.
 
 | Share of the time | Now | Prototype |
 |---|---|---|

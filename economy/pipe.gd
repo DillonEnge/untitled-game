@@ -13,6 +13,8 @@ var oil := 0
 var line: Array[Vector3] = []
 # Where units can go over it once it is finished, see Rules.pipe_ramps().
 var ramps: Array[Vector3] = []
+# How each of them lies on the ground, see Rules.ramp_bed().
+var beds: Array[Vector3] = []
 
 
 func built() -> bool:
@@ -65,6 +67,20 @@ func near_point(from: Vector3) -> Vector3:
 		if spot.distance_to(flat) < best.distance_to(flat):
 			best = spot
 	return best
+
+
+# Where a leaking pipe is torn open: halfway from the pump to the tap. pipe_view.gd shows it there, at most a length off.
+func tear() -> Vector3:
+	var long := 0.0
+	for i in range(2, line.size() - 1):
+		long += line[i - 1].distance_to(line[i])
+	var left := long * 0.5
+	for i in range(2, line.size() - 1):
+		var leg := line[i - 1].distance_to(line[i])
+		if left <= leg:
+			return line[i - 1].lerp(line[i], left / maxf(leg, 0.01))
+		left -= leg
+	return position
 
 
 func covers(at: Vector3, reach: float) -> bool:

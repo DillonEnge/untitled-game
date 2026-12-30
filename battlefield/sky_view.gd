@@ -1,7 +1,7 @@
 class_name SkyView
 extends Node3D
 
-# Draws the heat lamp on its rail, the day and night it makes under the glass, and the ponds. All of it follows Air.
+# Draws the heat lamp and the moon on their rail, the day and night it makes under the glass, and the ponds. All of it follows Air.
 # The hall is dim, so the lamp is the only strong light there is.
 
 const DAY_LIGHT := Color(1.0, 0.97, 0.9)
@@ -30,11 +30,14 @@ const FULL := 200.0
 # The bulb's radius. Below the table it is off, and nothing shows where it is.
 const BULB := 14.0
 
+# A second, dim and cool lamp, always across from the first.
+var _moon: MeshInstance3D
+var _pale := StandardMaterial3D.new()
 var _lamp: MeshInstance3D
 var _hood: MeshInstance3D
 var _glow := StandardMaterial3D.new()
 var _ponds: Array[MeshInstance3D] = []
-var _bed := ShaderMaterial.new()
+var _beds: Array[ShaderMaterial] = []
 var _outside := DirectionalLight3D.new()
 # The lamp seen from the table: a light at the lamp itself, so its light and shadows spread out from there.
 # One shadow picture of the whole table is too coarse on foot. There _light stands in, turned the way the lamp lies from the camera.
@@ -89,15 +92,38 @@ func _ready() -> void:
 	_hood = _part("res://assets/sculta/lamp_hood.glb", steel)
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamp = _part("res://assets/sculta/lamp.glb", _glow)
+	_pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_moon = _part("res://assets/sculta/moon.glb", _pale)
+	_moon.add_child(_moon_hood(steel))
 	_water.shader = preload("res://battlefield/water.gdshader")
-	_bed.shader = preload("res://battlefield/pond_bed.gdshader")
 	for spot in Air.pond_spots():
 		for side: float in [1.0, -1.0]:
-			var bowl := _pool(spot, side, _bed, true)
+			# Each stands at its own height.
+			var bed := ShaderMaterial.new()
+			bed.shader = preload("res://battlefield/pond_bed.gdshader")
+			_beds.append(bed)
+			var bowl := _pool(spot, side, bed, true)
 			bowl.position = Vector3(spot.x * side, 0.0, spot.z)
 			var pond := _pool(spot, side, _water, false)
 			pond.position = bowl.position
 			_ponds.append(pond)
+
+
+# The moon's own arm to the rail.
+func _moon_hood(steel: Material) -> MeshInstance3D:
+	var arm := _part("res://assets/sculta/moon_arm.glb", steel)
+	remove_child(arm)
+	return arm
+
+
+# Where the light over the table comes from, and how strong it is in w: 1 for the lamp at full light.
+static func shine(air: Air) -> Vector4:
+	var at := air.shine()
+	return Vector4(at.x, at.y, at.z, smoothstep(-BULB, FULL * 0.5, at.y) if air.lamp().y > 0.0 else 0.22 * smoothstep(0.0, FULL * 0.5, at.y))
+
+
+static func shade(air: Air) -> Color:
+	return LOW_LIGHT.lerp(DAY_LIGHT, smoothstep(0.0, FULL, air.lamp().y)) if air.lamp().y > 0.0 else MOON
 
 
 func _show(what: MeshInstance3D, shape: Mesh, mat: ShaderMaterial) -> void:
@@ -142,6 +168,10 @@ func _process(_delta: float) -> void:
 		_hood.transform = _lamp.transform
 		_hood.visible = _lamp.visible
 		_glow.albedo_color = LOW_LIGHT.lerp(DAY_LIGHT, day) * smoothstep(-BULB, BULB, at.y) * 2.0
+		_moon.position = -at
+		_moon.visible = at.y < BULB
+		_moon.rotation.z = _lamp.rotation.z + PI
+		_pale.albedo_color = MOON.lerp(Color.WHITE, 0.45) * smoothstep(-BULB, BULB, -at.y) * 1.25
 		var eye := get_viewport().get_camera_3d().global_position
 		var on_foot := eye.y < Rules.GLASS_H
 		var force := LAMP_FORCE * smoothstep(0.0, FULL * 0.4, at.y)
@@ -161,7 +191,7 @@ func _process(_delta: float) -> void:
 		else:
 			_light.light_energy = MOON_FORCE * smoothstep(0.0, FULL, -at.y)
 			_light.light_color = MOON
-			_light.look_at_from_position(Vector3(90.0, 300.0, 160.0), Vector3.ZERO, Vector3.BACK)
+			_light.look_at_from_position(-at, Vector3.ZERO, Vector3.BACK)
 		_spot.visible = at.y > 0.0 and not on_foot
 		_light.visible = not _spot.visible
 		var prefs := get_node("/root/Prefs")
@@ -178,13 +208,18 @@ func _process(_delta: float) -> void:
 		_outside.light_energy = _light.light_energy * HALL_PART
 		_outside.light_color = _light.light_color
 		_outside.global_transform = _light.global_transform
-		var burn := smoothstep(-BULB, BULB * 2.0, at.y)
-		_glare.position = at
-		_glare.visible = _lamp.visible
+		# One glare and one beam serve both, since only one of them is up.
+		var night := at.y < 0.0
+		var burn := 0.3 * smoothstep(0.0, BULB * 3.0, -at.y) if night else smoothstep(-BULB, BULB * 2.0, at.y)
+		if night:
+			color = MOON
+		var bulb := _moon if night else _lamp
+		_glare.position = bulb.position
+		_glare.visible = bulb.visible
 		_halo.set_shader_parameter("tint", color)
 		_halo.set_shader_parameter("force", burn)
-		_beam.transform = _lamp.transform.translated_local(Vector3.DOWN * (BEAM * 0.5 + 6.0))
-		_beam.visible = _lamp.visible
+		_beam.transform = bulb.transform.translated_local(Vector3.DOWN * (BEAM * 0.5 + 6.0))
+		_beam.visible = bulb.visible
 		_ray.set_shader_parameter("tint", color)
 		_ray.set_shader_parameter("force", burn)
 		var glow := smoothstep(-FULL * 0.5, FULL * 0.5, at.y)
@@ -192,12 +227,13 @@ func _process(_delta: float) -> void:
 		_fill.ambient_light_energy = lerpf(NIGHT_SHADE, DAY_SHADE, glow)
 		# WarView sets the haze's color by day.
 		_fill.fog_light_energy = lerpf(0.25, 1.0, glow)
-		for pond in _ponds:
+		for i in _ponds.size():
+			var pond := _ponds[i]
 			# As the water falls it draws back down the bowl. A little wider than its line on the bank, so no gap shows.
-			var filled := air.level * Air.POND_BRIM
+			var filled := air.brim(i)
 			pond.scale = Vector3(filled * 1.02, 1.0, filled * 1.02)
 			pond.position.y = -Air.POND_DEEP * (1.0 - filled * filled)
-			_bed.set_shader_parameter("filled", filled)
+			_beds[i].set_shader_parameter("filled", filled)
 
 
 # The water of a pond, or the bowl it lies in, out to its uneven edge.

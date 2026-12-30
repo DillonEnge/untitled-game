@@ -186,7 +186,7 @@ func _build_sheet() -> void:
 	_check("effects", "All smoke and sparks")
 	_list = _pages["Sound"]
 	_slider("sound", "Battle and signals")
-	_slider("music", "Music and whispers")
+	_slider("music", "Room sounds")
 	_list = _pages["Controls"]
 	_slider("look", "Look speed")
 	_check("invert", "Invert look")

@@ -57,8 +57,8 @@ const RESPAWN := 5.0
 # How long a ping stays on the table, and how long a head gesture lasts.
 const PING_SEC := 3.0
 const EMOTE_SEC := 1.6
-# How long the camera takes to fly from the table, or another body, into a soldier.
-const POSSESS_SEC := 0.8
+# How long the way into a soldier takes, from the table or another body, and the way back.
+const POSSESS_SEC := 1.1
 # Thick cloud or fog between a possessed soldier and its player drains the signal, from full to cut in this many seconds.
 # Clear air restores all of it in the next.
 const LINK_DRAIN := 6.0
@@ -105,14 +105,14 @@ const RAIN_SLOW := 0.8
 # Units wade through a pond.
 const POND_SLOW := 0.6
 const SOLDIER_SPEED := 7.0
+# How fast a possessed one gains and loses speed. It glides a little.
+const SOLDIER_ACCEL := 48.0
 # Forge humvee. One seat. Driving spends no fuel. Speed is twice a walking soldier.
 const HUMVEE_METAL := 3
 const HUMVEE_SPEED := 14.0
 # A possessed driver steers: speed gained per second, and radians turned per second at speed.
 const HUMVEE_ACCEL := 12.0
 const HUMVEE_TURN := 1.8
-# The driver's eyes, above the roof.
-const HUMVEE_EYE := 1.9
 const HUMVEE_BOARD := 3.0
 # Two rockets or 12 shots. The driver steps out alive.
 const HUMVEE_HP := 12
@@ -162,6 +162,7 @@ const PIPE_PIECE := 6.0
 const RAMP_EVERY := 3
 const RAMP_HALF := Vector3(2.7, 0.85, 3.2)
 const RAMP_TOP := Vector3(2.0, 0.0, 1.0)
+const RAMP_ROOT := 0.6
 # Where a walk over a ramp starts and ends, from the pipe. The pump and the tank are this much wider than the pipe.
 const RAMP_FOOT := 3.9
 const STUCK_SEC := 1.5
@@ -171,11 +172,11 @@ const DRIVE_ROOM := 2.0
 # Oil and fuel are counted in whole liters. A can is what a soldier carries, what one unit burns, and what one press of arms burns.
 const CAN := 20
 # On this beat, in seconds, a pipe moves PIPE_LITERS, or loses PIPE_LEAK while it is torn. It has to fill before any oil comes out.
-const PIPE_FLOW := 0.2
+const PIPE_FLOW := 1.0
 const PIPE_LITERS := 1
 const PIPE_LEAK := 2
 # Liters in each meter of pipe.
-const PIPE_HOLDS := 0.4
+const PIPE_HOLDS := 0.16
 # MLRS: planned on the own bank, built by workers, driven and fired by the soldier in it.
 # A reticle on enemy territory sets the aim. A salvo scatters its rockets over that circle. A dome with ammo can shoot them down.
 const TRENCH_COST := 4
@@ -216,13 +217,24 @@ const ARMS_OIL := 8
 const METAL_KEEP := 3
 # One round for a gun takes 1. Rockets and the dome leave the last ARMS_KEEP for the guns.
 const ROCKET_ARMS := 4
+# What one salvo takes. A launcher fires from its own rack, which holds two. It fills near its base, or beside a humvee.
+const SALVO_ARMS := 24
+const MLRS_ARMS := 48
+# A box of arms ordered from the forge.
+const BOX_METAL := 2
+const BOX_ARMS := 16
 const ARMS_KEEP := 12
 const DOME_RELOAD := 10.0
 # What a soldier carries. It fills up by itself near its base, or beside a humvee, which carries a crate of its own and fills that at the base.
 const ROUNDS := 16
-const HUMVEE_ARMS := 32
+const HUMVEE_ARMS := 48
 const SUPPLY_BASE := 40.0
 const SUPPLY_RIDE := 8.0
+# Liters in the tank of a vehicle, what it burns for each meter, and how much of its speed is left when it runs dry.
+# One tank lasts for 4 km, seven times across the table. It fills by itself near its base, from the fuel there and then from the oil.
+const TANK := 40.0
+const BURN := 0.01
+const LIMP := 0.25
 # The ground is a net of triangles over squares this wide, no higher than HILL_TOP. war_view.gd draws the same net.
 const HILL_CELL := 4.0
 const HILL_COLS := 135
@@ -337,6 +349,35 @@ func pipe_ramps(line: Array[Vector3]) -> Array[Vector3]:
 	return out
 
 
+# The plane that fits the ground under a ramp best: its height in the middle, and how much it climbs for each meter along the pipe
+# and across it. The ramp lies on this, and the pipe in it stays under its top.
+func ramp_bed(ramp: Vector3) -> Vector3:
+	var along := Vector2(cos(ramp.y), sin(ramp.y))
+	var bed := Vector3.ZERO
+	var highs: Array[float] = []
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var x := float(i) * RAMP_HALF.x * 0.5
+			var z := float(j) * RAMP_HALF.z * 0.5
+			var high := ground(Vector3(ramp.x + along.x * x - along.y * z, 0.0, ramp.z + along.y * x + along.x * z))
+			highs.append(high)
+			bed.x += high / 25.0
+			# 50 is the sum of i * i over all 25 spots.
+			bed.y += high * float(i) / (50.0 * RAMP_HALF.x * 0.5)
+			bed.z += high * float(j) / (50.0 * RAMP_HALF.z * 0.5)
+	# A hump would swallow a part of its slopes, so it rides up over that.
+	var hump := 0.0
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var part := minf(float(2 - absi(i)) * RAMP_HALF.x * 0.5 / (RAMP_HALF.x - RAMP_TOP.x), float(2 - absi(j)) * RAMP_HALF.z * 0.5 / (RAMP_HALF.z - RAMP_TOP.z))
+			hump = maxf(hump, highs[(i + 2) * 5 + j + 2] - bed.x - bed.y * float(i) * RAMP_HALF.x * 0.5 - bed.z * float(j) * RAMP_HALF.z * 0.5 - RAMP_HALF.y * minf(part, 1.0))
+	bed.x += minf(hump, 0.4)
+	var half := Vector3(along.x, 0.0, along.y) * PIPE_PIECE * 0.5
+	var middle := Vector3(ramp.x, 0.0, ramp.z)
+	bed.x = maxf(bed.x, (ground(middle - half) + ground(middle + half)) * 0.5 - 0.1)
+	return bed
+
+
 func ramp_clear(ramp: Vector3) -> bool:
 	var a := ramp_spot(ramp, -RAMP_FOOT)
 	var b := ramp_spot(ramp, RAMP_FOOT)
@@ -390,12 +431,17 @@ func climb(at: Vector3) -> float:
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if not pipe.built():
 			continue
-		for ramp in pipe.ramps:
-			if absf(at.x - ramp.x) > 4.5 or absf(at.z - ramp.z) > 4.5:
+		for i in range(pipe.ramps.size()):
+			var ramp := pipe.ramps[i]
+			if absf(at.x - ramp.x) > 8.0 or absf(at.z - ramp.z) > 8.0:
 				continue
-			var off := on_ramp(ramp, at).abs()
-			var part := minf((RAMP_HALF.x - off.x) / (RAMP_HALF.x - RAMP_TOP.x), (RAMP_HALF.z - off.z) / (RAMP_HALF.z - RAMP_TOP.z))
-			lift = maxf(lift, RAMP_HALF.y * clampf(part, 0.0, 1.0))
+			var off := on_ramp(ramp, at)
+			var part := minf((RAMP_HALF.x - absf(off.x)) / (RAMP_HALF.x - RAMP_TOP.x), (RAMP_HALF.z - absf(off.z)) / (RAMP_HALF.z - RAMP_TOP.z))
+			# Its slopes go on down into the ground, as far as RAMP_ROOT.
+			if part * RAMP_HALF.y < -RAMP_ROOT:
+				continue
+			var bed := pipe.beds[i]
+			lift = maxf(lift, bed.x + bed.y * off.x + bed.z * off.z + RAMP_HALF.y * minf(part, 1.0) - ground(at))
 	for air: Air in Simulated.find_all(Air):
 		lift -= air.sink(at)
 	return lift
@@ -1014,6 +1060,11 @@ func floor_y(at: Vector3) -> float:
 
 
 # Where a unit on the belt of this side is, with this many seconds left until it stands on the ground.
+# The way to the enemy's side.
+static func front(slot: int) -> Quaternion:
+	return Quaternion(Vector3.UP, PI * 0.5 if slot == 0 else -PI * 0.5)
+
+
 func belt_spot(slot: int, left: float) -> Vector3:
 	var x := BASE_X if slot == 0 else -BASE_X
 	if left > BELT_FALL:

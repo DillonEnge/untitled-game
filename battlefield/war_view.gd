@@ -765,7 +765,7 @@ func _process(delta: float) -> void:
 	_embers.position = Vector3(eye.x, ground(eye) + 2.5, eye.z)
 	for air: Air in Simulated.find_all(Air):
 		_mud.set_shader_parameter("night", 1.0 - smoothstep(-SkyView.FULL * 0.5, SkyView.FULL * 0.5, air.lamp().y))
-		_mud.set_shader_parameter("lamp", air.lamp() if air.lamp().y > 0.0 else Vector3(90.0, 300.0, 160.0))
+		_mud.set_shader_parameter("lamp", air.shine())
 		_mud.set_shader_parameter("cloud_shade", 0.55 * smoothstep(0.0, SkyView.FULL * 0.5, air.lamp().y))
 		for smoke in _smokes:
 			smoke.gravity = _lean(air, smoke.position) * 0.22

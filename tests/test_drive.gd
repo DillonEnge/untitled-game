@@ -19,7 +19,8 @@ func _run() -> void:
 	_check(soldier.ride == humvee and humvee.driver == soldier, "E gets into the humvee")
 	_check(humvee.owner_id == me.owner_id, "the player holds the wheel")
 	var cam := root.get_camera_3d()
-	_check(cam.global_position.distance_to(humvee.global_position) < 3.0 and cam.global_position.y > 1.6, "the view sits on the humvee")
+	_check(cam.global_position.distance_to(humvee.global_position) < 3.0 and cam.global_position.y < humvee.global_position.y + 1.5, "the view is from the driver's seat")
+	_check((rig_hands().get("_cab") as Node3D).visible, "the cab is round it")
 
 	# Its first heading is where it was built to face. Turn it toward the river, on open ground.
 	var rig := current_scene.get_node("MacroRig")
@@ -65,3 +66,7 @@ func _run() -> void:
 	await _land()
 	_check(me.mode == Commander.Mode.POSSESSED and me.possessed == soldier and humvee.owner_id == me.owner_id, "a driver can be possessed from the table")
 	_finish("DRIVE")
+
+
+func rig_hands() -> Node3D:
+	return current_scene.get_node("MacroRig").get("hands")
