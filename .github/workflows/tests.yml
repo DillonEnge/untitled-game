@@ -23,3 +23,6 @@ jobs:
 
       - name: Run every stage
         run: bash tests/run_stages.sh
+
+      - name: Test the launcher
+        run: bash launcher/test.sh

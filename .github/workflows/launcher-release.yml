@@ -1,0 +1,69 @@
+# A tag like launcher-v1.0.0 builds the launcher, lets an older build update to it, and publishes it as the latest release.
+# Started by hand, or for a pull request that changes the launcher, it does everything but publish.
+name: Launcher release build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "launcher/**"
+      - ".github/workflows/launcher-release.yml"
+  push:
+    tags:
+      - "launcher-v[0-9]*"
+
+permissions:
+  contents: write
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 and export templates
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o godot.zip "$base/Godot_v4.8-stable_win64.exe.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v4.8-stable_export_templates.tpz"
+          unzip -q godot.zip -d godot
+          to="$(cygpath "$APPDATA")/Godot/export_templates/4.8.stable"
+          mkdir -p "$to"
+          unzip -q -j templates.tpz 'templates/windows_release_x86_64*' templates/version.txt -d "$to"
+          echo "GODOT=$(cygpath -m "$PWD/godot/Godot_v4.8-stable_win64_console.exe")" >> "$GITHUB_ENV"
+
+      - name: Export this version, and an old one to update from
+        run: |
+          version=1.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#launcher-v}"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p builds/launcher builds/old
+          for build in "old 0.0.1" "launcher $version"; do
+            set -- $build
+            sed -i "s/^config\/version=.*/config\/version=\"$2\"/" launcher/project.godot
+            sed -i "s/^application\/\(product\|file\)_version=.*/application\/\1_version=\"$2.0\"/" launcher/export_presets.cfg
+            "$GODOT" --headless --path launcher --import
+            "$GODOT" --headless --path launcher --export-release "Windows Desktop" "../builds/$1/EngehostGames.exe"
+            test -s "builds/$1/EngehostGames.exe"
+          done
+
+      - name: The old one updates itself and installs a game
+        run: python launcher/test_update.py builds/old/EngehostGames.exe builds/launcher/EngehostGames.exe "$VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EngehostGames
+          path: builds/launcher/EngehostGames.exe
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" builds/launcher/EngehostGames.exe --verify-tag --latest --title "Engehost Games ${GITHUB_REF_NAME#launcher-}" --notes "$(git tag -l --format='%(contents:subject)%0a%(contents:body)' "$GITHUB_REF_NAME")"
