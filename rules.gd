@@ -643,6 +643,14 @@ func crossing(from: Vector3, next: Vector3, over: Vector3, pad: float) -> Vector
 	return Vector3.ZERO
 
 
+# How near a walk has to get to a spot. Where a vehicle stands, beside it is as near as anybody gets.
+func arrives(at: Vector3, close: float) -> float:
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.flat(at) < 1.2 and humvee.velocity.length() < 0.1:
+			return maxf(close, 2.5)
+	return close
+
+
 # Watches a walk that gets nowhere, as when two ways round something look equally short. The answer goes back in as rest at the next step:
 # where the unit was in x and y, and in z the seconds it has been about there. It starts over once the unit gets away or arrives.
 func rested(rest: Vector3, from: Vector3, to: Vector3, delta: float) -> Vector3:

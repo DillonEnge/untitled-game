@@ -220,7 +220,10 @@ func think(delta: float) -> void:
 		Duty.MOVE:
 			if board_for != null and is_instance_valid(board_for):
 				goal = board_for.position
-			if flat(goal) <= 1.2 and is_down(goal):
+			var close := 1.2
+			for rules: Rules in Simulated.find_all(Rules):
+				close = rules.arrives(goal, close)
+			if flat(goal) <= close and is_down(goal):
 				if fresh:
 					quaternion = Rules.front(team_slot)
 				change_duty(Duty.HOLD)

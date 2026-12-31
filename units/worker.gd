@@ -141,7 +141,10 @@ func _step(delta: float, _input: PlayInput) -> void:
 			next_step()
 			stand(delta)
 		Job.WALK:
-			reached(goal, 0.6, delta)
+			var close := 0.6
+			for rules: Rules in Simulated.find_all(Rules):
+				close = rules.arrives(goal, close)
+			reached(goal, close, delta)
 		Job.TO_ORE:
 			if pile != null:
 				if not is_instance_valid(pile) or pile.metal <= 0 or not can_reach(pile.position):

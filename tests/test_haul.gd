@@ -72,4 +72,11 @@ func _run() -> void:
 	Simulated.send_command(me.send_walk, [crew[0], beyond])
 	await _until(func() -> bool: return crew[0].flat(beyond) < 1.0, 8.0)
 	_check(crew[0].flat(beyond) < 1.0, "a worker walks around a parked humvee, %.1f m left" % crew[0].flat(beyond))
+
+	# Sent to the very spot where it stands, they stop beside it and do not push for ever.
+	Simulated.send_command(me.send_walk, [crew[0], ride.position])
+	Simulated.send_command(me.send_move, [driver, ride.position])
+	await _ticks(30)
+	await _until(func() -> bool: return crew[0].job == Worker.Job.IDLE and driver.duty == Soldier.Duty.HOLD, 8.0)
+	_check(crew[0].job == Worker.Job.IDLE and driver.duty == Soldier.Duty.HOLD, "a walk to a parked humvee ends beside it: %.1f and %.1f m" % [crew[0].flat(ride.position), driver.flat(ride.position)])
 	_finish("HAUL")
