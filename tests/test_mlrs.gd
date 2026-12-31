@@ -141,6 +141,9 @@ func _run() -> void:
 	# The table: a move packs it up first, and it drives only then. Selecting everyone leaves a deployed one alone.
 	await _press(KEY_Q)
 	_check(not orders.selected.has(mlrs), "Q leaves a deployed MLRS out")
+	# A cloud that came up since would hide it from the click.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	await _ticks(4)
 	var stand := mlrs.position
 	var goal := Vector3(own * 3.0, 0.0, -16.0)
 	await _drive(mlrs, goal)
