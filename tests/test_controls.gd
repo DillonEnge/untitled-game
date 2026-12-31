@@ -191,7 +191,8 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	_check(friend.hp == hp and heart.glass_hp == before and heart.hp == heart_hp, "your own soldier blocks the shot unhurt")
 	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 55.0, 0.05, 14.0)])
 	await _ticks(30)
-	_look_at(heart.position + chest)
+	# The middle of the case, because from here rounds drift by some meters.
+	_look_at(heart.position + Vector3(0.0, 16.0, 0.0))
 	before = heart.glass_hp
 	await _shoot(4)
 	await _until(func() -> bool: return heart.glass_hp < before, 2.0)
