@@ -89,6 +89,8 @@ h1, h2, h3, .name, .pages b { font-family: "Barlow Condensed", "Arial Narrow", s
 .bar nav { display: flex; gap: 1.1rem; overflow-x: auto; flex: 1; scrollbar-width: none; }
 .bar nav a { padding: 0.85rem 0 0.7rem; border-bottom: 3px solid transparent; color: #bdb6ca; }
 .bar nav a[aria-current] { color: #ffffff; border-color: #b45cf0; }
+.get { display: inline-block; background: #8a2fc9; color: #ffffff; font-weight: 600; padding: 0.7rem 1.4rem; border-radius: 4px; text-decoration: none; }
+.get:hover { text-decoration: underline; }
 .bar .play { background: #8a2fc9; color: #ffffff; font-weight: 600; padding: 0.35rem 1rem; border-radius: 4px; }
 
 .hero { position: relative; background: #121016; color: #ffffff; }
@@ -169,6 +171,7 @@ footer a { font-weight: 600; font-size: 1.0625rem; }
   .bar { flex-wrap: wrap; gap: 0 1rem; padding-top: 0.5rem; }
   .bar nav { order: 1; flex: 0 0 100%; }
   .name { flex: 1; }
+  .part { scroll-margin-top: 7.5rem; }
   section { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 }
 
