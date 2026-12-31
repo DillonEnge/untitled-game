@@ -61,7 +61,7 @@ const TIPS := {
 	"all": "Every rocket it has loaded.",
 	"worker": "Mines, builds and operates the forge. Shift queues 5.",
 	"soldier": "Fights, drives, and can be stepped into. Shift queues 5.",
-	"humvee": "Four seats, and room for 12 metal. Send it to metal, and it hauls what workers load. Shift queues 5.",
+	"humvee": "Four seats, and room for 12 metal. A soldier drives. Send it to metal with workers aboard: they dig, ride home with it, and go again. Shift queues 5.",
 	"arms": "A box of 16 arms for the base. Shift queues 5.",
 }
 const PLAN_OF := {"trench": "T", "mlrs": "M", "pipe": "P", "bridge": "B"}
@@ -554,7 +554,7 @@ func _refresh_info(me: Commander, director: MatchDirector) -> void:
 			_describe("mlrs", "MLRS", "%s, %d arms, fuel %d%%" % [Ui.mlrs_status(unit), (unit as Mlrs).arms, ceili(100.0 * (unit as Humvee).tank / Rules.TANK)], float(unit.hp) / Rules.MLRS_HP)
 		else:
 			var ride := unit as Humvee
-			_describe("humvee", "Humvee", "%d of %d aboard, metal %d/%d, arms %d, fuel %d%%" % [ride.people(), ride.seats(), ride.cargo, Rules.HUMVEE_CARGO, ride.arms, ceili(100.0 * ride.tank / Rules.TANK)], float(ride.hp) / Rules.HUMVEE_HP)
+			_describe("humvee", "Humvee", "%d of %d aboard, metal %d/%d, arms %d, fuel %d%%" % [ride.people(), ride.seats(), ride.hauled(), Rules.HUMVEE_CARGO, ride.arms, ceili(100.0 * ride.tank / Rules.TANK)], float(ride.hp) / Rules.HUMVEE_HP)
 		return
 	if squad:
 		var health := 0
@@ -841,7 +841,7 @@ func _table_help() -> String:
 	if _orders.selected.is_empty():
 		return "Click a soldier or drag a box to select. Wheel or hold F zooms, arrows look around."
 	if _orders.selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
-		return "Right-click ground to drive, metal to haul it, or an MLRS to bring it arms. Shift adds the order after the last."
+		return "Right-click ground to drive, metal to haul it with the workers aboard, or an MLRS to bring it arms. Shift adds the order after the last."
 	return "Right-click to move or attack, Shift adds the order after the last. E steps into the soldier."
 
 
@@ -909,7 +909,7 @@ func _refresh_body(me: Commander) -> void:
 	elif body.ride != null:
 		words.append("Humvee %d/%d" % [body.ride.hp, Rules.HUMVEE_HP])
 		words.append("Arms %d/%d" % [body.ride.arms, Rules.HUMVEE_ARMS])
-		words.append("Metal %d/%d" % [body.ride.cargo, Rules.HUMVEE_CARGO])
+		words.append("Metal %d/%d" % [body.ride.hauled(), Rules.HUMVEE_CARGO])
 	if body.ride != null:
 		words.append("Fuel %d%%" % ceili(100.0 * body.ride.tank / Rules.TANK))
 	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 else Ui.INK)

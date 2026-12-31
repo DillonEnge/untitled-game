@@ -519,12 +519,17 @@ func _order(at: Vector2) -> void:
 			_boil(hands, _pond(ground))
 			return
 		if hands.is_empty() or work == null:
+			if work_verb(work) == "Haul":
+				# A tap beside the metal means the metal.
+				ground = work.position
+				if not Simulated.find_all(Worker).any(func(w: Worker) -> bool: return w.team_slot == Ui.me().slot and (w.task == "O" or selected.has(w.ride) or selected.has(w.board_for))):
+					_refuse("Workers have to load it: let some ride along, or send them to the metal")
 			_move(selected, ground)
 			return
 		_assign(hands, work, ground)
 		var others := selected.filter(func(unit: Node3D) -> bool: return not unit is Worker)
 		if not others.is_empty():
-			_move(others, ground)
+			_move(others, work.position if work is Deposit or work is Pickup else ground)
 		return
 	var me := Ui.me()
 	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)

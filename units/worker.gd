@@ -34,6 +34,8 @@ var dig: Trench
 # The humvee it sits in, and the one it is on its way to.
 var ride: Humvee
 var board_for: Humvee
+# The humvee it hauls with: it gets out at the metal, digs one, gets back in with it, and hands it in at the base.
+var truck: Humvee
 # How many loads it has brought since its last order, and how long it still digs for this one.
 var loads := 0
 var digs := 0.0
@@ -69,6 +71,7 @@ func give_task(next: String) -> void:
 	pile = null
 	dig = null
 	board_for = null
+	truck = null
 	loads = 0
 	change_job(Job.IDLE)
 
@@ -126,7 +129,13 @@ func _step(delta: float, _input: PlayInput) -> void:
 	if ride != null:
 		position = ride.position
 		velocity = Vector3.ZERO
+		for director: MatchDirector in Simulated.find_all(MatchDirector):
+			if carry_metal > 0 and director.near_base(team_slot, position):
+				deliver()
+				ride.loads += 1
 		return
+	if truck != null and job == Job.TO_ORE and (not is_instance_valid(truck) or truck.done_here()):
+		change_job(Job.IDLE)
 	match job:
 		Job.IDLE:
 			next_step()
@@ -186,9 +195,9 @@ func _step(delta: float, _input: PlayInput) -> void:
 			else:
 				walk_to(board_for.position, delta)
 		Job.TO_BANK:
-			var truck := truck_here()
-			if truck != null:
-				load_onto(truck, delta)
+			var near := truck_here()
+			if near != null:
+				load_onto(near, delta)
 				return
 			var home := home_spot()
 			if position.distance_to(home) <= Rules.BASE_RANGE:
@@ -253,6 +262,12 @@ func ride_belt(delta: float) -> void:
 
 # What the task asks for now. A finished or lost plan ends its task.
 func next_step() -> void:
+	if truck != null and (not is_instance_valid(truck) or truck.hp <= 0 or truck.driver == null):
+		truck = null
+	if truck != null and (carry_metal > 0 or truck.done_here()):
+		board_for = truck
+		change_job(Job.BOARD)
+		return
 	if task != "" and task != "O" and task != "F" and task != "S" and not plan_open(task):
 		# Home again, out of the way of what it built.
 		task = ""
@@ -463,21 +478,21 @@ func truck_here() -> Humvee:
 	var best: Humvee = null
 	var near := flat(home_spot())
 	for humvee: Humvee in Simulated.find_all(Humvee):
-		if humvee.slot == team_slot and humvee.hp > 0 and humvee.haul != Vector3.ZERO and flat(humvee.haul) < near and (Rules.bank(position) >= 0.0) == (Rules.bank(humvee.haul) >= 0.0):
+		if humvee.slot == team_slot and humvee.hp > 0 and humvee.driver != null and humvee.haul != Vector3.ZERO and flat(humvee.haul) < near and (Rules.bank(position) >= 0.0) == (Rules.bank(humvee.haul) >= 0.0):
 			near = flat(humvee.haul)
 			best = humvee
 	return best
 
 
 # Puts its metal in, or waits where the humvee stops until there is room.
-func load_onto(truck: Humvee, delta: float) -> void:
-	var there := truck.flat(truck.haul) <= Rules.HAUL_REACH
-	if flat(truck.position if there else truck.haul) > Rules.LOAD_REACH - 0.4:
-		walk_to(truck.position if there else truck.haul, delta)
+func load_onto(near: Humvee, delta: float) -> void:
+	var there := near.flat(near.haul) <= Rules.HAUL_REACH
+	if flat(near.position if there else near.haul) > Rules.LOAD_REACH - 0.4:
+		walk_to(near.position if there else near.haul, delta)
 		return
 	stand(delta)
-	if there and truck.cargo < Rules.HUMVEE_CARGO:
-		truck.cargo += carry_metal
+	if there and near.cargo < Rules.HUMVEE_CARGO:
+		near.cargo += carry_metal
 		carry_metal = 0
 		loads += 1
 		change_job(Job.IDLE)
@@ -504,7 +519,7 @@ func stand(delta: float) -> void:
 
 func walk_to(at: Vector3, delta: float) -> void:
 	var dest := at
-	var speed := Rules.SOLDIER_SPEED
+	var speed := Rules.WORKER_SPEED * (Rules.LOADED if carry_metal > 0 or carry_oil > 0 else 1.0)
 	for rules: Rules in Simulated.find_all(Rules):
 		dest = rules.way(position, at, 0.4)
 		over = rules.crossing(position, dest, over, 0.4)

@@ -81,10 +81,11 @@ func _run() -> void:
 	var early: float = fade.lost
 	var far := 0.0
 	var turned := 0.0
-	var faced := cam.global_basis.z
+	# All of the turn: a head that only rolls onto its side still looks the same way.
+	var faced := cam.global_basis.get_rotation_quaternion()
 	while me.mode == Commander.Mode.SPECTATING:
 		far = maxf(far, cam.global_position.distance_to(died))
-		turned = maxf(turned, cam.global_basis.z.angle_to(faced))
+		turned = maxf(turned, cam.global_basis.get_rotation_quaternion().angle_to(faced))
 		_check(cam.global_position.y < Rules.GLASS_H, "the view stays with the head") if cam.global_position.y >= Rules.GLASS_H else null
 		early = minf(early, fade.lost)
 		await process_frame

@@ -24,7 +24,7 @@ const POND_HALF := 12.0
 # How deep the bowl of a pond is.
 const POND_DEEP := 1.2
 # How long it is from one spell of clouds to the next, in seconds. Between them the sky clears.
-const SPELL := 100.0
+const SPELL := 160.0
 # The part of the fog that turns to dew each second.
 const DEW := 0.03
 const RAIN_START := 0.95
@@ -314,8 +314,8 @@ func fill_air() -> void:
 func react() -> void:
 	var at := lamp()
 	var full := POND_FULL / float(POND_COUNT)
-	# A match starts in a clear spell.
-	var brewing := smoothstep(-0.1, 0.7, sin(TAU * (hour - NOON) / SPELL - 0.3))
+	# A match starts at the beginning of a clear spell, so both players see their bases for the first 80 seconds.
+	var brewing := smoothstep(-0.1, 0.7, sin(TAU * (hour - NOON) / SPELL - 3.4))
 	var gain: PackedFloat32Array = []
 	gain.resize(POND_COUNT)
 	for i in COLS * ROWS:
@@ -452,14 +452,15 @@ func discharge() -> void:
 
 
 # How hard each swirl of the wind turns now, -1 to 1. Their beats never line up, so the wind never repeats.
+# They are slow, minutes long: whoever makes a cloud can count on where the wind takes it.
 func swirl(kind: int) -> float:
-	var beat := 0.061
+	var beat := 0.0122
 	if kind == 1:
-		beat = 0.083
+		beat = 0.0166
 	elif kind == 2:
-		beat = 0.047
+		beat = 0.0094
 	elif kind == 3:
-		beat = 0.107
+		beat = 0.0214
 	return sin(hour * beat + luck * (1.0 + 0.61 * float(kind)))
 
 

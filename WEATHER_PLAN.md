@@ -49,7 +49,7 @@ New `battlefield/air.gd`, `class_name Air extends SimulatedIdentity`. It replace
 | Rain | starts when `cloud` passes 0.95, stops at 0.4. Its strength `pour` eases toward 0 to 1 by how thick the cloud is, and lands 2 s of wind away | 0.35 of the cloud per second at full strength |
 | Lightning | `charge` builds where `cloud` is over 1.0 and `pour` over 0.6, moves with the wind, and leaks elsewhere. At 1 it strikes and drains 3 cells around. Only `pour` over 0.72 can bring it to the ground | about 3 to 8 bolts in 150 s, at least 1.6 s apart |
 | Return | 55% of the rain goes to the ponds, the rest wets the ground and drains | 0.02 per second |
-| Wind | four overlapping swirls that keep changing and never repeat, 0 at the glass, plus a pull toward thick cloud. Smoke and embers follow it | 14 m/s at most, usually 5 to 10 at its strongest place; 3 m/s pull |
+| Wind | four overlapping swirls that turn over 5 to 11 minutes and never repeat, so at one place the wind holds its direction for about 94 s, 0 at the glass, plus a pull toward thick cloud. Smoke and embers follow it | 14 m/s at most, usually 5 to 10 at its strongest place; 3 m/s pull |
 
 Total water is 360 units. The gap between the rain start and stop values makes separate showers instead of constant drizzle.
 
@@ -111,9 +111,20 @@ Each phase ends with the game playable and the live site updated.
 4. **Switch the rules.** Sight, leaving and speed read `Air`, and ponds slow units. Delete `cloud.gd`, `cloud.tscn`, the cloud model, `Rules.Weather`, its timers, and `spawn_clouds`. Built. Cloud detail is a setting, and drops by itself below 45 frames a second. With 22 soldiers in fog a whole tick took 0.38 ms.
 5. **Tune and document.** Bot matches, HUD text, minimap cloud cover, player and technical docs, `PLAN.md`. Built, except for tuning from a playtest, which is deferred. The small map showed cloud gathering in a checkerboard of single cells, so cloud now evens out slightly each step (`CLOUD_BLUR`). In the 150 second check that gives 66% clear, 18% rain and 15% fog, against 50%, 32% and 17% before. Then change `WATER` in `air.gd` first: less water gives a clearer table.
 
+## Players move the weather
+
+Added after the phases above. Both ways use things that were already there, and only move water, so the total stays the same.
+
+- **Boiling a pond.** A worker carries 20 L of oil to a pond and burns it in 10 s. That turns 5 of up to 40 parts of its water into cloud, which the wind takes along. In tests it drifted 0 to 105 m in 30 s.
+- **Airburst.** An MLRS rocket goes off in the clouds, on the line from its target to the seat of the player who fired it. 60% of the cloud there turns to vapor and the rest rains. The hole is about 80 m wide and lasts 7 to 9 s under a closed sky. Six rockets make it last 9 to 11 s.
+- **Reading the wind.** Lines at the ponds show where their steam will go while a worker is selected. Arrows on the small map show the wind over the whole table.
+
+A fan that blows clouds was considered and left out until these two have been played with.
+
 ## Tests
 
 - `test_air.gd` runs a day and a quarter: water adds up, a day has rain, fog and clear spells, ponds change level, and reflected places share a cell. Phase 4 adds: the depth of a line is the same from either end.
+- `test_weather.gd` boils a pond and bursts a cloud with real orders, and `test_bot_weather.gd` checks that the bot does both.
 - Two machines agree through a full day, and a late join lands on the same air.
 - `test_sight`, `test_stage6`, `test_drive`, `host_leave` and `client_leave` set the weather directly today. They move to two debug commands: set the hour, and fill a cell with cloud or fog.
 - Screenshots of noon, rain and dawn from both seats and on foot, to confirm the lamp stays out of the resting view.

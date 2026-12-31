@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Oil and Iron — command</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Match pages">
+      <a href="/docs/">Match</a>
+      <a href="/docs/philosophy.html">Philosophy</a>
+      <a href="/docs/world.html">World</a>
+      <a href="/docs/economy.html">Economy</a>
+      <a href="/docs/command.html" aria-current="page">Command</a>
+      <a href="/docs/combat.html">Combat</a>
+      <a href="/docs/sims.html">Sims</a>
+    </nav>
+    <a class="other" href="/docs/technical/">Code</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="hero">
+    <img src="/docs/img/orders.webp" width="1600" height="733" alt="Two soldiers on a bridge over the river of oil">
+    <div>
+      <h1>Command</h1>
+      <p>What is on the screen, what each button does, and how your units take orders.</p>
+    </div>
+  </header>
+  <main>
+    <nav class="parts" aria-label="On this page">
+      <a href="#the-screen">The screen</a>
+      <a href="#buttons-and-touch">Buttons and touch</a>
+      <a href="#giving-orders">Giving orders</a>
+      <a href="#how-units-behave">How units behave</a>
+    </nav>
+    <h2 class="part" id="the-screen">The screen</h2>
+    <div class="rows">
+      <section>
+        <h3>Aims</h3>
+        <div>
+        <p>The screen follows common strategy games, so most of it should need no explaining. It stays out of the way of the table, shows only what you can use now, and keeps every number that decides something in sight.</p>
+        <figure>
+          <img src="/docs/img/controls.webp" width="1200" height="844" loading="lazy" alt="The table with a worker selected">
+          <figcaption>The table with a worker selected, on a phone that unfolds.</figcaption>
+        </figure>
+        </div>
+      </section>
+      <section>
+        <h3>Along the top</h3>
+        <div>
+        <p>Metal, oil, fuel and arms of your base. Arms turn red when they run low. In the middle is the health of both hearts and their glass. On the right are the time of day, the match clock and the menu.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Along the bottom</h3>
+        <div>
+        <p>From left to right: the small map with nod, shake and laugh over it, the panel of what is selected, and the block of buttons. A line above them says what a tap or click will do now.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Small map</h3>
+        <div>
+        <p>It shows the whole table with your base on the left. It shades cloud and fog as strongly as they hide, shows rain in blue, and has arrows for the wind. A click turns your view there. A right-click sends what is selected.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Monitor</h3>
+        <div>
+        <p>A small screen stands on the table to your left. It lists what is wrong on your side for as long as it is: red for what has stopped, amber for what will. It shows a failing heart, a machine that is down, no operator, an empty dome, low arms, a forge without metal, a leaking pipe, an MLRS without crew or arms, dry tanks, empty guns and idle workers. With nothing wrong it says ALL CLEAR. Your opponent cannot read it.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Icons</h3>
+        <div>
+        <p>One set of pictures stands for the same thing everywhere: on buttons, over units and at the pointer. A squad is one icon with the number of its soldiers. Names that would cover each other are left out until you point at them. Only your own pieces have names and health bars.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Graphics</h3>
+        <div>
+        <p>Menu, Graphics. Quality starts on Auto, which looks its best and lowers itself when the game stays under 45 frames a second. Low, Medium, High and Ultra stay as you set them. 3D resolution saves the most, and the text stays sharp. No setting removes clouds, fog or rain, because they hide units. The Game tab has screen shake, bright lightning, and orange in place of red for the other player.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="buttons-and-touch">Buttons and touch</h2>
+    <div class="rows">
+      <section>
+        <h3>Where am I</h3>
+        <div>
+        <p>The line on top of the buttons is the path, like <b>Commands › Workers</b>. Back, or Esc, leads to all commands.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Buttons</h3>
+        <div>
+        <p>The buttons change with the selection. Each key sits where its button does, so a hand on Q to T, A to G and Z to B covers them all.</p>
+        <table><thead><tr><th scope="col">Selected</th><th scope="col">Upper row</th><th scope="col">Middle row</th><th scope="col">Lower row</th></tr></thead><tbody><tr><td>Nothing</td><td>Q all soldiers · W idle worker · R rally · T trench</td><td>A forge · G MLRS</td><td>C pipe · V ping · B bridge</td></tr><tr><td>Worker</td><td>T trench</td><td>S hold · D operate · G MLRS</td><td>C pipe · V ping · B bridge</td></tr><tr><td>Soldier</td><td>Q all soldiers · W squad · E step in</td><td>S hold · D operate</td><td>V ping</td></tr><tr><td>Humvee</td><td>E step in</td><td>S hold · G get out</td><td>V ping</td></tr><tr><td>MLRS</td><td>W airburst · E step in</td><td>A aim · S hold · D deploy · G get out</td><td>Z fire one · X fire all · V ping</td></tr><tr><td>Forge</td><td>R rally</td><td></td><td>Z worker · X soldier · C humvee · V arms</td></tr></tbody></table>
+        <p>F is Back. On a touch screen there is also Add, which does what Shift does with a keyboard. Once you have an MLRS, its button aims it instead of planning another.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Keyboard at the table</h3>
+        <div>
+        <p>Hold F to look closer. The wheel zooms to the pointer. Shift or Ctrl and 1 to 9 saves a group, and the number recalls it. Space turns to the last alert. Delete takes back a plan nobody started. N, K and L nod, shake and laugh.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Touch</h3>
+        <div>
+        <p>Tap to select and to order, drag to look, and pinch to zoom. Drag on the small map to look elsewhere. In a unit, a stick on the left moves you and buttons on the right do the rest. Everything a match needs can be done without a keyboard.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="giving-orders">Giving orders</h2>
+    <div class="rows">
+      <section>
+        <h3>Selecting</h3>
+        <div>
+        <p>Click a unit or drag a box. Double-click takes every soldier in view. A box around soldiers and workers takes the soldiers. A saved group comes back with its number.</p>
+        </div>
+      </section>
+      <section>
+        <h3>One tap does the likely thing</h3>
+        <div>
+        <p>With units selected, a tap or right-click on something orders what makes sense there: metal is mined, a plan is built, a pond is boiled, a humvee is boarded, an enemy is attacked, and ground is walked to. Shift adds the order after the last one, and a gold line shows the route.</p>
+        </div>
+      </section>
+      <section>
+        <h3>One after the other</h3>
+        <div>
+        <p>Hold Shift to add an order after the last one, for any unit. A gold line shows the route. An order without Shift drops the rest. A miner goes on to its next order once one load is home. A humvee waits for everybody who is on the way to it.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Building</h3>
+        <div>
+        <p>With a worker or nothing selected, B, C, G and T show a preview of a bridge, a pipe, an MLRS or a trench, green where it fits. A click places it. If workers are selected they go and build it, and otherwise nobody leaves their task. Right-click or Esc cancels. A selects the forge. There Z, X, C and V queue a worker, a soldier, a humvee and a box of arms, and a right-click sets where new soldiers walk to. A humvee sent to an MLRS keeps bringing it arms. A click on a queued unit cancels it for free.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Microphone</h3>
+        <div>
+        <p>You speak every table order into the microphone in front of you. A wire takes it to the field, so clouds and fog never stop it. A unit acts 0.4 s after you speak, once it has heard you. Your right hand rests beside it, and its first finger holds the key down while you speak. The ring then lights red. Your opponent sees that, and hears a mumble, but not what you ordered.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="how-units-behave">How units behave</h2>
+    <div class="rows">
+      <section>
+        <h3>Workers</h3>
+        <div>
+        <p>A worker does nothing until you give it a task, and the screen counts idle ones. A miner keeps mining. A builder comes home when its plan is done and is idle again. A new worker waits beside the belt.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Soldiers</h3>
+        <div>
+        <p><b>Hold.</b> A soldier without orders stands and shoots a near enemy soldier or worker it can see. It does not chase. It has a white bar on its mark.</p>
+        <p><b>Move.</b> A move order walks to the point, still shooting at enemies it sees within 16 m, then holds.</p>
+        <p><b>Attack.</b> An ordered soldier walks toward the enemy, then shoots. When that enemy dies, it holds again. A holding soldier notices an enemy within 16 m. One that shoots gives itself away by its muzzle flash, so soldiers with a clear view shoot back from as far as 40 m.</p>
+        <p><b>Follow.</b> A soldier in a squad follows the one of them you step into.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Squads</h3>
+        <div>
+        <p>Select two or more soldiers and press W. They are now one unit: a click on one picks all, and nobody starts the next order before all are done. Step into one, and the others follow. The board shows a squad as one icon with the number of its soldiers beside it, and a small dot for each of them. W again breaks the squad up.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Humvees</h3>
+        <div>
+        <p>A humvee has four seats, and one has to be a soldier who drives. Send a larger group to one, and the rest go to the next humvees within 40 m. G lets everybody out. Send a humvee to metal, and it hauls: the workers aboard get out, dig one each and ride home with it, over and over. It leaves nobody behind. The roof is open over the front seats, so a player inside can look up at their own head and hop back.</p>
+        </div>
+      </section>
+    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 800 172" role="img" aria-label="How far a soldier on its own reacts">
+          <defs></defs>
+          <rect x="0" y="96" width="800" height="36" rx="0" fill="var(--d-ground)"/>
+          <rect x="60" y="88" width="680" height="8" fill="var(--red)"/>
+          <rect x="60" y="80" width="306" height="8" fill="var(--d-dome)"/>
+          <rect x="60" y="72" width="272" height="8" fill="var(--d-tree)"/>
+          <g>
+          <circle cx="60" cy="68.7" r="6.5" fill="var(--blue)"/>
+          <path d="M52.2 96 L53.5 76.5 H66.5 L67.8 96 Z" fill="var(--blue)"/></g>
+          <g>
+          <circle cx="326" cy="72.9" r="5.5" fill="var(--red)"/>
+          <path d="M319.4 96 L320.5 79.5 H331.5 L332.6 96 Z" fill="var(--red)"/></g>
+          <g>
+          <circle cx="570" cy="72.9" r="5.5" fill="var(--red)"/>
+          <path d="M563.4 96 L564.5 79.5 H575.5 L576.6 96 Z" fill="var(--red)"/></g>
+          <g>
+          <circle cx="740" cy="72.9" r="5.5" fill="var(--red)"/>
+          <path d="M733.4 96 L734.5 79.5 H745.5 L746.6 96 Z" fill="var(--red)"/></g>
+          <path d="M60 132 v7" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="60" y="158" text-anchor="middle" font-size="14">0 m</text>
+          <path d="M230 132 v7" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="230" y="158" text-anchor="middle" font-size="14">10 m</text>
+          <path d="M400 132 v7" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="400" y="158" text-anchor="middle" font-size="14">20 m</text>
+          <path d="M570 132 v7" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="570" y="158" text-anchor="middle" font-size="14">30 m</text>
+          <path d="M740 132 v7" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="740" y="158" text-anchor="middle" font-size="14">40 m</text>
+          <text x="318" y="60" text-anchor="end" font-size="15" fill="var(--d-tree)" font-weight="600">notices: 16 m</text>
+          <text x="370" y="82" text-anchor="start" font-size="15" font-weight="600">attacks from 18 m</text>
+          <text x="720" y="64" text-anchor="end" font-size="15" fill="var(--red)" font-weight="600">answers fire: 40 m</text>
+        </svg>
+      </div>
+      <figcaption>A soldier on hold leaves a quiet enemy alone beyond 16 m, but shoots back at one that fires from up to 40 m. Sent to attack, it closes in and shoots from 18 m. With you inside, it reaches 40 m and reloads in 0.4 s instead of 0.7 to 1.7 s.</figcaption>
+    </figure>
+  </main>
+  <footer>
+    <a href="/docs/combat.html">Next: Combat</a>
+    <span>Checked against the game on 2026-12-31</span>
+  </footer>
+</body>
+</html>

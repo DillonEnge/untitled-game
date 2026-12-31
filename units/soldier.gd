@@ -189,7 +189,7 @@ func _step(delta: float, input: PlayInput) -> void:
 	if owner_id == 0:
 		think(delta)
 		return
-	var speed := Rules.SOLDIER_SPEED
+	var speed := Rules.SOLDIER_SPEED * (Rules.LOADED if loaded() else 1.0)
 	for rules: Rules in Simulated.find_all(Rules):
 		speed = rules.pace(speed, position)
 	var facing := Quaternion(Vector3.UP, input.yaw)
@@ -425,6 +425,14 @@ func stand(delta: float) -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
 	step_body(delta)
+
+
+# What a soldier carries is with the player inside it.
+func loaded() -> bool:
+	for commander: Commander in Simulated.find_all(Commander):
+		if commander.possessed == self:
+			return commander.carry_metal > 0 or commander.carry_oil > 0
+	return false
 
 
 func walk_to(at: Vector3, delta: float) -> void:

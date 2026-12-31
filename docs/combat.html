@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Oil and Iron — combat</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Match pages">
+      <a href="/docs/">Match</a>
+      <a href="/docs/philosophy.html">Philosophy</a>
+      <a href="/docs/world.html">World</a>
+      <a href="/docs/economy.html">Economy</a>
+      <a href="/docs/command.html">Command</a>
+      <a href="/docs/combat.html" aria-current="page">Combat</a>
+      <a href="/docs/sims.html">Sims</a>
+    </nav>
+    <a class="other" href="/docs/technical/">Code</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="hero">
+    <img src="/docs/img/fight.webp" width="1600" height="733" alt="The parts of two soldiers flying apart in an explosion">
+    <div>
+      <h1>Combat</h1>
+      <p>Step into a soldier, or fight from the table with rockets.</p>
+    </div>
+  </header>
+  <main>
+    <nav class="parts" aria-label="On this page">
+      <a href="#inside-a-unit">Inside a unit</a>
+      <a href="#weapons">Weapons</a>
+      <a href="#damage">Damage</a>
+    </nav>
+    <h2 class="part" id="inside-a-unit">Inside a unit</h2>
+    <div class="rows">
+      <section>
+        <h3>Enter</h3>
+        <div>
+        <p>From the table, point at your soldier and press E, or select it and press Possess. Your view closes in on it, a rush of light carries you over, and its sight starts up. That takes 1.1 s. Esc or Back cancels it.</p>
+        </div>
+      </section>
+      <section>
+        <h3>In the body</h3>
+        <div>
+        <p>The soldier obeys only once its eyes are open. You see its arms and its rifle. Hold Shift or the right mouse button to aim through the ring. In a humvee or an MLRS you sit in the driver's seat. A yellow glow marks the possessed soldier. Your head stays locked on it.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Keys</h3>
+        <div>
+        <p>On foot, WASD moves, a click fires, Shift or the right mouse button aims, Q hops, F takes metal or oil, R stores it, E gets into a vehicle and G calls a squad. The screen names only the keys that work where you stand. In an MLRS a click fires one rocket, R fires all and U deploys.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Hop</h3>
+        <div>
+        <p>Q hops to another of your soldiers. The new body keeps the facing it already had. The glow moves with you.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Leave</h3>
+        <div>
+        <p>Look up at your own head and hop. That works in any weather and costs nothing. Esc and a Leave button do not leave a soldier you already control.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Signal</h3>
+        <div>
+        <p>Thick cloud or fog between the soldier and your head drains your signal, from full to cut in 6 s. The colors fade, static and dark edges close in, and the sound dies away. Clear air restores it in 3 s. A hop takes the signal along as it is.</p>
+        <p>Cut off, you are thrown back to the table. The soldier lives on and holds its ground. The view clears in 2 s, and until then you cannot possess anyone. You cannot enter a soldier that stands in thick cloud or fog.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Death</h3>
+        <div>
+        <p>If the body dies under your control, you stay in its head as it flies off and comes to rest. Its signal fades over 4 s, and then you are back at the table. Hop, leave, a cut signal, or death leaves carried metal and oil on the table.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Squad</h3>
+        <div>
+        <p>G calls free soldiers within 25 m. They keep beside you and shoot what you hit, out to 40 m. G again frees them. A hop passes the squad to the new body. Step into a soldier of a squad you made at the table, and the rest of it follows you.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Humvee</h3>
+        <div>
+        <p>E enters a humvee beside you that has a free seat. The first in it drives. W and S drive, A and D steer. E gets out. A driver can be possessed from the table.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Heads</h3>
+        <div>
+        <p>V pings a spot for both players. N nods, K shakes, L laughs with your giant head.</p>
+        </div>
+      </section>
+    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 810 318" role="img" aria-label="The ways into a soldier and out of it">
+          <defs><marker id="d10-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--blue)"/></marker><marker id="d10-d-tree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--d-tree)"/></marker><marker id="d10-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--red)"/></marker></defs>
+          <rect x="20" y="90" width="190" height="110" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="115.0" y="141.0" text-anchor="middle" font-size="17" font-weight="600">At the table</text>
+          <text x="115.0" y="161.0" text-anchor="middle" font-size="14" fill="var(--soft)">you plan and order</text>
+          <rect x="600" y="90" width="190" height="110" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="695.0" y="141.0" text-anchor="middle" font-size="17" font-weight="600">In a soldier</text>
+          <text x="695.0" y="161.0" text-anchor="middle" font-size="14" fill="var(--soft)">it does what you do</text>
+          <path d="M210 118 H596" stroke="var(--d-tree)" stroke-width="3" fill="none" marker-end="url(#d10-d-tree)"/>
+          <text x="403" y="108" text-anchor="middle" font-size="15">step in: 1.1 s</text>
+          <path d="M600 172 H214" stroke="var(--blue)" stroke-width="3" fill="none" marker-end="url(#d10-blue)"/>
+          <text x="403" y="164" text-anchor="middle" font-size="15">look at your own head and hop: 1.1 s</text>
+          <path d="M660 200 V252 H150 V204" stroke="var(--red)" stroke-width="3" fill="none" marker-end="url(#d10-red)"/>
+          <text x="403" y="244" text-anchor="middle" font-size="15">6 s in thick cloud: cut off, and 2 s blind</text>
+          <path d="M720 200 V300 H90 V204" stroke="var(--red)" stroke-width="3" fill="none" marker-end="url(#d10-red)"/>
+          <text x="403" y="292" text-anchor="middle" font-size="15">it dies: 4 s until the signal fades</text>
+          <path d="M660 90 C650 20 740 20 730 86" stroke="var(--d-tree)" stroke-width="3" fill="none" marker-end="url(#d10-d-tree)"/>
+          <text x="640" y="34" text-anchor="end" font-size="15">hop to another soldier</text>
+        </svg>
+      </div>
+      <figcaption>You are in one place at a time. While you are in a soldier, nobody plans at the table.</figcaption>
+    </figure>
+    <div class="pictures">
+      <figure>
+        <img src="/docs/img/loop.webp" width="1200" height="550" loading="lazy" alt="">
+        <figcaption>Inside a soldier.</figcaption>
+      </figure>
+      <figure>
+        <img src="/docs/img/seat.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>Driving a humvee.</figcaption>
+      </figure>
+    </div>
+    <h2 class="part" id="weapons">Weapons</h2>
+    <div class="rows">
+      <section>
+        <h3>Gun</h3>
+        <div>
+        <p>Soldiers and workers are robots that hover on one jet. The jet blows away from where they go. They still need bridges to cross the river, and trenches still cover them.</p>
+        <p>Soldiers fire where they aim. Possessed: range 40, reload 0.4 s, damage 1. The first head shot knocks the helmet off. A shot at a bare head kills. Building walls, trees, machines, domes, hearts, and built MLRS launchers stop the shot. A squad does not fire as one: each soldier aims and reloads in its own time. A door or viewport does not. A shot from far off sounds dull and is heard late.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Rounds</h3>
+        <div>
+        <p>A soldier carries 16 rounds. Within 40 m of your base it fills up from the bank. Within 8 m of one of your humvees it fills up from that humvee, which loads 48 at the base by itself. A soldier that runs out goes for more on its own and walks back to its post. The glass of a heart takes 100 rounds, more than six full guns, so breaking it takes a squad with a humvee behind it, several raids, or rockets.</p>
+        </div>
+      </section>
+      <section>
+        <h3>MLRS</h3>
+        <div>
+        <p>Press G and click your bank. Workers bring 4 metal. One soldier sits in it. It fires only deployed and drives only packed up. Deploying takes 4 s and packing up takes 3 s, both with a soldier inside. Deploy switches between the two: D at the table, U in its seat. A move order packs it up first.</p>
+        <p>Select a finished MLRS and press A to aim it. It reaches 165 m, so it has to stand within about 25 m of the middle of the river to hit the near side of the enemy heart. A ring shows the reach. Click any ground inside it, on either side of the river, to lock the aim, and it deploys where it stands. With nobody inside, the nearest free soldier gets in.</p>
+        <p>It has 6 tubes and loads one rocket every 2.7 s, for 4 arms each. It fires only when told: with it selected, Z fires one rocket and X all that are loaded. W switches it to Airburst: its rockets then go off in the clouds and open the sky, and hurt nobody. <a href="/docs/world.html#moving-the-weather">World</a> tells more. From the driver's seat a click fires one and R fires all.</p>
+        <p>The arms come from its own rack, which holds 48. Workers bring the first salvo with the metal. Then send a humvee with a driver to it. The humvee loads 48 at the base, brings them, and keeps going back for more until you send it somewhere else. The rack also fills within 40 m of your base.</p>
+        <p>Each rocket lands inside 9 m of the reticle. Red rings show both players where they come down. 16 hp.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Dome</h3>
+        <div>
+        <p>Each dome starts with 12 intercepts, two whole salvos. It takes in one more every 10 s, for 4 arms, while the bank holds 16 or more. A dome with ammo fires an interceptor at each enemy rocket that will come within 45 m. The two meet at the edge of that range and explode in the air. Each launch spends one shot. Nothing below is hurt.</p>
+        </div>
+      </section>
+    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 830 370" role="img" aria-label="A rocket and the interceptor that meets it">
+          <defs><marker id="d11-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--red)"/></marker></defs>
+          <rect x="0" y="300" width="830" height="30" rx="0" fill="var(--d-ground)"/>
+          <path d="M492.0 300 A162.0 162.0 0 0 1 816.0 300.0 L816.0 300 Z" fill="var(--d-dome)" opacity="0.25"/>
+          <rect x="26" y="278" width="44" height="14" rx="2" fill="var(--blue)"/>
+          <circle cx="36" cy="295" r="6" fill="var(--ink)"/>
+          <circle cx="60" cy="295" r="6" fill="var(--ink)"/>
+          <path d="M40 276 l30 -16" stroke="var(--ink)" stroke-width="8"/>
+          <path d="M70.0 262.0 L79.7 246.1 L89.5 230.7 L99.2 215.9 L108.9 201.6 L118.7 187.8 L128.4 174.6 L138.1 162.0 L147.9 149.8 L157.6 138.3 L167.3 127.2 L177.1 116.7 L186.8 106.8 L196.5 97.4 L206.3 88.5 L216.0 80.2 L225.7 72.4 L235.5 65.1 L245.2 58.4 L254.9 52.2 L264.7 46.6 L274.4 41.5 L284.1 37.0 L293.9 33.0 L303.6 29.6 L313.3 26.6 L323.1 24.3 L332.8 22.4 L342.5 21.2 L352.3 20.4 L362.0 20.2 L371.7 20.5 L381.5 21.4 L391.2 22.8 L400.9 24.8 L410.7 27.3 L420.4 30.4 L430.1 33.9 L439.9 38.1 L449.6 42.7 L459.3 48.0 L469.1 53.7 L478.8 60.0 L488.5 66.8 L498.3 74.2 L508.0 82.2 L517.7 90.6 L527.5 99.6 L537.2 109.2 L546.9 119.3 L556.7 129.9 L566.4 141.1 L576.1 152.8 L585.9 165.0" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
+          <path d="M585.9 165.0 L595.6 177.8 L605.3 191.2 L615.1 205.1 L624.8 219.5 L634.5 234.4 L644.3 250.0 L654.0 266.0" stroke="var(--ink)" stroke-width="2.5" fill="none" stroke-dasharray="6 6"/>
+          <rect x="640.0" y="256" width="28" height="44" rx="3" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
+          <circle cx="620.0" cy="293" r="8" fill="var(--d-dome)"/>
+          <path d="M620.0 286 L590.9 172.0" stroke="var(--red)" stroke-width="2.5" fill="none" marker-end="url(#d11-red)"/>
+          <path d="M575.9 155.0 l20 20 m0 -20 l-20 20" stroke="var(--red)" stroke-width="4"/>
+          <text x="64" y="320" text-anchor="middle" font-size="15" font-weight="600">MLRS</text>
+          <text x="654.0" y="320" text-anchor="middle" font-size="15" font-weight="600">heart and dome</text>
+          <path d="M60 342 H654.0" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <path d="M60 336 v12 M654.0 336 v12" stroke="var(--ink)" stroke-width="2" fill="none"/>
+          <text x="357.0" y="362" text-anchor="middle" font-size="15">165 m at most</text>
+          <text x="569.86" y="169.03" text-anchor="end" font-size="15">they meet here</text>
+          <path d="M668.0 300 L783.6 202.8" stroke="var(--ink)" stroke-width="2" fill="none" stroke-dasharray="3 5"/>
+          <text x="754.0" y="260" text-anchor="start" font-size="15">45 m</text>
+        </svg>
+      </div>
+      <figcaption>To scale, except for the height of the arc. The dome fires when rocket and interceptor will meet at the edge of its reach. It has 12 shots, so two whole salvos use it up.</figcaption>
+    </figure>
+    <div class="rows"><table><thead><tr><th scope="col"></th><th scope="col">Soldier or worker</th><th scope="col">Glass, heart, machine</th><th scope="col">Building or tree</th><th scope="col">Dome</th></tr></thead><tbody><tr><td>Round</td><td>1 of 3 hp</td><td>1</td><td>Stops it, takes no harm</td><td>Stops it</td></tr><tr><td>Rocket</td><td>2, within 5 m</td><td>8</td><td>Falls</td><td>Spends one shot of the dome</td></tr></tbody></table></div>
+    <h2 class="part" id="damage">Damage</h2>
+    <div class="rows">
+      <section>
+        <h3>Units</h3>
+        <div>
+        <p>A soldier or worker that is hit throws sparks, and with 1 hp left it smokes as well. A humvee or MLRS sparks and smokes a little below 70 percent of its hp, and smokes thickly below 35.</p>
+        <p>At 0 hp it explodes. Its parts fly off, bounce and tumble, a new way every time, and stay where they come to rest. The hull of a vehicle burns on the spot. The parts of the last 60 units are kept, the next match included, where they come to lie on its new hills. They stop nobody.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Rockets</h3>
+        <div>
+        <p>Rockets knock down buildings and trees, and hurt everything near where they land, your own side included: units, vehicles, machines and the heart. A humvee has 12 hp, so two rockets break it. Trenches stay. After glass breaks, the heart loses 1 hp each second.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Broken case</h3>
+        <div>
+        <p>Each hit on the glass round a heart leaves a crack where it landed. The weaker the glass, the farther its cracks run, until they join up into shards. When the glass breaks, its liquid falls, runs over the ground and soaks away. It hurts nobody. The heart drops to the deck and rolls onto its side, still joined to its cable. It is hit as if it stood where it was.</p>
+        </div>
+      </section>
+    </div>
+    <div class="pictures">
+      <figure>
+        <img src="/docs/img/hurt.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>Badly hurt soldiers smoke.</figcaption>
+      </figure>
+      <figure>
+        <img src="/docs/img/parts.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>What is left of them scatters and stays.</figcaption>
+      </figure>
+      <figure>
+        <img src="/docs/img/fallen.webp" width="1200" height="656" loading="lazy" alt="">
+        <figcaption>A broken case: the liquid runs off and the heart falls on its side.</figcaption>
+      </figure>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/sims.html">Next: Sims</a>
+    <span>Checked against the game on 2026-12-31</span>
+  </footer>
+</body>
+</html>

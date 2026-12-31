@@ -24,7 +24,8 @@ var arms := 0
 var tank: float = Rules.TANK
 # The launcher it brings arms to, back and forth, until it is sent somewhere else.
 var serves: Humvee
-# Metal on board, and where it waits for workers to load it. Zero for nowhere. Full, it takes the metal home and comes back.
+# Where it hauls metal from, zero for nowhere. Workers aboard get out there, dig one each and get back in, and it takes them home and
+# comes back. Workers who came on foot load what they dig as cargo. Without a crew of its own it waits until that is full.
 var cargo := 0
 var haul := Vector3.ZERO
 # How many loads it has brought since its last order.
@@ -149,6 +150,56 @@ func take_worker(worker: Worker) -> void:
 	worker.board_for = null
 
 
+# Metal in its bed and in the hands of those aboard.
+func hauled() -> int:
+	var sum := cargo
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self:
+			sum += worker.carry_metal
+	return sum
+
+
+# Those who got out to dig, and are not back yet.
+func hands_out() -> int:
+	var count := 0
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.truck == self and worker.ride == null:
+			count += 1
+	return count
+
+
+# Whether those who dig should get back in, with metal or without.
+func done_here() -> bool:
+	return haul == Vector3.ZERO or duty == Duty.MOVE or not metal_near(haul)
+
+
+# Whether somebody aboard could still dig.
+func idle_hands() -> bool:
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self and worker.carry_metal == 0:
+			return true
+	return false
+
+
+func send_hands() -> void:
+	# On the side of the metal, next to each other, so that the humvee is not in their way.
+	var to := haul - position
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.remaining > 0 and deposit.position.distance_to(haul) <= Rules.HAUL_REACH:
+			to = deposit.position - position
+	to.y = 0.0
+	to = to.normalized() if to.length() > 0.1 else quaternion * Vector3(0.0, 0.0, -1.0)
+	var next := 0
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self and worker.carry_metal == 0:
+			worker.ride = null
+			var along := 1.2 * float(next % 3 - 1)
+			worker.position = position + to * 1.9 + Vector3(-to.z * along, 0.0, to.x * along)
+			worker.give_task("O")
+			worker.truck = self
+			next += 1
+
+
 func seat_driver(soldier: Soldier) -> void:
 	driver = soldier
 	if soldier.owner_id != 0:
@@ -180,6 +231,9 @@ func drop() -> void:
 		if worker.ride == self:
 			worker.ride = null
 			worker.position = position + spots[next % 4]
+			worker.give_task("")
+			if worker.carry_metal > 0:
+				worker.change_job(Worker.Job.TO_BANK)
 			next += 1
 	if owner_id != 0:
 		remove_ownership()
@@ -218,7 +272,12 @@ func _step(delta: float, input: PlayInput) -> void:
 	if rolls and onward != Vector3.ZERO and flat(goal) <= 1.6:
 		goal = onward
 		onward = Vector3.ZERO
-	if flat(goal) <= 1.6:
+	if hands_out() > 0 or haul != Vector3.ZERO and coming() > 0:
+		# It leaves nobody behind.
+		stand(delta)
+		return
+	# Beside the metal, not on top of it.
+	if flat(goal) <= (3.2 if haul != Vector3.ZERO and goal == haul else 1.6):
 		duty = Duty.HOLD
 		rolls = false
 		stand(delta)
@@ -245,17 +304,20 @@ func supply() -> void:
 		order_drive(stop)
 
 
-# Between the metal and its base. Workers there load it, and MatchDirector.tick_supply() unloads it.
+# Between the metal and its base. Workers load it, and MatchDirector.tick_supply() unloads it.
 func fetch() -> void:
 	var left := metal_near(haul)
-	if cargo <= 0 and not left:
+	if hauled() <= 0 and hands_out() == 0 and not left:
 		haul = Vector3.ZERO
 		return
 	var stop := haul
-	if cargo >= Rules.HUMVEE_CARGO or not left:
+	if cargo >= Rules.HUMVEE_CARGO or not left or hauled() > cargo and not idle_hands():
 		stop = Vector3((Rules.BASE_X - 32.0) * (1.0 if slot == 0 else -1.0), 0.0, 12.0)
-	if flat(stop) > 3.0:
-		order_drive(stop)
+	if flat(stop) > 3.5:
+		if hands_out() == 0:
+			order_drive(stop)
+	elif stop == haul:
+		send_hands()
 
 
 # On the belt of its forge. Orders wait until it stands on the ground.

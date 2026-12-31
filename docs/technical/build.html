@@ -4,21 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Oil and Iron — build, test, serve</title>
+  <title>Oil and Iron — build</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
   <div class="bar">
     <a class="name" href="/docs/">Oil and Iron</a>
     <nav aria-label="Code pages">
-      <a href="/docs/technical/">Overview</a>
-      <a href="/docs/technical/split.html">Split</a>
-      <a href="/docs/technical/files.html">Files</a>
-      <a href="/docs/technical/tick.html">Tick</a>
-      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/">Architecture</a>
       <a href="/docs/technical/units.html">Units</a>
-      <a href="/docs/technical/fight.html">Fight</a>
-      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/combat.html">Combat</a>
       <a href="/docs/technical/economy.html">Economy</a>
       <a href="/docs/technical/build.html" aria-current="page">Build</a>
     </nav>
@@ -40,7 +35,14 @@
       <section>
         <h2>Suite</h2>
         <div>
-        <p><span class="path">./tests/run_stages.sh</span> imports, rebuilds, then runs the headless checks. A pass ends with ALL STAGES PASS.</p>
+        <p><span class="path">./tests/run_stages.sh</span> imports, rebuilds, then runs the headless checks. A pass ends with ALL STAGES PASS. GitHub runs it for each pull request.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Simulated matches</h2>
+        <div>
+        <p><span class="path">tools/sims.sh</span> plays bot against bot, 40 matches with 4 side by side, as fast as the machine can. <span class="path">tools/sims.sh 100 6 2 1</span> plays 100, 6 side by side, blue on Hard against red on Normal. <span class="path">REAL=1</span> slows them to the speed of a real match. It plays a copy of the working tree, so you can go on editing. One run goes at a time, and Ctrl+C ends it. The two last numbers are the levels: 0 Easy, 1 Normal, 2 Hard.</p>
+        <p><a href="/sims/">/sims/</a> shows them as they run: units, clouds, wind and the plan of both bots. The Finished tab lists the results and plays any match back, until the next run clears them. The page only reads files that <span class="path">tests/match_feed.gd</span> writes to <span class="path">builds/sims</span>. Nobody can start a match from it. <a href="/docs/sims.html">Sims</a> tells how to read it.</p>
         </div>
       </section>
       <section>
@@ -49,45 +51,67 @@
         <p>Web export writes <span class="path">builds/web/index.html</span>. Docs stay in <span class="path">docs/</span>, outside that folder.</p>
         </div>
       </section>
+      <section>
+        <h2>Releases</h2>
+        <div>
+        <p>A pushed tag builds and publishes. <span class="path">v0.2.0</span> is the game, <span class="path">launcher-v1.0.0</span> the launcher in <span class="path">launcher/</span>, a Godot project of its own. The message of the tag is the news the launcher shows.</p>
+        <p>The launcher reads the releases, checks the SHA-256 of each download, and updates the game and itself. <span class="path">launcher/test.sh</span> tests it.</p>
+        </div>
+      </section>
     </div>
-    <div class="art" tabindex="0" role="group" aria-label="Diagram">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Build path from scripts to the served game and docs">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
-        </marker>
-      </defs>
-      <rect x="40" y="40" width="200" height="64" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="140" y="78" text-anchor="middle" font-size="16">simulated scripts</text>
-      <rect x="280" y="40" width="200" height="64" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="380" y="78" text-anchor="middle" font-size="16">build_game.gd</text>
-      <rect x="520" y="40" width="200" height="64" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="620" y="78" text-anchor="middle" font-size="16">.godot/purr</text>
-      <path d="M240 72 H280" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <path d="M480 72 H520" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <rect x="40" y="180" width="200" height="64" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="140" y="210" text-anchor="middle" font-size="16">run_stages.sh</text>
-      <text x="140" y="230" text-anchor="middle" font-size="13">rebuild, then checks</text>
-      <rect x="280" y="180" width="200" height="64" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="380" y="218" text-anchor="middle" font-size="16">Web export</text>
-      <rect x="520" y="180" width="200" height="64" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="620" y="210" text-anchor="middle" font-size="16">builds/web</text>
-      <text x="620" y="230" text-anchor="middle" font-size="13">play at /</text>
-      <path d="M480 212 H520" fill="none" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <rect x="160" y="320" width="200" height="64" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="260" y="358" text-anchor="middle" font-size="16">docs/</text>
-      <rect x="420" y="320" width="220" height="64" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="530" y="348" text-anchor="middle" font-size="16">serve_web.py 7464</text>
-      <text x="530" y="368" text-anchor="middle" font-size="13">/docs and /docs/technical</text>
-      <path d="M360 352 H420" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="380" y="420" text-anchor="middle" font-size="14">Caddy sends oil.engehost.net to this port</text>
-    </svg>
-    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 860 346" role="img" aria-label="From the scripts to the live site">
+          <defs><marker id="d17-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>
+          <rect x="20" y="40" width="140" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="90.0" y="71.0" text-anchor="middle" font-size="17" font-weight="600">Scripts</text>
+          <text x="90.0" y="91.0" text-anchor="middle" font-size="14" fill="var(--soft)">.gd files</text>
+          <rect x="230" y="40" width="170" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="315.0" y="71.0" text-anchor="middle" font-size="17" font-weight="600">build_game.gd</text>
+          <text x="315.0" y="91.0" text-anchor="middle" font-size="14" fill="var(--soft)">compiles the match</text>
+          <rect x="470" y="40" width="150" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="545.0" y="71.0" text-anchor="middle" font-size="17" font-weight="600">.godot/purr</text>
+          <text x="545.0" y="91.0" text-anchor="middle" font-size="14" fill="var(--soft)">what tests run</text>
+          <rect x="470" y="150" width="150" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="545.0" y="191.0" text-anchor="middle" font-size="17" font-weight="600">Web export</text>
+          <rect x="690" y="150" width="150" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="765.0" y="191.0" text-anchor="middle" font-size="17" font-weight="600">builds/web</text>
+          <path d="M160 75 H226" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <path d="M400 75 H466" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <path d="M545 110 V146" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <path d="M620 185 H686" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <rect x="20" y="150" width="140" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="90.0" y="181.0" text-anchor="middle" font-size="17" font-weight="600">Bot matches</text>
+          <text x="90.0" y="201.0" text-anchor="middle" font-size="14" fill="var(--soft)">sims.sh</text>
+          <rect x="230" y="150" width="170" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="315.0" y="191.0" text-anchor="middle" font-size="17" font-weight="600">builds/sims</text>
+          <path d="M160 185 H226" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <rect x="20" y="260" width="140" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="90.0" y="301.0" text-anchor="middle" font-size="17" font-weight="600">docs/</text>
+          <rect x="470" y="260" width="150" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="545.0" y="291.0" text-anchor="middle" font-size="17" font-weight="600">serve_web.py</text>
+          <text x="545.0" y="311.0" text-anchor="middle" font-size="14" fill="var(--soft)">port 7464</text>
+          <rect x="690" y="260" width="150" height="70" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="765.0" y="291.0" text-anchor="middle" font-size="17" font-weight="600">Caddy</text>
+          <text x="765.0" y="311.0" text-anchor="middle" font-size="14" fill="var(--soft)">the live site</text>
+          <path d="M160 295 H466" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <text x="313" y="285" text-anchor="middle" font-size="14">read as they are</text>
+          <path d="M315 220 V270 H466" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <text x="328" y="244" text-anchor="start" font-size="14">/sims/</text>
+          <path d="M765 220 V240 H545 V256" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <path d="M620 295 H686" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d17-ink)"/>
+          <text x="690" y="72" text-anchor="start" font-size="14">run_stages.sh runs</text>
+          <text x="690" y="92" text-anchor="start" font-size="14">the tests from here</text>
+          <path d="M620 75 H684" stroke="var(--ink)" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
+        </svg>
+      </div>
+      <figcaption><span class="path">deploy_web.sh</span> does the upper row and the export in a copy, and swaps <span class="path">builds/web</span> only when all of it worked. A change to <span class="path">docs/</span> is live at once.</figcaption>
+    </figure>
     <div class="rows">
       <section>
         <h2>Serve</h2>
         <div>
-        <p><span class="path">python3 tools/serve_web.py 7464</span> serves the game and the docs. It sends COOP, COEP, and no-cache.</p>
+        <p><span class="path">python3 tools/serve_web.py 7464</span> serves the game, the docs and the simulated matches. It sends COOP, COEP, and no-cache.</p>
         </div>
       </section>
       <section>
@@ -117,8 +141,8 @@
     </div>
   </main>
   <footer>
-    <a href="/docs/technical/">Next: Overview</a>
-    <span>Checked against the game on 2026-12-29</span>
+    <a href="/docs/technical/">Next: Architecture</a>
+    <span>Checked against the game on 2026-12-31</span>
   </footer>
 </body>
 </html>

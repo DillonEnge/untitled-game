@@ -18,6 +18,9 @@ const GLANCE := 0.25
 # More workers than this at one deposit get in each other's way, and none goes to one with an enemy this near.
 const CREW := 2
 const DANGER := 25.0
+# Metal farther from its base than this is fetched with a humvee, and so many workers ride along.
+const HAUL_FROM := 65.0
+const HAULERS := 3
 # It orders a box of arms when the stock is under this. A siege needs more.
 const ARMS_LOW := 24
 const ARMS_SIEGE := 48
@@ -146,7 +149,7 @@ static func side(slot := -1) -> Commander:
 
 # The next order as [command, values], or [] when all is well.
 func think(me: Commander, director: MatchDirector) -> Array:
-	for part: Callable in [_recall, _man_line, _defend, _operate, _put_to_work, _pipe, _bridge, _train, _dig, _clear_sky, _attack, _siege, _steam, _hunt, _line_up]:
+	for part: Callable in [_recall, _man_line, _defend, _operate, _haul, _put_to_work, _pipe, _bridge, _train, _dig, _clear_sky, _attack, _siege, _steam, _hunt, _line_up]:
 		var order: Array = part.call(me, director)
 		if not order.is_empty():
 			return order
@@ -169,6 +172,7 @@ func facts(me: Commander, director: MatchDirector) -> Dictionary:
 		"arms": int(director.arms_bank.get(me.slot, 0)),
 		"hands": workers(me).size() - 1,
 		"guns": guns,
+		"far": _is_far(me, _metal(me)),
 		"foes": known.filter(func(foe: Node3D) -> bool: return foe is Soldier).size(),
 		"prey": known.filter(func(foe: Node3D) -> bool: return foe is Worker).size(),
 		"near": near.size(),
@@ -268,7 +272,7 @@ func _defend(me: Commander, _director: MatchDirector) -> Array:
 
 # Keeps somebody at the forge. The last worker leaves it to mine when the bank is empty, and comes back for the next unit.
 func _operate(me: Commander, director: MatchDirector) -> Array:
-	var hands := workers(me).filter(func(worker: Worker) -> bool: return worker.belt <= 0.0)
+	var hands := workers(me).filter(func(worker: Worker) -> bool: return worker.belt <= 0.0 and worker.ride == null)
 	var broke := int(director.metal_bank.get(me.slot, 0)) < 1
 	if not workers(me).is_empty():
 		_clerk = null
@@ -296,20 +300,59 @@ func _send_clerk(me: Commander) -> Array:
 
 func _put_to_work(me: Commander, _director: MatchDirector) -> Array:
 	for worker in workers(me):
-		if not worker.idle() or worker.belt > 0.0:
+		if not worker.idle() or worker.belt > 0.0 or worker.board_for != null:
 			continue
-		var best: Deposit = null
-		var least := 1000.0
-		for deposit: Deposit in Simulated.find_all(Deposit):
-			if deposit.remaining <= 0 or not worker.can_reach(deposit.position) or not knowledge.near(deposit.position, DANGER).filter(func(foe: Node3D) -> bool: return foe is Soldier).is_empty():
-				continue
-			var crew := workers(me).filter(func(other: Worker) -> bool: return other.ore == deposit).size()
-			var far := deposit.position.distance_to(me.base_position()) + (1000.0 if crew >= CREW else 0.0)
-			if best == null or far < least:
-				least = far
-				best = deposit
+		var best := _metal(me, worker)
 		if best != null:
 			return [me.send_mine, [worker, best]]
+	return []
+
+
+# The nearest metal to its base with no enemy soldier about, for this worker or for anybody who stays on this side of the river.
+func _metal(me: Commander, worker: Worker = null) -> Deposit:
+	var best: Deposit = null
+	var least := 10000.0
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		var there := worker.can_reach(deposit.position) if worker != null else (Rules.bank(deposit.position) >= 0.0) == (me.slot == 0)
+		if deposit.remaining <= 0 or not there or knowledge.near(deposit.position, DANGER).any(func(foe: Node3D) -> bool: return foe is Soldier):
+			continue
+		var crew := 0 if worker == null else workers(me).filter(func(other: Worker) -> bool: return other.ore == deposit).size()
+		var far := deposit.position.distance_to(me.base_position()) + (1000.0 if crew >= CREW else 0.0)
+		if far < least:
+			least = far
+			best = deposit
+	return best
+
+
+func _is_far(me: Commander, metal: Deposit) -> bool:
+	return metal != null and metal.position.distance_to(me.base_position()) > HAUL_FROM
+
+
+# Metal that is far off comes home by humvee: a soldier for the wheel, then workers, then off to the metal.
+func _haul(me: Commander, _director: MatchDirector) -> Array:
+	for ride: Humvee in Simulated.find_all(Humvee):
+		if ride is Mlrs or ride.slot != me.slot or ride.hp <= 0 or ride.belt > 0.0 or ride.rolls:
+			continue
+		var crew := workers(me).filter(func(one: Worker) -> bool: return one.ride == ride or one.truck == ride or one.board_for == ride)
+		if ride.serves != null:
+			# It brings arms now, and has no use for them.
+			return [me.send_leave_ride, [ride]] if not crew.is_empty() else []
+		var metal := _metal(me)
+		if not _is_far(me, metal) or ride.haul != Vector3.ZERO:
+			return []
+		if ride.driver == null:
+			var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.board_for == null)
+			if free.is_empty() or ride.coming() > 0:
+				return []
+			free.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(ride.position) < b.flat(ride.position))
+			return [me.send_board, [free[0], ride]]
+		var hands := workers(me).filter(func(one: Worker) -> bool: return not one in crew and one.belt <= 0.0 and one.carry_metal == 0 and (one.task == "O" or one.idle()))
+		if crew.size() < HAULERS and not hands.is_empty():
+			hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(ride.position) < b.flat(ride.position))
+			return [me.send_board_worker, [hands[0], ride]]
+		if not crew.is_empty() and ride.duty == Humvee.Duty.HOLD:
+			return [Callable(me, "send_drive"), [ride, metal.position]]
+		return []
 	return []
 
 
@@ -335,7 +378,7 @@ func _builder(me: Commander, kind: String, most: int) -> Array:
 	if hands.filter(func(worker: Worker) -> bool: return worker.task == kind).size() >= most:
 		return []
 	for worker in hands:
-		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0:
+		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0 and worker.ride == null:
 			return [me.send_build, [worker, kind]]
 	return []
 
@@ -522,12 +565,15 @@ func _train(me: Commander, director: MatchDirector) -> Array:
 	var hands := workers(me).size() - 1 + queue.count("W")
 	var guns := soldiers(me).size() + queue.count("S")
 	var kind := ""
-	if hands < 2 or hands < strategist.workers and guns >= hands:
+	if hands < 2:
+		kind = "W"
+	# It is worth more than another worker on foot.
+	elif Simulated.find_all(Humvee).filter(func(one: Humvee) -> bool: return one.slot == me.slot and not one is Mlrs).size() + queue.count("H") < strategist.humvees:
+		kind = "H"
+	elif hands < strategist.workers and guns >= hands:
 		kind = "W"
 	elif not "A" in queue and int(director.arms_bank.get(me.slot, 0)) < (ARMS_SIEGE if strategist.posture == BotStrategist.Posture.SIEGE and facts(me, director).launcher else ARMS_LOW):
 		kind = "A"
-	elif Simulated.find_all(Humvee).filter(func(one: Humvee) -> bool: return one.slot == me.slot and not one is Mlrs).size() + queue.count("H") < strategist.humvees:
-		kind = "H"
 	elif guns < strategist.soldiers:
 		kind = "S"
 	return [] if kind == "" else [me.order_unit, [kind]]

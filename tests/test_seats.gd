@@ -80,8 +80,42 @@ func _run() -> void:
 	var bank := int(director.metal_bank[me.slot])
 	await _until(func() -> bool: return rides[1].loads > 0, 40.0)
 	_check(int(director.metal_bank[me.slot]) >= bank + Rules.HUMVEE_CARGO and rides[1].cargo == 0, "full, it takes the metal home")
-	await _until(func() -> bool: return rides[1].flat(ore.position) < 9.0, 40.0)
+	await _until(func() -> bool: return rides[1].flat(ore.position) < 9.0, 60.0)
 	_check(rides[1].flat(ore.position) < 9.0, "and it comes back for more")
+
+	# Workers who ride along get out at the metal, load it, and come home with it.
+	Simulated.send_command(director.debug_order, [me.slot, "W"])
+	Simulated.send_command(director.debug_store, [me.slot, 1, 0])
+	var hands := func() -> Array: return Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.team_slot == me.slot and w.hp > 0 and w.belt <= 0.0)
+	await _until(func() -> bool: return hands.call().size() == 2, 40.0)
+	var pals: Array = hands.call()
+	Simulated.send_command(me.send_leave_ride, [rides[0]])
+	await _ticks(4)
+	Simulated.send_command(director.debug_ride, [rides[0], ore.position + Vector3(14.0 * side, 0.0, 6.0), Rules.TANK])
+	Simulated.send_command(me.send_drive, [rides[1], Vector3(120.0 * side, 0.0, 40.0)])
+	for i in 2:
+		Simulated.send_command(director.debug_put, [pals[i], rides[0].position + Vector3(2.5 * side, 0.0, i * 2.0 - 1.0)])
+	await _ticks(4)
+	var men_now := _soldiers().filter(func(s: Soldier) -> bool: return s.ride == null)
+	await _teleport(men_now[0], rides[0].position + Vector3(-2.5 * side, 0.05, 0.0))
+	Simulated.send_command(me.send_board, [men_now[0], rides[0]])
+	for pal: Worker in pals:
+		Simulated.send_command(me.send_board_worker, [pal, rides[0]])
+	await _until(func() -> bool: return rides[0].people() == 3, 25.0)
+	_check(rides[0].people() == 3, "a driver and two workers are aboard")
+	Simulated.send_command(me.send_drive, [rides[0], ore.position])
+	# One of them may have brought metal along, and that one stays aboard.
+	await _until(func() -> bool: return rides[0].hands_out() > 0, 15.0)
+	_check(rides[0].hands_out() > 0, "at the metal the workers get out")
+	await _until(func() -> bool: return rides[0].people() == 3 and rides[0].hauled() == 2, 20.0)
+	_check(rides[0].people() == 3 and rides[0].hauled() == 2, "each digs one and gets back in with it")
+	await _until(func() -> bool: return rides[0].loads == 2, 40.0)
+	_check(rides[0].loads == 2 and rides[0].people() == 3 and rides[0].hauled() == 0, "at the base both hand it in")
+	await _until(func() -> bool: return rides[0].hands_out() == 2, 40.0)
+	_check(rides[0].hands_out() == 2, "and they go back for more")
+	Simulated.send_command(me.send_drive, [rides[0], ore.position + Vector3(40.0 * side, 0.0, 0.0)])
+	await _until(func() -> bool: return rides[0].flat(ore.position) > 30.0, 30.0)
+	_check(rides[0].people() == 3, "sent elsewhere, it takes them along")
 
 	# Two go for the one seat of an MLRS. The slower one stops, and does not push against it for ever.
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])

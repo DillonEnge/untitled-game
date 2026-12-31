@@ -95,6 +95,9 @@ func _run() -> void:
 	await _until(func() -> bool: return rider.ride != null, 5.0)
 	_check(rider.ride == humvee, "a soldier sent to the humvee boards it")
 	var past := Vector3(100.0 * side, 0.0, -54.0 * side)
+	# A click beside metal would mean the metal.
+	Simulated.send_command(director.debug_dry, [past, 60.0])
+	await _ticks(4)
 	await _drive(humvee, Vector3(140.0 * side, 0.0, -54.0 * side))
 	await _until(func() -> bool: return humvee.flat(Vector3(140.0 * side, 0.0, -54.0 * side)) < 2.0, 20.0)
 	await _drive(humvee, past)

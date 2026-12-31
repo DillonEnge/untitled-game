@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Oil and Iron — combat</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <div class="bar">
+    <a class="name" href="/docs/">Oil and Iron</a>
+    <nav aria-label="Code pages">
+      <a href="/docs/technical/">Architecture</a>
+      <a href="/docs/technical/units.html">Units</a>
+      <a href="/docs/technical/combat.html" aria-current="page">Combat</a>
+      <a href="/docs/technical/economy.html">Economy</a>
+      <a href="/docs/technical/build.html">Build</a>
+    </nav>
+    <a class="other" href="/docs/">Match</a>
+    <a class="play" href="/">Play</a>
+  </div>
+  <header class="plain">
+    <h1>Combat</h1>
+    <p>Weapons, what blocks a line of sight, and the weather that decides it.</p>
+  </header>
+  <main>
+    <nav class="parts" aria-label="On this page">
+      <a href="#weapons">Weapons</a>
+      <a href="#sight">Sight</a>
+      <a href="#weather">Weather</a>
+    </nav>
+    <h2 class="part" id="weapons">Weapons</h2>
+    <div class="rows">
+      <section>
+        <h3>Gun</h3>
+        <div>
+        <p><span class="path">shoot</span> casts from the soldier's own script. Mask 3. Range 40 m. The query excludes only the shooter.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Rewind</h3>
+        <div>
+        <p>The cast uses <span class="path">Simulated.rewind_3d</span>. Soldiers record rewind. max_rewind is 0.3 s.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Hit</h3>
+        <div>
+        <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or MLRS does too.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Head</h3>
+        <div>
+        <p><span class="path">take_shot</span> reads the height of the hit. At 1 m or more it is a head shot: the helmet goes first, then 3 damage. Soldiers on their own aim at the body.</p>
+        </div>
+      </section>
+      <section>
+        <h3>MLRS</h3>
+        <div>
+        <p>One a side, own bank, cost 4, hp 16. A plan has no collision until it is built. <span class="path">mlrs.gd</span> extends <span class="path">humvee.gd</span>, so it is boarded, steered and possessed the same way. Its state is PARKED, DRIVING, DEPLOYING, DEPLOYED or PACKING, and it moves only in the first two. It fires only on order: <span class="path">fire()</span> counts up <span class="path">due</span>, and <span class="path">tick_mlrs</span> launches while <span class="path">can_fire()</span> is true, which needs DEPLOYED, a driver and an aim inside MLRS_RANGE (165 m). A rocket is loaded every 2.7 s for 4 arms from its own rack.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Blast</h3>
+        <div>
+        <p>A rocket can free a building or tree near the landing point. Trenches stay. A heart in the blast loses glass hp first. It does not ask whose side anything is on. Soldiers and workers on foot take 2. Humvees, machines, bridges, pipes and hearts take 8.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Dome</h3>
+        <div>
+        <p><span class="path">MatchDirector.tick_domes()</span> looks along the known path of each enemy rocket for the first point within 45 m that an interceptor at 60 m/s can reach in time. It waits until the two would arrive together, spends 1 of 12 ammo, and spawns <span class="path">interceptor.gd</span>. The interceptor bends from its tube to that point, frees the rocket, and calls <span class="path">Fx.airburst()</span>.</p>
+        </div>
+      </section>
+    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 710 216" role="img" aria-label="The states of an MLRS">
+          <defs><marker id="d15-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>
+          <g transform="translate(0,-82)">
+          <rect x="20" y="100" width="150" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="95.0" y="136.0" text-anchor="middle" font-size="17" font-weight="600">PARKED</text>
+          <rect x="20" y="220" width="150" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="95.0" y="256.0" text-anchor="middle" font-size="17" font-weight="600">DRIVING</text>
+          <rect x="270" y="100" width="160" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="350.0" y="126.0" text-anchor="middle" font-size="17" font-weight="600">DEPLOYING</text>
+          <text x="350.0" y="146.0" text-anchor="middle" font-size="14" fill="var(--soft)">4 s</text>
+          <rect x="530" y="100" width="160" height="60" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="610.0" y="126.0" text-anchor="middle" font-size="17" font-weight="600">DEPLOYED</text>
+          <text x="610.0" y="146.0" text-anchor="middle" font-size="14" fill="var(--soft)">can fire</text>
+          <rect x="270" y="220" width="160" height="60" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="350.0" y="246.0" text-anchor="middle" font-size="17" font-weight="600">PACKING</text>
+          <text x="350.0" y="266.0" text-anchor="middle" font-size="14" fill="var(--soft)">3 s</text>
+          <path d="M75 160 V216" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <path d="M115 220 V164" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <text x="66" y="194" text-anchor="end" font-size="14">moves</text>
+          <text x="124" y="194" text-anchor="start" font-size="14">stops</text>
+          <path d="M170 130 H266" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <text x="218" y="120" text-anchor="middle" font-size="14">toggle</text>
+          <path d="M430 130 H526" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <text x="478" y="120" text-anchor="middle" font-size="14">raised 1</text>
+          <path d="M610 160 V250 H434" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <text x="560" y="240" text-anchor="middle" font-size="14">toggle</text>
+          <path d="M270 250 H210 V148 H174" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d15-ink)"/>
+          <text x="222" y="204" text-anchor="start" font-size="14">raised 0</text></g>
+        </svg>
+      </div>
+      <figcaption>Nothing moves on without a soldier inside: <span class="path">work()</span> runs only with a driver.</figcaption>
+    </figure>
+    <div class="rows"><table><thead><tr><th scope="col">Number</th><th scope="col">Value</th><th scope="col">Constant</th></tr></thead><tbody><tr><td>Reach</td><td>165 m</td><td><span class="path">MLRS_RANGE</span></td></tr><tr><td>Tubes in a salvo</td><td>6</td><td><span class="path">SALVO</span></td></tr><tr><td>Arms for a rocket</td><td>4</td><td><span class="path">ROCKET_ARMS</span></td></tr><tr><td>Its own rack</td><td>48</td><td><span class="path">MLRS_ARMS</span></td></tr><tr><td>Dome reach</td><td>45 m</td><td><span class="path">DOME_RANGE</span></td></tr></tbody></table></div>
+    <div class="rows">
+      <section>
+        <h3>Damage</h3>
+        <div>
+        <p>All of it is only for show and runs on each machine by itself. <span class="path">damage.gd</span> turns the hp of a unit into sparks and smoke. <span class="path">debris.gd</span> takes the models of a dead unit apart, wherever their parts only touch, and moves each part by itself. When all lie still it joins them into one mesh, so a dead unit costs one draw.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Heart</h3>
+        <div>
+        <p><span class="path">heart_body.gd</span> floats the heart and drops it when the glass breaks. The target in <span class="path">heart.tscn</span> does not move. The end of the cable follows it in <span class="path">skin.gdshader</span>.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Sounds</h3>
+        <div>
+        <p><span class="path">cut_guns.py</span> cuts the gunshots out of The Free Firearm Sound Library, which is in the public domain. <span class="path">build_sounds.py</span> makes the other sounds. <span class="path">Fx.SOUNDS</span> can hold several takes of one sound, and picks one at random.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="sight">Sight</h2>
+    <div class="rows">
+      <section>
+        <h3>Test</h3>
+        <div>
+        <p>Sight is a box test, not a physics ray. <span class="path">clear_line</span> is true when <span class="path">blocker</span> returns empty.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Order</h3>
+        <div>
+        <p>Buildings, then hearts and trees, then hills, then the rim of a trench for a target down in one: the line must enter through the opening. Cloud and fog come last. <span class="path">Soldier.seen_at</span> is higher just after a shot.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Table</h3>
+        <div>
+        <p>Board view hides an enemy soldier when the camera line is blocked. Own soldiers stay marked.</p>
+        </div>
+      </section>
+    </div>
+    <div class="rows"><table><thead><tr><th scope="col"></th><th scope="col">Stops walkers</th><th scope="col">Stops vehicles</th><th scope="col">Stops shots</th><th scope="col">Hides</th></tr></thead><tbody><tr><td>Building, tree</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Heart in its glass</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Dome, forge, still</td><td>Yes</td><td>Yes</td><td>Yes</td><td>—</td></tr><tr><td>Rest of the base, belt</td><td>Yes</td><td>Yes</td><td>—</td><td>—</td></tr><tr><td>Trench</td><td>—</td><td>Yes</td><td>—</td><td>Whoever is down in it, from the side</td></tr><tr><td>Hill</td><td>—</td><td>—</td><td>Yes</td><td>Yes</td></tr><tr><td>Pipe</td><td>Except at ramps</td><td>Except at ramps</td><td>Yes</td><td>—</td></tr><tr><td>Bridge</td><td>Only its rails</td><td>Only its rails</td><td>Yes</td><td>—</td></tr><tr><td>Deposit, pickup</td><td>—</td><td>—</td><td>Yes</td><td>—</td></tr><tr><td>Oil river</td><td>Except on a bridge</td><td>Except on a bridge</td><td>—</td><td>—</td></tr><tr><td>Cloud, fog</td><td>—</td><td>—</td><td>—</td><td>From <span class="path">Air.HIDES</span> on</td></tr></tbody></table></div>
+    <div class="rows">
+      <section>
+        <h3>Debug</h3>
+        <div>
+        <p>F3 draws a green line when the camera can see a soldier, and a red line when something blocks it. A red cross marks ground that cloud or fog hides.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="weather">Weather</h2>
+    <div class="rows">
+      <section>
+        <h3>Water cycle</h3>
+        <div>
+        <p><span class="path">Air</span> steps a water cycle five times a second on a 30 by 16 grid over the whole table. <span class="path">Air.luck</span> is drawn once a match, and the wind and the patches where cloud and fog form follow from it and the hour. No wind blows into the glass. <span class="path">Air.store</span> is the water in each pond, and <span class="path">Air.brim</span> how far up its bowl that stands. Rain runs to the nearest pond, and nothing dries while it rains. <span class="path">Air.SPELL</span> is the time from one spell of clouds to the next, and <span class="path">Air.DEW</span> is how fast fog settles. <span class="path">SkyView</span> draws its lamp, light and ponds. <span class="path">AirView</span> draws its clouds, fog and rain. Its shader walks each pixel's line of sight in up to 24 steps and leaves a step early where the air is empty. <span class="path">Air.pour</span> is how hard each cell rains, and <span class="path">Air.charge</span> builds where both cloud and rain are heavy. At 1 it counts up <span class="path">Air.bolts</span>, which <span class="path">Storm</span> shows. <span class="path">Rules.blocker</span> and <span class="path">Rules.pace</span> read it for sight and speed.</p>
+        <p>Players change it in two ways, and both only move water. <span class="path">Air.boil()</span> turns water of a pond into cloud over it. <span class="path">Air.burst()</span> turns part of the cloud round a spot into vapor and lets the rest rain. A rocket that is <span class="path">high</span> calls it on the line from its target to the seat of the player who fired, at <span class="path">Rules.ROCKET_HIGH</span>.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Sight through air</h3>
+        <div>
+        <p><span class="path">Air.depth</span> samples the line about every 3 m under the lid and adds up the sight lost. A loss of 2 hides. The cloud shader uses the same numbers, so what looks solid is what blocks. <span class="path">Air.cover</span> is the same sum for one cell, and shades the small map.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <a href="/docs/technical/economy.html">Next: Economy</a>
+    <span>Checked against the game on 2026-12-31</span>
+  </footer>
+</body>
+</html>

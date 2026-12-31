@@ -94,6 +94,7 @@ func _ready() -> void:
 	Simulated.command(debug_store).with_sender().dev()
 	Simulated.command(debug_empty).with_sender().dev()
 	Simulated.command(debug_ride).with_sender().dev()
+	Simulated.command(debug_dry).with_sender().dev()
 	Simulated.command(debug_order).with_sender().dev()
 	Simulated.command(debug_arm).with_sender().dev()
 	Simulated.command(debug_level).with_sender().dev()
@@ -339,6 +340,9 @@ func deposit_spot(i: int) -> Vector3:
 	if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
 		x = -x
 	var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
+	if width == span:
+		# Near enough to the base to start on.
+		z = randf_range(23.0, 63.0) * (1.0 if lane == 1 else -1.0)
 	# None in a pond.
 	for pond in Air.pond_spots():
 		if Vector2(absf(x) - pond.x, z - pond.z).length() < pond.y + 2.0:
@@ -1331,6 +1335,15 @@ func debug_plant_bridge(sender: int, slot: int) -> void:
 	bridge.metal = Rules.BRIDGE_COST
 	bridge.position = Vector3(0.0, 0.0, 0.0)
 	add_sibling(bridge)
+
+
+# Leaves no metal in the ground within this reach.
+func debug_dry(sender: int, at: Vector3, reach: float) -> void:
+	if sender != host_player:
+		return
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.position.distance_to(at) <= reach:
+			deposit.remaining = 0
 
 
 # Pipe tests can empty the own bank before a patch. Put metal back on one deposit of that side.

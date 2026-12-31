@@ -4,21 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Oil and Iron — banks and forge</title>
+  <title>Oil and Iron — economy</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
   <div class="bar">
     <a class="name" href="/docs/">Oil and Iron</a>
     <nav aria-label="Code pages">
-      <a href="/docs/technical/">Overview</a>
-      <a href="/docs/technical/split.html">Split</a>
-      <a href="/docs/technical/files.html">Files</a>
-      <a href="/docs/technical/tick.html">Tick</a>
-      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/">Architecture</a>
       <a href="/docs/technical/units.html">Units</a>
-      <a href="/docs/technical/fight.html">Fight</a>
-      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/combat.html">Combat</a>
       <a href="/docs/technical/economy.html" aria-current="page">Economy</a>
       <a href="/docs/technical/build.html">Build</a>
     </nav>
@@ -26,21 +21,21 @@
     <a class="play" href="/">Play</a>
   </div>
   <header class="plain">
-    <h1>Banks and forge</h1>
-    <p>MatchDirector stores.</p>
+    <h1>Economy</h1>
+    <p>What MatchDirector stores, makes and plans.</p>
   </header>
   <main>
     <div class="rows">
       <section>
         <h2>Banks</h2>
         <div>
-        <p>Each slot has metal, and oil and fuel in whole liters. A join starts them at 0. Eight deposits. Farther from base holds more metal.</p>
+        <p>Each slot has metal, and oil and fuel in whole liters. A join starts metal at 3, arms at 40, and oil and fuel at 0. Eight deposits. Farther from base holds more metal.</p>
         </div>
       </section>
       <section>
         <h2>Queue</h2>
         <div>
-        <p>The forge queue is a string of W, S and H, 10 at most. A worker or soldier costs 1 metal, a humvee 3. The forge and the still must both be up. A made unit starts with <span class="path">belt</span> seconds left, and <span class="path">Rules.belt_spot</span> places it until they run out. For walks, the belt counts as part of the forge.</p>
+        <p>The forge queue is a string of W, S, H and A, for a box of arms, 10 at most. A worker or soldier costs 1 metal, a humvee 3. The forge and the still must both be up, and somebody must stand at the terminal of the forge. A made unit starts with <span class="path">belt</span> seconds left, and <span class="path">Rules.belt_spot</span> places it until they run out. For walks, the belt counts as part of the forge.</p>
         </div>
       </section>
       <section>
@@ -50,35 +45,60 @@
         </div>
       </section>
     </div>
-    <div class="art" tabindex="0" role="group" aria-label="Diagram">
-        <svg viewBox="0 0 760 440" role="img" aria-label="Metal and oil flowing into banks, then the forge queue">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
-        </marker>
-      </defs>
-      <rect x="30" y="40" width="140" height="56" fill="var(--d-metal)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="100" y="74" text-anchor="middle" fill="var(--d-on)" font-size="15">deposit</text>
-      <rect x="30" y="150" width="140" height="56" fill="var(--d-oil)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="100" y="184" text-anchor="middle" fill="var(--d-on)" font-size="15">pipe · river</text>
-      <rect x="250" y="90" width="160" height="70" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="330" y="120" text-anchor="middle" font-size="15">metal bank</text>
-      <text x="330" y="142" text-anchor="middle" font-size="13">oil bank · fuel</text>
-      <rect x="490" y="90" width="150" height="70" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="565" y="120" text-anchor="middle" font-size="15">forge queue</text>
-      <text x="565" y="142" text-anchor="middle" font-size="13">W worker · S soldier</text>
-      <rect x="250" y="250" width="160" height="56" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="330" y="284" text-anchor="middle" font-size="15">bridge · pipe · MLRS · trench</text>
-      <path d="M170 68 H250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <path d="M170 178 H210 V125 H250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <path d="M410 125 H490" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <path d="M330 160 V250" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="330" y="230" text-anchor="middle" font-size="13">workers carry metal out</text>
-      <text x="380" y="360" text-anchor="middle" font-size="14">bridge 4 metal, 20 hp · pipe 4 metal, 12 hp, 1 L a second</text>
-      <text x="380" y="388" text-anchor="middle" font-size="14">MLRS 4 metal, 16 hp · machine 50 hp · glass 24 · heart 100 hp</text>
-      <text x="380" y="416" text-anchor="middle" font-size="14">a plan moves until the first metal goes in</text>
-    </svg>
-    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 870 384" role="img" aria-label="The banks of a side and the functions between them">
+          <defs><marker id="d16-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/></marker><marker id="d16-d-dome" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--d-dome)"/></marker><marker id="d16-d-metal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--d-metal)"/></marker></defs>
+          <text x="80" y="24" text-anchor="middle" font-size="15" font-weight="600">In</text>
+          <text x="375" y="24" text-anchor="middle" font-size="15" font-weight="600">Banks, per slot</text>
+          <text x="775" y="24" text-anchor="middle" font-size="15" font-weight="600">Out</text>
+          <rect x="300" y="40" width="150" height="64" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="375.0" y="68.0" text-anchor="middle" font-size="16" font-weight="600">metal_bank</text>
+          <text x="375.0" y="88.0" text-anchor="middle" font-size="14" fill="var(--soft)">starts at 3</text>
+          <rect x="300" y="170" width="150" height="64" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="375.0" y="198.0" text-anchor="middle" font-size="16" font-weight="600">oil_bank</text>
+          <text x="375.0" y="218.0" text-anchor="middle" font-size="14" fill="var(--soft)">starts at 0</text>
+          <rect x="300" y="300" width="150" height="64" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="375.0" y="328.0" text-anchor="middle" font-size="16" font-weight="600">fuel_bank</text>
+          <text x="375.0" y="348.0" text-anchor="middle" font-size="14" fill="var(--soft)">starts at 0</text>
+          <rect x="500" y="170" width="150" height="64" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="575.0" y="198.0" text-anchor="middle" font-size="16" font-weight="600">arms_bank</text>
+          <text x="575.0" y="218.0" text-anchor="middle" font-size="14" fill="var(--soft)">starts at 40</text>
+          <rect x="20" y="40" width="130" height="64" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="85.0" y="68.0" text-anchor="middle" font-size="17" font-weight="600">Deposits</text>
+          <text x="85.0" y="88.0" text-anchor="middle" font-size="14" fill="var(--soft)">workers</text>
+          <rect x="20" y="170" width="130" height="64" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="85.0" y="208.0" text-anchor="middle" font-size="17" font-weight="600">Pipe, cans</text>
+          <path d="M150 72 H296" stroke="var(--d-metal)" stroke-width="3" fill="none" marker-end="url(#d16-d-metal)"/>
+          <text x="223" y="62" text-anchor="middle" font-size="14">deliver()</text>
+          <path d="M150 202 H296" stroke="var(--accent)" stroke-width="3" fill="none" marker-end="url(#d16-accent)"/>
+          <text x="223" y="192" text-anchor="middle" font-size="14">tick_pipes</text>
+          <rect x="700" y="40" width="150" height="64" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="775.0" y="68.0" text-anchor="middle" font-size="17" font-weight="600">Forge queue</text>
+          <text x="775.0" y="88.0" text-anchor="middle" font-size="14" fill="var(--soft)">W S H A</text>
+          <rect x="700" y="170" width="150" height="64" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="775.0" y="198.0" text-anchor="middle" font-size="17" font-weight="600">Ammunition</text>
+          <text x="775.0" y="218.0" text-anchor="middle" font-size="14" fill="var(--soft)">guns, dome, MLRS</text>
+          <rect x="700" y="300" width="150" height="64" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="775.0" y="328.0" text-anchor="middle" font-size="17" font-weight="600">Tanks</text>
+          <text x="775.0" y="348.0" text-anchor="middle" font-size="14" fill="var(--soft)">40 L</text>
+          <path d="M450 60 H696" stroke="var(--d-metal)" stroke-width="3" fill="none" marker-end="url(#d16-d-metal)"/>
+          <text x="573" y="50" text-anchor="middle" font-size="14">tick_generation</text>
+          <path d="M420 104 V130 H560 V166" stroke="var(--d-metal)" stroke-width="3" fill="none" marker-end="url(#d16-d-metal)"/>
+          <text x="490" y="122" text-anchor="middle" font-size="14">tick_press</text>
+          <path d="M375 234 V296" stroke="var(--accent)" stroke-width="3" fill="none" marker-end="url(#d16-accent)"/>
+          <text x="388" y="262" text-anchor="start" font-size="14">20 L when a</text>
+          <text x="388" y="280" text-anchor="start" font-size="14">unit waits</text>
+          <path d="M450 332 H696" stroke="var(--accent)" stroke-width="3" fill="none" marker-end="url(#d16-accent)"/>
+          <text x="573" y="322" text-anchor="middle" font-size="14">refuel()</text>
+          <path d="M450 316 H480 V270 H674 V88 H696" stroke="var(--accent)" stroke-width="3" fill="none" marker-end="url(#d16-accent)"/>
+          <text x="560" y="262" text-anchor="middle" font-size="14">one unit, 20 L</text>
+          <path d="M650 202 H696" stroke="var(--d-dome)" stroke-width="3" fill="none" marker-end="url(#d16-d-dome)"/>
+          <text x="588" y="160" text-anchor="middle" font-size="14"></text>
+        </svg>
+      </div>
+      <figcaption>Grey is metal, purple oil and fuel, gold arms. Arms leave the bank through <span class="path">tick_supply()</span>, <span class="path">load_up()</span> and <span class="path">tick_domes()</span>.</figcaption>
+    </figure>
     <div class="rows">
       <section>
         <h2>Plans</h2>
@@ -97,14 +117,14 @@
         <h2>Deliver</h2>
         <div>
         <p>A humvee with a <span class="path">haul</span> spot drives between it and the base, see <span class="path">Humvee.fetch()</span>. Miners put their metal in it when that is nearer than home, see <span class="path">Worker.truck_here()</span>, and <span class="path">tick_supply()</span> unloads it.</p>
-        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. <span class="path">MatchDirector.tick_press</span> turns spare metal into <span class="path">arms_bank</span>, <span class="path">tick_supply</span> hands rounds and fuel to soldiers and vehicles near a base, and arms from a humvee to the launcher beside it. A box ordered from the forge is an <span class="path">ArmsBox</span> on the belt, and counts once it is off it. <span class="path">Humvee.supply</span> drives back and forth for the launcher it serves, and <span class="path">load_salvo</span> and <span class="path">reload_dome</span> spend them. <span class="path">machine_view.gd</span> shows the stock and the work on the forge and the still.</p>
+        <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. <span class="path">MatchDirector.tick_press</span> turns spare metal into <span class="path">arms_bank</span>, <span class="path">tick_supply</span> hands rounds and fuel to soldiers and vehicles near a base, and arms from a humvee to the launcher beside it. A box ordered from the forge is an <span class="path">ArmsBox</span> on the belt, and counts once it is off it. <span class="path">Humvee.supply</span> drives back and forth for the launcher it serves, and <span class="path">load_rocket</span> and <span class="path">reload_dome</span> spend them. <span class="path">machine_view.gd</span> shows the stock and the work on the forge and the still.</p>
         </div>
       </section>
     </div>
   </main>
   <footer>
     <a href="/docs/technical/build.html">Next: Build</a>
-    <span>Checked against the game on 2026-12-29</span>
+    <span>Checked against the game on 2026-12-31</span>
   </footer>
 </body>
 </html>

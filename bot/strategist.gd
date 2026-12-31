@@ -49,7 +49,8 @@ func think(facts: Dictionary, skill: Dictionary) -> void:
 	# Facing a larger army with metal to spare, it goes past its usual limit. The weakest does not.
 	if skill.digs and facts.metal > 10:
 		soldiers = maxi(soldiers, facts.foes + 2)
-	humvees = 1 if posture == Posture.SIEGE and facts.launcher else 0
+	# To bring the launcher arms, or metal home once what lies near is gone.
+	humvees = 1 if posture == Posture.SIEGE and facts.launcher or facts.far and facts.hands >= 2 and facts.guns >= 2 else 0
 	pipe = facts.hands >= 3 and facts.guns >= int(skill.pipe)
 
 

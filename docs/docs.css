@@ -27,6 +27,9 @@
   --d-dome: #d9a21b;
   --d-oil: #38124f;
   --d-warm: #f6d9d5;
+  --d-cloud: #b9c2cf;
+  --d-sun: #f3dc9a;
+  --d-night: #2b3154;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,6 +52,9 @@
     --d-dome: #a87a10;
     --d-oil: #5b2380;
     --d-warm: #4a2522;
+    --d-cloud: #8b93a3;
+    --d-sun: #7a621c;
+    --d-night: #20264a;
   }
 }
 
@@ -64,7 +70,7 @@ body {
 a { color: var(--accent); text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 img { display: block; max-width: 100%; height: auto; }
-h1, h2, .name, .pages b { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; text-wrap: balance; }
+h1, h2, h3, .name, .pages b { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; text-wrap: balance; }
 
 .bar {
   position: sticky;
@@ -107,12 +113,24 @@ section {
   border-bottom: 1px solid var(--line);
 }
 .rows section:last-child { border-bottom: 0; }
-h2 { margin: 0; font-size: 1.625rem; line-height: 1.15; }
+h2, h3 { margin: 0; font-size: 1.625rem; line-height: 1.15; }
+/* A page has up to four parts, and links to them under its header. */
+.part { font-size: 2.5rem; margin-top: 3.5rem; padding-bottom: 0.75rem; border-bottom: 3px solid var(--accent); scroll-margin-top: 4rem; }
+.parts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+.parts a { padding: 0.5rem 0.9rem; border-radius: 4px; background: var(--panel); color: var(--ink); text-decoration: none; font-weight: 600; }
+.parts a:hover { color: var(--accent); }
+.parts + .part { margin-top: 2rem; }
 section p, section ul { margin: 0 0 0.75rem; max-width: 68ch; }
+td .path { white-space: nowrap; }
+section figure { margin: 0.25rem 0 0.75rem; }
 section div > :last-child { margin-bottom: 0; }
 section ul { padding-left: 1.1em; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 0.75rem; font-size: 0.9375rem; line-height: 1.4; }
+th, td { text-align: left; vertical-align: top; padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--line); }
 .path { font: 0.9em/1.5 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 
+.draw { margin: 1.5rem 0; }
+.draw .art { margin: 0; }
 .art { margin: 1.5rem 0; padding: clamp(0.75rem, 2vw, 2rem); background: var(--panel); border-radius: 8px; overflow-x: auto; }
 .art svg { display: block; width: 100%; min-width: 50rem; height: auto; }
 .art svg path[stroke] { fill: none; }

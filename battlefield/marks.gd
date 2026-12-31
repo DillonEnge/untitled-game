@@ -76,7 +76,7 @@ func _gather(me: Commander) -> void:
 			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.cargo if humvee.cargo > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
+			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.hauled() if humvee.hauled() > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
