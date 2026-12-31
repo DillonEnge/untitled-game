@@ -30,6 +30,11 @@ func _run() -> void:
 		for i in 12:
 			Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, much, 0.0])
 			await _ticks(5)
+		# A mark looks again a few times a second of real time, and tests run faster than that.
+		var until := Time.get_ticks_msec() + 900
+		while Time.get_ticks_msec() < until:
+			Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, much, 0.0])
+			await _ticks(5)
 	await clouds.call(0.35)
 	var dim: Array = ore.call()
 	_check(dim.max() < 0.95 and dim.max() > 0.05, "thin cloud dims the marks of deposits: %.2f to %.2f" % [dim.min(), dim.max()])

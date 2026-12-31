@@ -44,7 +44,10 @@ func _run() -> void:
 	var raider := _own_soldier()
 	var out := -1.0 if bot.slot == 0 else 1.0
 	Simulated.send_command(director.debug_teleport, [raider, bot.base_position() + Vector3(62.0 * out, 0.0, 0.0)])
-	await _until(func() -> bool: return bot.mode == Commander.Mode.POSSESSED, 20.0)
+	# Digging took minutes, and a cloud that came up since would hide the raider or keep the bot out of its soldiers.
+	for i in 20:
+		Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+		await _until(func() -> bool: return bot.mode == Commander.Mode.POSSESSED, 1.0)
 	_check(bot.mode == Commander.Mode.POSSESSED and brain.army.state == BotArmy.State.GUARD, "a raider in sight brings it into a guard")
 	await _until(func() -> bool: return not is_instance_valid(raider) or raider.hp <= 0, 30.0)
 	_check(not is_instance_valid(raider) or raider.hp <= 0, "the raider dies")
