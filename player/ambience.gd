@@ -28,11 +28,9 @@ const BREATH_DB := -25.0
 const SEATS_DB := Vector2(-23.0, -16.0)
 # Whispers have to come through the air conditioning, which is noise like they are.
 const WHISPER_DB := Vector2(-18.0, -10.0)
-const ENGINE_DB := -31.0
-# The wildlife, on foot and from the seat.
+const ENGINE_DB := -12.0 + Fx.GLASS_DB
+# The wildlife on foot. From the seat the glass is between, as with every sound of the table.
 const WILD_DB := -27.0
-# From the seat even its loudest calls stay under the air conditioning.
-const WILD_FAR_DB := -40.0
 
 var _room := AudioStreamPlayer.new()
 var _breath := AudioStreamPlayer.new()
@@ -58,12 +56,9 @@ var _engines := 0.0
 func _ready() -> void:
 	_room.stream = ROOM
 	(_room.stream as AudioStreamOggVorbis).loop = true
-	_birds.stream = BIRDS
-	_crickets.stream = CRICKETS
-	for wild: AudioStreamPlayer in [_birds, _crickets]:
-		(wild.stream as AudioStreamOggVorbis).loop = true
-		add_child(wild)
-	_motors.stream = Fx.endless(ENGINE)
+	add_child(_birds)
+	add_child(_crickets)
+	_motors.stream = Fx.endless(Fx.behind_glass(ENGINE))
 	_motors.pitch_scale = 0.75
 	_whisper.stream = MURMUR
 	for behind: AudioStreamPlayer3D in [_seats, _whisper]:
@@ -76,7 +71,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var prefs := get_node("/root/Prefs")
-	var at_table := cam != null and cam.global_position.y > Rules.GLASS_H
+	var at_table := cam != null and not Rules.under_glass(cam.global_position)
 	_level = move_toward(_level, 1.0 if at_table else 0.0, delta / FADE)
 	var room := _level * float(prefs.get("music"))
 	if room > 0.0:
@@ -155,6 +150,13 @@ func _hear_wild(cam: Camera3D, loud: float, delta: float) -> void:
 			if part < 0.01:
 				wild.stop()
 				continue
-			wild.volume_db = linear_to_db(part) + lerpf(WILD_DB, WILD_FAR_DB, _level)
+			var out := not Rules.under_glass(cam.global_position)
+			var sound: AudioStream = BIRDS if wild == _birds else CRICKETS
+			if out:
+				sound = Fx.behind_glass(sound)
+			if wild.stream != sound:
+				(sound as AudioStreamOggVorbis).loop = true
+				wild.stream = sound
+			wild.volume_db = linear_to_db(part) + WILD_DB + (Fx.GLASS_DB if out else 0.0)
 			if not wild.playing:
 				wild.play(randf() * wild.stream.get_length())

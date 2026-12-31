@@ -23,6 +23,26 @@ func _run() -> void:
 			bare = bare and (mine or not node in floating)
 	_check(kept and bare and not current_scene.get_node("BaseSlot%d" % (1 - me.slot)) in floating, "labels float over your own pieces and never over the enemy's")
 	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Metal")), "deposits show their metal")
+	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Soldier") and "holding" in text), "a soldier that holds says so")
+	# Thin cloud dims a mark, thick cloud takes it away.
+	var ore := func() -> Array: return marks._items.filter(func(item: Dictionary) -> bool: return item.shape == "ore").map(func(item: Dictionary) -> float: return item.clear)
+	var clouds := func(much: float) -> void:
+		for i in 12:
+			Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, much, 0.0])
+			await _ticks(5)
+	await clouds.call(0.35)
+	var dim: Array = ore.call()
+	_check(dim.max() < 0.95 and dim.max() > 0.05, "thin cloud dims the marks of deposits: %.2f to %.2f" % [dim.min(), dim.max()])
+	await clouds.call(1.5)
+	_check(ore.call().max() < 0.03 and not marks.shown.any(func(text: String) -> bool: return text.begins_with("Metal")), "thick cloud hides them")
+	await clouds.call(0.0)
+	_check(ore.call().max() > 0.95, "they come back with a clear sky")
+	# An order lights up the terminal of the forge.
+	var works: Node3D = (Simulated.find_all(Machine).filter(func(one: Machine) -> bool: return one.kind == 0 and one.slot == me.slot)[0] as Machine).get_node("Works")
+	_check(director.operator_of(me.slot) != null and works._told == 0.0, "an operator waits at the forge")
+	Simulated.send_command(me.order_unit, ["A"])
+	await _until(func() -> bool: return works._told > 0.0, 3.0)
+	_check(works._told > 0.0, "an order reaches the operator")
 	rig.look_at_table(Vector3(Rules.BASE_X, 0.0, 0.0))
 	await process_frame
 	rig.zoom(100.0, root.get_visible_rect().size * 0.5)

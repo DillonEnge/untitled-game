@@ -15,6 +15,11 @@ func _run() -> void:
 		quit(1)
 		return
 	var enemy: Node = hearts[1] if int(hearts[0].get("slot")) == int(me.get("slot")) else hearts[0]
+	# The glass shows how much it has taken.
+	Simulated.send_command(director.debug_hurt_heart, [enemy, Rules.GLASS_HP / 4])
+	await _ticks(4)
+	var pane := (enemy.get_node("GlassBox").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override as ShaderMaterial
+	_check(int(pane.get_shader_parameter("count")) == 1 and is_equal_approx(float(pane.get_shader_parameter("lost")), 0.25), "a quarter of the glass gone shows as cracks")
 	Simulated.send_command(director.debug_hurt_heart, [enemy, Rules.GLASS_HP])
 	await _ticks(4)
 	_check(int(enemy.get("glass_hp")) == 0 and int(enemy.get("hp")) == Rules.HEART_HP, "breaking the glass leaves the heart whole")

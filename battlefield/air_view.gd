@@ -1,19 +1,21 @@
 class_name AirView
 extends MeshInstance3D
 
-# Draws Air's clouds, fog and rain. Nothing here can turn them off, because they hide units.
+# Draws Air's clouds, fog and rain. Nothing here can turn them off during a match, because they hide units.
 
 # Finer than the grid, so its square cells do not show.
 const FINE := 4
 # Drops over the whole table, and the drops and splashes in the squares around a camera on foot, with their widths.
-const DROPS := 7000
-const DROPS_NEAR := 3500
+const DROPS := 32000
+const DROPS_NEAR := 14000
 const NEAR := 26.0
 const SPLASHES := 900
 const SPLASH_NEAR := 22.0
 
 # How many steps each pixel takes through the air, for each detail in the menu.
 const STEPS: Array[int] = [56, 32, 18]
+# And how much of the rain is drawn.
+const SHARE: Array[float] = [1.0, 0.6, 0.3]
 
 # The small map's picture of the same air, one pixel a cell.
 static var cover: ImageTexture
@@ -21,6 +23,10 @@ static var cover: ImageTexture
 var _old: ImageTexture
 var _new: ImageTexture
 var _mat: ShaderMaterial
+# The same air, only where it is seen through the case of a heart. It is drawn before the glass.
+var _far: ShaderMaterial
+var _rains: Array[MultiMeshInstance3D] = []
+var _pours := false
 var _busy: ImageTexture
 var _misty := false
 var _wet: Array[ShaderMaterial] = []
@@ -64,22 +70,25 @@ func _process(delta: float) -> void:
 			_blend = clampf(_blend - 1.0, -0.1, 0.1)
 			var foggy := false
 			var misty := false
+			_pours = false
 			for i in air.fog.size():
+				_pours = _pours or air.pour[i] > 0.02
 				foggy = foggy or air.fog[i] > 0.03 or air.pour[i] > 0.03
 				# Less than this rounds to nothing in the picture.
 				misty = misty or air.fog[i] > 0.003
-			_mat.set_shader_parameter("low", 0.0 if foggy else Air.CLOUD_LOW)
+			_tell("low", 0.0 if foggy else Air.CLOUD_LOW)
 			# The last grid can still hold the end of the fog.
-			_mat.set_shader_parameter("misty", misty or _misty)
+			_tell("misty", misty or _misty)
 			_misty = misty
 		_blend = minf(1.2, _blend + delta / Air.STEP)
-		_mat.set_shader_parameter("blend", _blend)
-		_mat.set_shader_parameter("steps", STEPS[int(Prefs.now("clouds"))])
-		_mat.set_shader_parameter("lamp", air.shine())
+		_tell("blend", _blend)
+		_tell("thin", smoothstep(0.0, 0.8, Ceremony.closing()))
+		_tell("steps", STEPS[int(Prefs.now("clouds"))])
+		_tell("lamp", air.shine())
 		var day := smoothstep(0.0, SkyView.FULL, air.lamp().y)
-		_mat.set_shader_parameter("day", day)
+		_tell("day", day)
 		var swirls := Vector4(air.swirl(0), air.swirl(1), air.swirl(2), air.swirl(3))
-		_mat.set_shader_parameter("swirls", swirls)
+		_tell("swirls", swirls)
 		var roofs := PackedVector2Array()
 		for building: Building in Simulated.find_all(Building):
 			roofs.append(Vector2(building.position.x, building.position.z))
@@ -91,6 +100,12 @@ func _process(delta: float) -> void:
 			wet.set_shader_parameter("swirls", swirls)
 		for close in _close:
 			close.visible = get_viewport().get_camera_3d().global_position.y < Rules.GLASS_H
+		for rain in _rains:
+			rain.multimesh.visible_instance_count = int(rain.multimesh.instance_count * SHARE[int(Prefs.now("clouds"))]) if _pours else 0
+		var cases := Vector4(Rules.BASE_X, 0.0, -Rules.BASE_X, 0.0)
+		for heart: Heart in Simulated.find_all(Heart):
+			cases[1 + heart.slot * 2] = float(heart.glass_hp > 0)
+		_tell("cases", cases)
 
 
 func _setup() -> void:
@@ -108,18 +123,32 @@ func _setup() -> void:
 	puff.create(Image.FORMAT_RGB8, 64, 64, 64, false, slices)
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://battlefield/air.gdshader")
-	_mat.set_shader_parameter("air_old", _old)
-	_mat.set_shader_parameter("air_new", _new)
-	_mat.set_shader_parameter("puff", puff)
-	_mat.set_shader_parameter("busy", _busy)
-	_mat.set_shader_parameter("gust_a", _gusts(0))
-	_mat.set_shader_parameter("gust_b", _gusts(2))
+	_tell("air_old", _old)
+	_tell("air_new", _new)
+	_tell("puff", puff)
+	_tell("busy", _busy)
+	_tell("gust_a", _gusts(0))
+	_tell("gust_b", _gusts(2))
 	# Over smoke and glass, and under the rings that show orders.
 	_mat.render_priority = 1
 	material_override = _mat
+	_far = _mat.duplicate()
+	_far.set_shader_parameter("behind", true)
+	_far.render_priority = -2
+	for slot in 2:
+		var case := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Rules.HEART_HALF * 2.0
+		case.mesh = box
+		case.material_override = _far
+		case.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		case.layers = layers
+		add_child(case)
+		case.position = Vector3(Rules.BASE_X * (1.0 - slot * 2.0), Rules.HEART_HALF.y - position.y, 0.0)
 	var drop := _drop_mesh()
-	_shower(drop, DROPS, "res://battlefield/rain.gdshader", 0.0)
+	_rains.append(_shower(drop, DROPS, "res://battlefield/rain.gdshader", 0.0))
 	_close.append(_shower(drop, DROPS_NEAR, "res://battlefield/rain.gdshader", NEAR))
+	_rains.append(_close[0])
 	var ring := PlaneMesh.new()
 	ring.size = Vector2.ONE
 	_close.append(_shower(ring, SPLASHES, "res://battlefield/splash.gdshader", SPLASH_NEAR))
@@ -164,11 +193,17 @@ func _shower(what: Mesh, count: int, shader: String, around: float) -> MultiMesh
 	return rain
 
 
+func _tell(what: String, value: Variant) -> void:
+	_mat.set_shader_parameter(what, value)
+	if _far != null:
+		_far.set_shader_parameter(what, value)
+
+
 # Lightning lights the drops and the clouds round it.
 func flash(at: Vector3, force: float) -> void:
 	if _mat == null:
 		return
-	_mat.set_shader_parameter("strike", Vector4(at.x, Air.CLOUD_LOW + 4.0, at.z, force))
+	_tell("strike", Vector4(at.x, Air.CLOUD_LOW + 4.0, at.z, force))
 	for wet in _wet:
 		wet.set_shader_parameter("flash", minf(0.6, force * 0.25))
 
@@ -205,7 +240,7 @@ func _paint(air: Air) -> Image:
 
 
 # Marks the cells rain can fall through, for the shader's "busy" grid. Elsewhere it skips the wind and the rain.
-# Smoothing spreads each cell into the next one, and the wind carries rain up to 28 m, two cells more.
+# Smoothing spreads each cell into the next one, and the wind carries rain up to 15 m, two cells more.
 func _mark(air: Air) -> Image:
 	var marks := Image.create(Air.COLS, Air.ROWS, false, Image.FORMAT_RGBA8)
 	for i in air.pour.size():

@@ -16,7 +16,7 @@ run() {
 godot --headless --path . --import || exit 1
 godot --headless --path . --script res://tests/build_game.gd || exit 1
 for name in stage0 stage1 stage2 stage3 stage4 stage5 stage6 legible controls touch bridge bridge_worker \
-    pipe settings possess sight air storm arms mlrs trench economy forge humvee drive squad feedback rts orders ai auth_off busy dig neck route scenery woods; do
+    pipe settings possess sight air storm arms mlrs trench economy forge humvee drive squad feedback rts orders ai auth_off busy dig neck route scenery woods bot bot_raid bot_plan bot_guard operator clock mic base belt hills ponds ramp supply; do
   run "$name" --fixed-fps 120 --script "res://tests/test_$name.gd"
 done
 run host_leave --script res://tests/host_leave.gd

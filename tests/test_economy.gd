@@ -46,6 +46,9 @@ func _run() -> void:
 
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
 	await _ticks(6)
+	# Out of reach of the base, which would fill its rack.
+	Simulated.send_command(director.debug_ride, [Simulated.find_all(Mlrs)[0], Vector3(60.0 * (1.0 if me.slot == 0 else -1.0), 0.0, -14.0), Rules.TANK])
+	await _ticks(4)
 	Simulated.send_command(director.debug_arm, [me.slot, Rules.ROCKET_ARMS - 1])
 	await _ticks(4)
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
@@ -56,7 +59,7 @@ func _run() -> void:
 	Simulated.send_command(director.debug_fire_mlrs, [me.slot, Vector3(0.0, 0.0, 0.0)])
 	await _ticks(6)
 	_check(Simulated.find_all(Rocket).size() == 1, "an MLRS shot fires when its rack holds enough arms")
-	_check((Simulated.find_all(Mlrs)[0] as Mlrs).arms == 0 and int(director.arms_bank.get(me.slot, 0)) == Rules.ROCKET_ARMS, "the shot spends those arms, and the base keeps its last ones")
+	_check((Simulated.find_all(Mlrs)[0] as Mlrs).arms == 0 and int(director.arms_bank.get(me.slot, 0)) == Rules.ROCKET_ARMS, "the shot spends those arms, and none of the base")
 	_finish("ECONOMY")
 
 

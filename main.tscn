@@ -1,7 +1,8 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://player/ambience.gd" id="45"]
 [ext_resource type="Script" path="res://player/signal_view.gd" id="46"]
+[ext_resource type="Script" path="res://bot/bot.gd" id="47"]
 [ext_resource type="PackedScene" path="res://assets/sculta/table.glb" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/glass.glb" id="2"]
 [ext_resource type="PackedScene" path="res://battlefield/base.tscn" id="3"]
@@ -141,6 +142,9 @@ script = ExtResource("16")
 
 [node name="Orders" type="Node3D" parent="."]
 script = ExtResource("34")
+
+[node name="Bot" type="Node" parent="."]
+script = ExtResource("47")
 
 [node name="Fx" type="Node3D" parent="."]
 script = ExtResource("33")

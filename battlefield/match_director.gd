@@ -24,6 +24,11 @@ extends SimulatedIdentity
 
 var host_player := 0
 var has_host := false
+# Stands in for a player number when a bot wins, which has none of its own. The result of a match turns a negative one into 0.
+# A match with a bot has one player, so no real number is this high.
+const BOT := 99
+# And when nobody does.
+const DRAW := 98
 var metal_bank: Dictionary[int, int] = {}
 # Oil and fuel are in liters.
 var oil_bank: Dictionary[int, int] = {}
@@ -34,7 +39,18 @@ var gen_left: Dictionary[int, float] = {}
 var solid_only: Dictionary[int, bool] = {}
 # Front of the string is what is now building. W worker, S soldier, H humvee, A a box of arms.
 var forge_queue: Dictionary[int, String] = {}
+var self_run := false
 static var winner := 0
+# Whether the other side gave up, and its heart still beats.
+static var resigned := false
+# What the players do: nothing yet, walk in and shake hands, play, or see one of them die. The match counts the seconds of the second and the last.
+enum Stage { SEATS, OPENING, PLAY, CLOSING }
+var stage: Stage = Stage.SEATS
+# Up from 0, and 0 in between: a view blends from the last value, and would show the end first if this counted down.
+var stage_age := 0.0
+var late := 0.0
+# Runs only while both seats are taken.
+var time_left: float = Rules.MATCH_SEC
 # Where each side's new soldiers walk to. A side without an entry has not set one.
 var rally: Dictionary[int, Vector3] = {}
 var spawned_soldiers := 0
@@ -48,12 +64,17 @@ var planned_trenches := 0
 
 
 func _ready() -> void:
-	Simulated.match_result(winner)
+	Simulated.match_result(winner, resigned)
 	Simulated.on(Simulated.player_joined, _join)
 	Simulated.on(tick, _tick)
+	Simulated.command(add_bot).with_sender()
 	# Cheetah leaves .dev() commands out of release exports.
 	Simulated.command(debug_kill).with_sender().dev()
+	Simulated.command(debug_clock).with_sender().dev()
+	Simulated.command(debug_play).with_sender().dev()
 	Simulated.command(debug_clear_trees).with_sender()
+	Simulated.command(debug_quick).with_sender().dev()
+	Simulated.command(debug_self_run).with_sender().dev()
 	Simulated.command(debug_dig).with_sender().dev()
 	Simulated.command(debug_kill_workers).with_sender().dev()
 	Simulated.command(debug_hurt_heart).with_sender().dev()
@@ -63,6 +84,7 @@ func _ready() -> void:
 	Simulated.command(debug_break_machine).with_sender().dev()
 	Simulated.command(debug_spawn_soldier).with_sender().dev()
 	Simulated.command(debug_plant_pipe).with_sender().dev()
+	Simulated.command(debug_lay_pipe).with_sender().dev()
 	Simulated.command(debug_hurt_pipe).with_sender().dev()
 	Simulated.command(debug_hurt_units).with_sender().dev()
 	Simulated.command(debug_plant_mlrs).with_sender().dev()
@@ -86,6 +108,17 @@ func _join(player: int) -> void:
 	if not has_host:
 		host_player = player
 		has_host = true
+	sit(player, 0, 0.0)
+
+
+# The host may put a bot in the other seat while nobody has it.
+func add_bot(sender: int, stray: float) -> void:
+	if sender == host_player and Simulated.find_all(Commander).size() == 1:
+		sit(0, sender, clampf(stray, 0.0, 1.0))
+
+
+# Seats a player, or the bot that bot_of plays.
+func sit(player: int, bot_of: int, stray: float) -> void:
 	# Take the free side: a player who left gives theirs up.
 	var slot := 0
 	for commander: Commander in Simulated.find_all(Commander):
@@ -94,14 +127,17 @@ func _join(player: int) -> void:
 	var commander := commander_scene.instantiate() as Commander
 	commander.slot = slot
 	commander.position = Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, 0.0, 0.0)
-	commander.give_ownership(player)
+	commander.bot_of = bot_of
+	commander.bot_stray = stray
+	if player != 0:
+		commander.give_ownership(player)
 	add_sibling(commander)
 	var head := head_scene.instantiate() as FocusHead
 	head.slot = slot
 	head.position = FocusHead.seat(slot)
 	add_sibling(head)
 	if not gen_left.has(slot):
-		metal_bank[slot] = 0
+		metal_bank[slot] = Rules.METAL_KEEP
 		oil_bank[slot] = 0
 		fuel_bank[slot] = 0
 		gen_left[slot] = 0.0
@@ -130,7 +166,10 @@ func _tick(delta: float) -> void:
 	tick_generation(delta)
 	tick_press(delta)
 	tick_supply()
+	tick_stage(delta)
+	tick_resign()
 	tick_hearts(delta)
+	tick_clock(delta)
 
 
 func ensure_board() -> void:
@@ -140,8 +179,7 @@ func ensure_board() -> void:
 		rules.setup_done = true
 		rules.ground_seed = randi_range(1, 30000)
 	spawn_buildings()
-	var trees := spawn_trees()
-	spawn_deposits(trees)
+	spawn_trees(spawn_deposits())
 	var river := river_scene.instantiate() as OilRiver
 	river.position = Vector3(0.0, 0.0, 0.0)
 	add_sibling(river)
@@ -198,12 +236,13 @@ func building_spots() -> Array[Vector3]:
 
 
 # New places every match. Each tree has a twin on the other half, turned round the middle, so neither side gets better cover.
-func spawn_trees() -> Array[Vector3]:
+# None grows on metal or hides it from a player.
+func spawn_trees(metal: Array[Vector3]) -> void:
 	var spots: Array[Vector3] = []
 	# Room runs out long before the tries do.
 	for i in Rules.TREES * 20:
 		var at := Vector3(randf_range(22.0, Rules.TABLE_HX - 12.0), 0.0, randf_range(12.0 - Rules.TABLE_HZ, Rules.TABLE_HZ - 12.0))
-		if spots.size() >= Rules.TREES or not tree_fits(at, spots):
+		if spots.size() >= Rules.TREES or not tree_fits(at, spots, metal):
 			continue
 		spots.append(at)
 	for spot in spots:
@@ -211,11 +250,10 @@ func spawn_trees() -> Array[Vector3]:
 			var tree := tree_scene.instantiate() as BoardTree
 			tree.position = on_ground(spot * side)
 			add_sibling(tree)
-	return spots
 
 
-# Clear of the river, the way between the bases, the bases, ponds, buildings and other trees.
-func tree_fits(at: Vector3, others: Array[Vector3]) -> bool:
+# Clear of the river, the way between the bases, the bases, ponds, buildings, metal and other trees.
+func tree_fits(at: Vector3, others: Array[Vector3], metal: Array[Vector3]) -> bool:
 	if Rules.bank(at) < 16.0:
 		return false
 	if absf(at.z) < Rules.TREE_LANE and at.x < Rules.BASE_X + Rules.PAD.x + 6.0:
@@ -235,42 +273,75 @@ func tree_fits(at: Vector3, others: Array[Vector3]) -> bool:
 	for other in others:
 		if at.distance_to(other) < Rules.TREE_GAP:
 			return false
+	for spot in metal:
+		for side: float in [1.0, -1.0]:
+			var tree := on_ground(at * side)
+			if absf(spot.x - tree.x) < 5.0 and absf(spot.z - tree.z) < 5.0 or hides(spot, tree, Rules.TREE_LOOK):
+				return false
 	return true
 
 
-func spawn_deposits(trees: Array[Vector3]) -> void:
-	# A quarter favors each side and half lines the middle, on both banks of the river.
-	# Each deposit has its own lane, so none overlap each other, the river or a base.
-	var span := Rules.TABLE_HZ * 0.8
+# True when something this large, half its size, stands between a deposit and the head of either player.
+func hides(metal: Vector3, at: Vector3, half: Vector3) -> bool:
+	# As wide as the deposit too, so no part of it is behind.
+	var size := half + Vector3(0.7, 0.0, 0.7)
+	for rules: Rules in Simulated.find_all(Rules):
+		for slot in 2:
+			if rules.hits_box(FocusHead.seat(slot), metal, at + Vector3(0.0, half.y, 0.0), size):
+				return true
+	return false
+
+
+# Metal both players can see from their seats, past the buildings and the hills.
+func in_view(metal: Vector3) -> bool:
+	for spot in building_spots():
+		if absf(metal.x - spot.x) < 6.0 and absf(metal.z - spot.z) < 5.0 or hides(metal, spot, Rules.HOUSE_LOOK):
+			return false
+	for rules: Rules in Simulated.find_all(Rules):
+		for slot in 2:
+			if rules.behind_hill(FocusHead.seat(slot), metal + Vector3(0.0, 0.5, 0.0), 1.0):
+				return false
+	return true
+
+
+func spawn_deposits() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
 	for i in Rules.DEPOSIT_COUNT:
-		var x := randf_range(27.0, 63.0)
-		var lane := i - 2
-		var width := span * 0.5
-		if i < 2 or i >= 6:
-			x = randf_range(90.0, 124.0)
-			lane = i % 2
-			width = span
-		if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
-			x = -x
+		var at := deposit_spot(i)
+		# Far more tries than it takes.
+		for again in 40:
+			if in_view(at):
+				break
+			at = deposit_spot(i)
+		spots.append(at)
 		var deposit := deposit_scene.instantiate() as Deposit
 		deposit.deposit_id = i
-		var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
-		# None in a pond. This moves only x, so the steps after it cannot bring one back in.
-		for pond in Air.pond_spots():
-			if Vector2(absf(x) - pond.x, z - pond.z).length() < pond.y + 2.0:
-				x = signf(x) * (pond.x + (pond.y + 2.0) * (1.0 if absf(x) > 80.0 else -1.0))
-		# A deposit inside a building could not be mined. Slide it out along the table.
-		for spot in building_spots():
-			if absf(x - spot.x) < 5.0 and absf(z - spot.z) < 4.0:
-				z = spot.z + (5.0 if z >= spot.z else -5.0)
-		for spot in trees:
-			var tree := spot if x > 0.0 else -spot
-			if absf(x - tree.x) < 4.0 and absf(z - tree.z) < 4.0:
-				z = tree.z + (5.0 if z >= tree.z else -5.0)
-		deposit.position = on_ground(Vector3(x, 0.0, z))
+		deposit.position = at
 		for rules: Rules in Simulated.find_all(Rules):
-			deposit.remaining = rules.deposit_metal(deposit.position)
+			deposit.remaining = rules.deposit_metal(at)
 		add_sibling(deposit)
+	return spots
+
+
+# A quarter favors each side and half lines the middle, on both banks of the river.
+# Each deposit has its own lane, so none overlap each other, the river or a base.
+func deposit_spot(i: int) -> Vector3:
+	var span := Rules.TABLE_HZ * 0.8
+	var x := randf_range(27.0, 63.0)
+	var lane := i - 2
+	var width := span * 0.5
+	if i < 2 or i >= 6:
+		x = randf_range(90.0, 124.0)
+		lane = i % 2
+		width = span
+	if i < 2 or (i >= 2 and i < 6 and i % 2 == 0):
+		x = -x
+	var z := -span + width * (float(lane) + randf_range(0.2, 0.8))
+	# None in a pond.
+	for pond in Air.pond_spots():
+		if Vector2(absf(x) - pond.x, z - pond.z).length() < pond.y + 2.0:
+			x = signf(x) * (pond.x + (pond.y + 2.0) * (1.0 if absf(x) > 80.0 else -1.0))
+	return on_ground(Vector3(x, 0.0, z))
 
 
 func enqueue(slot: int, kind: String) -> void:
@@ -294,6 +365,9 @@ func spawn_worker(slot: int, index: int, rides: bool) -> void:
 	worker.position = Vector3(x, 0.05, z)
 	worker.team_slot = slot
 	worker.hp = Rules.SOLDIER_HP
+	if not rides and index == 0:
+		worker.position = Rules.post(slot) + Vector3(0.0, 0.05, 0.0)
+		worker.task = "F"
 	if rides:
 		worker.position = belt_start(slot)
 		worker.belt = Rules.BELT_SEC
@@ -508,6 +582,7 @@ func plan_pipe(slot: int, spot: Vector3) -> void:
 			pipe.line = pipe_line(slot, spot.z)
 			pipe.ramps = pipe_ramps(pipe.line)
 			pipe.beds = ramp_beds(pipe.ramps)
+			pipe.raise()
 			return
 	var pipe := pipe_scene.instantiate() as Pipe
 	pipe.slot = slot
@@ -691,9 +766,6 @@ func aim_mlrs(slot: int, at: Vector3) -> bool:
 	var mlrs := built_mlrs(slot)
 	if mlrs == null or not mlrs.in_range(at):
 		return false
-	# Enemy territory starts past the river. Own bank and the river refuse the reticle.
-	if Rules.bank(at) * (-1.0 if slot == 0 else 1.0) < Rules.RIVER_HX:
-		return false
 	mlrs.aim = Vector3(clampf(at.x, -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5), 0.0, clampf(at.z, -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5))
 	mlrs.aimed = true
 	mlrs.deploy()
@@ -710,13 +782,15 @@ func launch_rocket(slot: int, at: Vector3, exact: bool) -> void:
 func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 	if mlrs.wait > 0.0:
 		return
-	# An exact shot is one rocket from any launcher, for tests.
-	if not exact and not mlrs.can_fire():
-		return
-	if mlrs.left <= 0 and not load_salvo(mlrs, exact):
+	if exact:
+		# One rocket from any launcher, for tests.
+		if mlrs.left <= 0 and not load_rocket(mlrs):
+			return
+	elif mlrs.due <= 0 or mlrs.left <= 0 or not mlrs.can_fire():
 		return
 	mlrs.left -= 1
-	mlrs.wait = Rules.SALVO_GAP if mlrs.left > 0 else Rules.MLRS_RELOAD
+	mlrs.due = maxi(0, mlrs.due - 1) if mlrs.left > 0 else 0
+	mlrs.wait = Rules.SALVO_GAP
 	var land := Vector3(at.x, 0.4, at.z)
 	if not exact:
 		var span := sqrt(randf()) * Rules.MLRS_SCATTER
@@ -739,20 +813,23 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 	Simulated.view(func(): Fx.live.launch(tube))
 
 
-func load_salvo(mlrs: Mlrs, exact: bool) -> bool:
-	var salvo := 1 if exact else Rules.SALVO
-	if mlrs.arms < salvo * Rules.ROCKET_ARMS:
+func load_rocket(mlrs: Mlrs) -> bool:
+	if mlrs.left >= Rules.SALVO or mlrs.arms < Rules.ROCKET_ARMS:
 		return false
-	mlrs.arms -= salvo * Rules.ROCKET_ARMS
-	mlrs.left = salvo
+	mlrs.arms -= Rules.ROCKET_ARMS
+	mlrs.left += 1
 	return true
 
 
 func tick_mlrs(delta: float) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
+		if not mlrs.built():
+			continue
 		mlrs.wait = maxf(0.0, mlrs.wait - delta)
-		if mlrs.built():
-			launch_from(mlrs, mlrs.aim, false)
+		launch_from(mlrs, mlrs.aim, false)
+		mlrs.load = mlrs.load + delta if mlrs.left < Rules.SALVO else 0.0
+		if mlrs.load >= Rules.MLRS_LOAD:
+			mlrs.load = 0.0 if load_rocket(mlrs) else Rules.MLRS_LOAD
 
 
 # A dome shoots so that rocket and interceptor meet as the rocket comes into range, or as soon as they can after that.
@@ -885,12 +962,27 @@ func machines_up(slot: int) -> bool:
 	return forge and still
 
 
+# Who stands at the terminal of this side's forge: a worker, a soldier, or null.
+func operator_of(slot: int) -> Node3D:
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot == slot and worker.operates():
+			return worker
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.team_slot == slot and soldier.operates():
+			return soldier
+	return null
+
+
+func forge_works(slot: int) -> bool:
+	return machines_up(slot) and (self_run or operator_of(slot) != null)
+
+
 func tick_generation(delta: float) -> void:
 	for slot in gen_left.keys():
 		var queued: String = str(forge_queue.get(slot, ""))
 		if queued == "":
 			continue
-		if not machines_up(slot):
+		if not forge_works(slot):
 			continue
 		var metal: int = metal_bank.get(slot, 0)
 		var cost := unit_cost(queued.substr(0, 1))
@@ -911,7 +1003,8 @@ func tick_generation(delta: float) -> void:
 			continue
 		metal_bank[slot] = metal - cost
 		if not solid_only[slot]:
-			fuel_bank[slot] = fuel - Rules.CAN
+			# A vehicle may have filled its tank from it meanwhile.
+			fuel_bank[slot] = maxi(0, fuel - Rules.CAN)
 		if queued.substr(0, 1) == "W":
 			spawn_worker(slot, spawned_workers, true)
 		elif queued.substr(0, 1) == "H":
@@ -929,7 +1022,7 @@ func tick_press(delta: float) -> void:
 	for slot in arms_bank.keys():
 		var left: float = press_left.get(slot, 0.0)
 		var arms: int = arms_bank.get(slot, 0)
-		if not machines_up(slot):
+		if not forge_works(slot):
 			continue
 		if left <= 0.0:
 			var metal: int = metal_bank.get(slot, 0)
@@ -948,7 +1041,7 @@ func tick_press(delta: float) -> void:
 
 
 # Arms and fuel go out by themselves: from the base to whoever is near it, and from a humvee's crate to the launcher and the
-# soldiers round it. The base keeps the last arms for the guns.
+# soldiers round it.
 func tick_supply() -> void:
 	for box: ArmsBox in Simulated.find_all(ArmsBox):
 		if box.belt <= -ArmsBox.STANDS:
@@ -990,9 +1083,10 @@ func tick_supply() -> void:
 				humvee.arms -= load
 
 
+# A launcher and the humvee sent to one take the last arms too. Any other humvee leaves some for the guns.
 func load_up(humvee: Humvee, most: int) -> void:
 	var arms: int = arms_bank.get(humvee.slot, 0)
-	var load := mini(most - humvee.arms, arms - Rules.ARMS_KEEP)
+	var load := mini(most - humvee.arms, arms - (0 if humvee is Mlrs or humvee.serves != null else Rules.ARMS_KEEP))
 	if load > 0:
 		humvee.arms += load
 		arms_bank[humvee.slot] = arms - load
@@ -1022,6 +1116,66 @@ func near_base(slot: int, at: Vector3) -> bool:
 	return Vector2(at.x - (Rules.BASE_X if slot == 0 else -Rules.BASE_X), at.z).length() <= Rules.SUPPLY_BASE
 
 
+# Both players walk in once both machines are ready. A bot always is, and does not mind if this is cut short.
+func tick_stage(delta: float) -> void:
+	var seats := Simulated.find_all(Commander)
+	if stage == Stage.SEATS and seats.size() == 2:
+		stage = Stage.OPENING
+	if stage == Stage.OPENING or stage == Stage.CLOSING:
+		late += delta
+		var here := true
+		var hurry := true
+		for commander: Commander in seats:
+			here = here and (commander.here or commander.bot_of != 0)
+			hurry = hurry and (commander.hurry or commander.bot_of != 0)
+		if here or late > Rules.LATE:
+			stage_age += delta
+		if hurry or seats.size() < 2 or stage_age >= (Rules.OPENING if stage == Stage.OPENING else Rules.CLOSING):
+			stage_age = 0.0
+			for commander: Commander in seats:
+				commander.hurry = false
+			if stage == Stage.CLOSING:
+				Match.finish()
+			else:
+				stage = Stage.PLAY
+	for commander: Commander in seats:
+		commander.away = stage == Stage.OPENING or stage == Stage.CLOSING
+
+
+# The match is decided. The heart of the loser stops, and both watch them die. Nobody dies of a draw.
+func close() -> void:
+	if winner == DRAW:
+		Match.finish()
+		return
+	stage = Stage.CLOSING
+	stage_age = 0.0
+	late = 0.0
+	for commander: Commander in Simulated.find_all(Commander):
+		commander.hurry = false
+		# Whoever is out in a unit comes back to their own head first. It starts once both have said that they are there.
+		commander.here = false
+		commander.away = true
+		if commander.mode != Commander.Mode.TABLE and commander.mode != Commander.Mode.LEAVING:
+			commander.change_mode(Commander.Mode.LEAVING)
+		for heart: Heart in Simulated.find_all(Heart):
+			if heart.slot == commander.slot and winner != (commander.owner_id if commander.bot_of == 0 else BOT):
+				heart.hp = 0
+
+
+func tick_resign() -> void:
+	if winner != 0 or Simulated.find_all(Commander).size() < 2:
+		return
+	for commander: Commander in Simulated.find_all(Commander):
+		if not commander.gave_up:
+			continue
+		for other: Commander in Simulated.find_all(Commander):
+			if other != commander:
+				winner = other.owner_id if other.bot_of == 0 else BOT
+		resigned = true
+		close()
+		return
+
+
 func tick_hearts(delta: float) -> void:
 	if winner != 0:
 		return
@@ -1035,9 +1189,44 @@ func tick_hearts(delta: float) -> void:
 			continue
 		for commander: Commander in Simulated.find_all(Commander):
 			if commander.slot != heart.slot:
-				winner = commander.owner_id
-		Match.finish()
+				winner = commander.owner_id if commander.bot_of == 0 else BOT
+		close()
 		return
+
+
+func tick_clock(delta: float) -> void:
+	if winner != 0 or stage != Stage.PLAY or Simulated.find_all(Commander).size() < 2:
+		return
+	time_left -= delta
+	if time_left > 0.0:
+		return
+	var most := -1
+	winner = DRAW
+	for commander: Commander in Simulated.find_all(Commander):
+		var left := 0
+		for heart: Heart in Simulated.find_all(Heart):
+			if heart.slot == commander.slot:
+				left = heart.hp + heart.glass_hp
+		if left == most:
+			winner = DRAW
+		elif left > most:
+			most = left
+			winner = commander.owner_id if commander.bot_of == 0 else BOT
+	close()
+
+
+# Ends the match soon, to test how that goes.
+func debug_clock(sender: int, left: float) -> void:
+	if sender == host_player:
+		time_left = left
+
+
+# Lets a bot play the host's own seat too, for matches of bot against bot.
+func debug_play(sender: int, stray: float) -> void:
+	for commander: Commander in Simulated.find_all(Commander):
+		if sender == host_player and commander.owner_id == sender:
+			commander.bot_of = sender
+			commander.bot_stray = stray
 
 
 func debug_kill(sender: int, soldier: Soldier) -> void:
@@ -1068,7 +1257,7 @@ func debug_hurt_heart(sender: int, heart: Heart, amount: int) -> void:
 		return
 	if heart == null:
 		return
-	heart.hurt(amount)
+	heart.hurt(amount, heart.position + Vector3(signf(-heart.position.x) * Rules.HEART_HALF.x, randf_range(4.0, 24.0), randf_range(-10.0, 10.0)))
 
 
 func debug_teleport(sender: int, soldier: Soldier, at: Vector3) -> void:
@@ -1126,6 +1315,19 @@ func debug_fill_ore(sender: int, slot: int) -> void:
 			return
 
 
+# Forges that need no operator, for tests of other things.
+func debug_self_run(sender: int, on: bool) -> void:
+	if sender == host_player:
+		self_run = on
+
+
+func debug_quick(sender: int, seconds: float) -> void:
+	if sender != host_player:
+		return
+	for commander: Commander in Simulated.find_all(Commander):
+		commander.hear_sec = seconds
+
+
 func debug_dig(sender: int, slot: int, from: Vector3, to: Vector3) -> void:
 	if sender != host_player:
 		return
@@ -1150,6 +1352,16 @@ func debug_plant_pipe(sender: int, slot: int, z: float) -> void:
 			pipe.add_metal(Rules.PIPE_COST)
 
 
+# A pipe with only this much metal in it so far.
+func debug_lay_pipe(sender: int, slot: int, metal: int) -> void:
+	if sender != host_player:
+		return
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot == slot:
+			pipe.metal = 0
+			pipe.add_metal(metal)
+
+
 # Takes health off every soldier, worker and vehicle of one side.
 func debug_hurt_units(sender: int, slot: int, foot: int, vehicle: int) -> void:
 	if sender != host_player:
@@ -1170,7 +1382,7 @@ func debug_hurt_pipe(sender: int, slot: int, amount: int) -> void:
 		return
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if pipe.slot == slot:
-			pipe.hurt(amount)
+			pipe.hurt(amount, pipe.line[pipe.line.size() / 2])
 
 
 func debug_plant_mlrs(sender: int, slot: int) -> void:

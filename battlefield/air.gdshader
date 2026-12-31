@@ -25,11 +25,18 @@ uniform int steps = 24;
 uniform float low = 0.0;
 // False when there is no fog on the whole table.
 uniform bool misty = true;
+// They thin out at the end of a match, so nothing hides the heart that stops.
+uniform float thin = 0.0;
+// The glass case round each heart: where along the table, and whether it is whole. The air behind one is drawn before its glass and
+// the air before one after it, or the clouds behind would cover the glass. behind is on in the picture that comes first.
+uniform vec4 cases = vec4(0.0);
+uniform bool behind = false;
+const vec3 CASE = vec3(9.5, 16.0, 13.5);
 const vec3 SIZE = vec3(270.0, 60.0, 144.0);
 // Where clouds begin, and where fog ends. Between them there is only rain.
 const float CLOUD_LOW = 38.0;
 const float FOG_TOP = 16.0;
-const float CLOUD_THICK = 0.24;
+const float CLOUD_THICK = 0.48;
 const float FOG_THICK = 0.2;
 varying vec3 world;
 #include "res://battlefield/wind.gdshaderinc"
@@ -108,7 +115,7 @@ float curtain(vec3 p) {
 		return 0.0;
 	}
 	// Bands that fall: narrow across, long down.
-	float band = texture(puff, vec3(from.x * 0.022, p.y * 0.006 + TIME * 0.17, from.y * 0.022)).b;
+	float band = texture(puff, vec3(from.x * 0.022, p.y * 0.006 + TIME * 0.22, from.y * 0.022)).b;
 	return pour * pour * (0.25 + 1.6 * smoothstep(0.38, 0.62, band));
 }
 
@@ -123,6 +130,28 @@ void fragment() {
 	float end = min(b.x, min(b.y, b.z));
 	vec4 solid = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, texture(depth_tex, SCREEN_UV).r) * 2.0 - 1.0, 1.0);
 	end = min(end, length(solid.xyz / solid.w));
+	vec2 through = vec2(1e6, -1.0);
+	for (int i = 0; i < 2; i++) {
+		if ((i == 0 ? cases.y : cases.w) > 0.5) {
+			vec3 middle = vec3(i == 0 ? cases.x : cases.z, 16.5, 0.0);
+			vec3 one = (middle - CASE - eye) / dir;
+			vec3 two = (middle + CASE - eye) / dir;
+			vec3 near = min(one, two);
+			vec3 far = max(one, two);
+			vec2 part = vec2(max(max(near.x, near.y), near.z), min(min(far.x, far.y), far.z));
+			if (part.x < part.y && part.y > 0.0 && part.x < through.x) {
+				through = part;
+			}
+		}
+	}
+	if (behind) {
+		if (through.y < 0.0) {
+			discard;
+		}
+		start = max(start, through.y);
+	} else if (through.y > 0.0) {
+		end = min(end, max(through.x, 0.0));
+	}
 	float span = max(0.0, end - start);
 	// Uneven first steps hide the layers. They change with every picture, so the eye sees them as smooth and not as grain.
 	vec2 speck = FRAGCOORD.xy + 5.588238 * mod(floor(TIME * 120.0), 64.0);
@@ -151,7 +180,7 @@ void fragment() {
 	// Cloud glows round the lamp, and a little away from it.
 	float facing = dot(dir, normalize(lamp - eye - dir * start));
 	float glow = 0.75 + 0.9 * pow(max(0.0, facing), 6.0) + 0.15 * max(0.0, -facing);
-	for (int i = 0; i < steps && left > 0.03 && span > 0.0; i++) {
+	for (int i = 0; i < steps && (left > 0.03 || lost < 2.2) && span > 0.0; i++) {
 		float to = walk * pow((float(i) + 1.0) / float(steps), bend);
 		to += to > enter ? min((to - enter) / 0.3 * 0.7, saved) : 0.0;
 		vec3 p = eye + dir * (start + mix(from, to, shift));
@@ -160,6 +189,17 @@ void fragment() {
 		rain += curtain(p) * pace * left;
 		if (p.y <= CLOUD_LOW && (!misty || p.y >= FOG_TOP)) {
 			continue;
+		}
+		if (p.y > CLOUD_LOW) {
+			// From the middle of the step and the plain grid, as the match does it, or its edge would be grain.
+			vec3 m = eye + dir * (start + to - 0.5 * pace);
+			vec2 at = m.xz / (SIZE.xz * 2.0) + 0.5;
+			float dense = max(0.0, mix(texture(air_old, at).r, texture(air_new, at).r, blend) * 2.0 - 0.15);
+			lost += CLOUD_THICK * dense * pace * smoothstep(CLOUD_LOW, CLOUD_LOW + 3.0, m.y) * (1.0 - smoothstep(6.0, 10.0, m.y - CLOUD_LOW - 10.0 * min(1.0, dense)));
+			// Nothing more to draw, but whether it blocks sight still has to be known.
+			if (left <= 0.03) {
+				continue;
+			}
 		}
 		vec2 air = grid(p);
 		float c = max(0.0, air.r - 0.15);
@@ -176,7 +216,6 @@ void fragment() {
 			lost += thick * pace;
 			shine = mix(dark, bright, exp(-thick * 14.0));
 		} else {
-			lost += CLOUD_THICK * c * pace * smoothstep(CLOUD_LOW, CLOUD_LOW + 3.0, p.y) * (1.0 - smoothstep(6.0, 10.0, p.y - CLOUD_LOW - 10.0 * min(1.0, c)));
 			float d = heap(p, c, wa, wb, grown, true);
 			// Between the heaps of a solid cloud lies a lower deck, because the match says that nobody sees through there.
 			float deck = 0.0;
@@ -216,10 +255,10 @@ void fragment() {
 		col += left * part * shine;
 		left *= 1.0 - part;
 	}
-	// What blocks sight in the match is always solid.
-	float solidity = max(min(1.0, (1.0 - left) / 0.96), smoothstep(1.8, 3.0, lost));
+	// What blocks sight in the match is always solid, and what does not is never quite: whoever can be reached can be made out.
+	float solidity = min(max(min(1.0, (1.0 - left) / 0.96), smoothstep(1.6, 2.2, lost)), mix(0.7, 1.0, smoothstep(1.3, 2.1, lost)));
 	float veil = 0.55 * (1.0 - exp(-rain * 0.03));
 	vec3 wet = mix(dark, bright, 0.35) + vec3(0.5, 0.55, 0.65) * strike.w * 0.25 * exp(-dot(world.xz - strike.xz, world.xz - strike.xz) / 20000.0);
-	ALBEDO = col / max(1.0 - left, 0.02) * solidity + wet * veil * (1.0 - solidity);
-	ALPHA = solidity + veil * (1.0 - solidity);
+	ALBEDO = (col / max(1.0 - left, 0.02) * solidity + wet * veil * (1.0 - solidity)) * (1.0 - thin);
+	ALPHA = (solidity + veil * (1.0 - solidity)) * (1.0 - thin);
 }

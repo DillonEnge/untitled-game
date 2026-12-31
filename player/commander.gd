@@ -5,9 +5,37 @@ extends SimulatedIdentity
 # A death under control goes to SPECTATING. A hop goes from POSSESSED through POSSESSING again.
 enum Mode { TABLE, POSSESSING, POSSESSED, SPECTATING, LEAVING }
 
+# An order on its way to a unit.
+class Spoken:
+	var what := ""
+	var left := 0.0
+	var soldier: Soldier
+	var worker: Worker
+	var humvee: Humvee
+	var foe: Soldier
+	var hand: Worker
+	var deposit: Deposit
+	var drop: Pickup
+	var trench: Trench
+	var kind := ""
+	var at := Vector3.ZERO
+
+	func _init(order: String) -> void:
+		what = order
+
+
 var slot := 0
+# Orders spoken and not yet heard, oldest first, and how long one takes. Tests set it to 0.
+var spoken: Array[Spoken] = []
+var hear_sec: float = Rules.HEAR_SEC
+# The player whose machine plays this side as a bot, or 0. See bot/bot.gd.
+var bot_of := 0
+# How far the shots of a bot stray at most, in radians.
+var bot_stray := 0.0
 var mode: Mode = Mode.TABLE
 var focus := Vector3.ZERO
+# What a bot looks at from its seat. Its head turns there.
+var watched := Vector3.ZERO
 var spectator_left := 0.0
 # Counts up while POSSESSING. The camera flies in over this time.
 var possess_time := 0.0
@@ -30,6 +58,15 @@ var refused := 0.0
 var use_held := true
 var squad_held := false
 var deploy_held := false
+var fire_held := false
+var all_held := false
+# The match ends on the next tick, see MatchDirector.tick_resign().
+var gave_up := false
+# Walking in, shaking hands or dying. Set by MatchDirector.tick_stage().
+var away := false
+# Their machine shows the table, and they would rather skip what they see now.
+var here := false
+var hurry := false
 
 
 func _ready() -> void:
@@ -48,17 +85,24 @@ func _ready() -> void:
 	Simulated.command(send_attack).with_sender()
 	Simulated.command(send_attack_worker).with_sender()
 	Simulated.command(send_deploy).with_sender()
+	Simulated.command(send_fire).with_sender()
 	Simulated.command(send_mine).with_sender()
 	Simulated.command(send_take).with_sender()
 	Simulated.command(send_build).with_sender()
 	Simulated.command(send_dig).with_sender()
 	Simulated.command(send_walk).with_sender()
+	Simulated.command(send_operate).with_sender()
 	Simulated.command(send_rest).with_sender()
 	Simulated.command(send_board).with_sender()
 	Simulated.command(send_drive).with_sender()
 	Simulated.command(send_leave_ride).with_sender()
+	Simulated.command(steer).with_sender()
+	Simulated.command(gaze).with_sender()
+	Simulated.command(step_out).with_sender()
 	Simulated.command(show_ping).with_sender()
 	Simulated.command(show_emote).with_sender()
+	Simulated.command(resign).with_sender()
+	Simulated.command(show_up).with_sender()
 
 
 func _left(player: int) -> void:
@@ -72,23 +116,28 @@ func _left(player: int) -> void:
 
 
 func _tick(delta: float, input: PlayInput) -> void:
-	focus = input.focus
+	# The match hands a bot's side the pointer and keys of the player it plays against. They are not its own.
+	focus = input.focus if bot_of == 0 else focus.lerp(watched, minf(1.0, delta * 4.0))
 	focus.x = clampf(focus.x, -Rules.TABLE_HX, Rules.TABLE_HX)
 	focus.z = clampf(focus.z, -Rules.TABLE_HZ, Rules.TABLE_HZ)
 	focus.y = 0.0
 	sync_head(delta)
 	cut_left = maxf(0.0, cut_left - delta)
 	refused = maxf(0.0, refused - delta)
+	for order in spoken:
+		order.left -= delta
+	while not spoken.is_empty() and spoken[0].left <= 0.0:
+		carry_out(spoken.pop_front())
 	if possessed != null and (not is_instance_valid(possessed) or possessed.hp <= 0):
 		lose_body()
 		return
 	match mode:
 		Mode.POSSESSING:
 			# A first possession turns the soldier to where the camera will land. A hop leaves its facing alone.
-			if not keep_facing:
+			if not keep_facing and bot_of == 0:
 				possessed.quaternion = Quaternion(Vector3.UP, input.yaw)
 			possess_time += delta
-			if input.leave:
+			if input.leave and bot_of == 0:
 				change_mode(Mode.TABLE)
 			elif possess_time >= Rules.POSSESS_SEC:
 				change_mode(Mode.POSSESSED)
@@ -101,6 +150,8 @@ func _tick(delta: float, input: PlayInput) -> void:
 			link = clampf(link + (-delta / Rules.LINK_DRAIN if fogged else delta / Rules.LINK_MEND), 0.0, 1.0)
 			if link <= 0.0:
 				cut_off()
+				return
+			if bot_of != 0:
 				return
 			if input.gather:
 				do_mine()
@@ -116,11 +167,21 @@ func _tick(delta: float, input: PlayInput) -> void:
 			if input.deploy and not deploy_held and possessed.ride is Mlrs:
 				(possessed.ride as Mlrs).toggle()
 			deploy_held = input.deploy
+			var launcher := possessed.ride as Mlrs
+			if launcher != null and launcher.state == Mlrs.State.DEPLOYED:
+				if input.fire and not fire_held:
+					launcher.fire(false)
+				if input.deliver and not all_held:
+					launcher.fire(true)
+			fire_held = input.fire
+			all_held = input.deliver
 			if input.hop:
 				try_hop(input)
 		Mode.SPECTATING:
 			spectator_left = maxf(0.0, spectator_left - delta)
 			if spectator_left <= 0.0:
+				# The last of the signal is gone, as after a cut.
+				cut_left = Rules.CUT_SEC
 				change_mode(Mode.TABLE)
 
 
@@ -143,12 +204,17 @@ func change_mode(next: Mode) -> void:
 			release_body()
 		Mode.POSSESSED:
 			# Only now does the soldier obey the player.
-			possessed.give_ownership(owner_id)
-			if possessed.ride != null and is_instance_valid(possessed.ride):
-				possessed.ride.give_ownership(owner_id)
+			if bot_of != 0:
+				do_squad()
+			else:
+				possessed.give_ownership(owner_id)
+				if possessed.ride != null and is_instance_valid(possessed.ride):
+					possessed.ride.give_ownership(owner_id)
 			use_held = true
 			squad_held = true
 			deploy_held = true
+			fire_held = true
+			all_held = true
 		Mode.SPECTATING:
 			release_body()
 			spectator_left = Rules.RESPAWN
@@ -156,15 +222,65 @@ func change_mode(next: Mode) -> void:
 
 # Table orders. Each one names a single unit, so a player with several selected sends one for each.
 func at_table(sender: int) -> bool:
-	return sender == owner_id and mode == Mode.TABLE
+	return (sender == owner_id or bot_of != 0 and sender == bot_of) and mode == Mode.TABLE and not away
+
+
+# Who a soldier it steps into belongs to. 0 would mean nobody.
+func player() -> int:
+	return MatchDirector.BOT if bot_of != 0 else owner_id
+
+
+# A bot has no keys. It says where the soldier it is in walks to, and what spot that one shoots at.
+func steer(sender: int, to: Vector3, at: Vector3, fire: bool) -> void:
+	if bot_of == 0 or sender != bot_of or not can_act() or possessed.ride != null:
+		return
+	if possessed.duty != Soldier.Duty.STEERED:
+		possessed.change_duty(Soldier.Duty.STEERED)
+	possessed.goal = on_table(to)
+	possessed.mark = at
+	possessed.firing = fire
+	possessed.stray = bot_stray
+
+
+func gaze(sender: int, at: Vector3) -> void:
+	if bot_of != 0 and sender == bot_of:
+		watched = at
+
+
+# A bot goes back to the table, as a player does by a hop at their own head.
+func step_out(sender: int) -> void:
+	if bot_of != 0 and sender == bot_of and mode == Mode.POSSESSED:
+		change_mode(Mode.LEAVING)
+
+
+# Orders are spoken into the microphone. Its wire carries them to the field, so clouds and fog never stop one.
+# From anywhere, a soldier included.
+func resign(sender: int) -> void:
+	if sender == owner_id and bot_of == 0:
+		gave_up = true
+
+
+func show_up(sender: int, skip: bool) -> void:
+	if sender == owner_id:
+		here = true
+		hurry = hurry or skip
+
+
+func hears(sender: int) -> bool:
+	if not at_table(sender):
+		return false
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot == slot and head.speak_left <= 0.0:
+			head.speak_left = Rules.SPEAK_SEC
+	return true
 
 
 func can_order(sender: int, soldier: Soldier) -> bool:
-	return at_table(sender) and soldier != null and soldier.team_slot == slot and soldier.hp > 0 and soldier.possessed_by == 0 and soldier.ride == null
+	return soldier != null and soldier.team_slot == slot and soldier.hp > 0 and soldier.possessed_by == 0 and soldier.ride == null and hears(sender)
 
 
 func can_drive(sender: int, humvee: Humvee) -> bool:
-	return at_table(sender) and humvee != null and humvee.slot == slot and humvee.driver != null
+	return humvee != null and humvee.slot == slot and humvee.driver != null and hears(sender)
 
 
 func on_table(at: Vector3) -> Vector3:
@@ -178,88 +294,228 @@ func take_unit(sender: int, soldier: Soldier) -> void:
 
 func send_move(sender: int, soldier: Soldier, at: Vector3) -> void:
 	if can_order(sender, soldier):
-		soldier.order_move(on_table(at))
+		var order := Spoken.new("move")
+		order.soldier = soldier
+		order.at = on_table(at)
+		speak(order)
 
 
 func send_hold(sender: int, soldier: Soldier) -> void:
 	if can_order(sender, soldier):
-		soldier.board_for = null
-		soldier.change_duty(Soldier.Duty.HOLD)
+		var order := Spoken.new("hold")
+		order.soldier = soldier
+		speak(order)
 
 
 func send_attack(sender: int, soldier: Soldier, foe: Soldier) -> void:
 	if can_order(sender, soldier) and foe != null and foe.team_slot != slot:
-		soldier.order_attack_soldier(foe)
+		var order := Spoken.new("attack")
+		order.soldier = soldier
+		order.foe = foe
+		speak(order)
 
 
 func send_attack_worker(sender: int, soldier: Soldier, foe: Worker) -> void:
 	if can_order(sender, soldier) and foe != null and foe.team_slot != slot:
-		soldier.order_attack_worker(foe)
+		var order := Spoken.new("attack")
+		order.soldier = soldier
+		order.hand = foe
+		speak(order)
+
+
+func speak(order: Spoken) -> void:
+	order.left = hear_sec
+	if hear_sec <= 0.0:
+		carry_out(order)
+	else:
+		spoken.append(order)
+
+
+# The unit hears it. Meanwhile it or its target may have died, or the player may have stepped into it.
+func carry_out(order: Spoken) -> void:
+	if order.what == "aim":
+		for director: MatchDirector in Simulated.find_all(MatchDirector):
+			if director.aim_mlrs(slot, order.at):
+				call_crew(director.built_mlrs(slot))
+	elif order.what == "make":
+		# For the operator of the forge, see MatchDirector.forge_works().
+		for director: MatchDirector in Simulated.find_all(MatchDirector):
+			director.enqueue(slot, order.kind)
+	elif is_instance_valid(order.worker):
+		tell_worker(order, order.worker)
+	elif is_instance_valid(order.soldier):
+		tell_soldier(order, order.soldier)
+	elif is_instance_valid(order.humvee):
+		tell_driver(order, order.humvee)
+
+
+func tell_soldier(order: Spoken, soldier: Soldier) -> void:
+	if soldier.hp <= 0 or soldier.possessed_by != 0 or soldier.ride != null:
+		return
+	match order.what:
+		"move":
+			soldier.order_move(order.at)
+		"hold":
+			soldier.board_for = null
+			soldier.change_duty(Soldier.Duty.HOLD)
+		"attack":
+			if is_instance_valid(order.foe):
+				soldier.order_attack_soldier(order.foe)
+			elif is_instance_valid(order.hand):
+				soldier.order_attack_worker(order.hand)
+		"board":
+			if is_instance_valid(order.humvee) and order.humvee.boardable():
+				soldier.order_board(order.humvee)
+
+
+func tell_worker(order: Spoken, worker: Worker) -> void:
+	if worker.hp <= 0:
+		return
+	match order.what:
+		"mine":
+			if is_instance_valid(order.deposit) and order.deposit.remaining > 0:
+				worker.order_mine(order.deposit)
+		"take":
+			if is_instance_valid(order.drop) and order.drop.metal > 0:
+				worker.order_take(order.drop)
+		"task":
+			worker.give_task(order.kind)
+		"operate":
+			# One is enough. Whoever had the post makes room.
+			for other: Worker in Simulated.find_all(Worker):
+				if other != worker and other.team_slot == slot and other.task == "F":
+					other.order_walk(Rules.post(slot) + Vector3(-4.0 if slot == 0 else 4.0, 0.0, 0.0))
+			if worker.task != "F":
+				worker.give_task("F")
+		"dig":
+			if is_instance_valid(order.trench) and not order.trench.built():
+				worker.order_dig(order.trench)
+		"walk":
+			worker.order_walk(order.at)
+
+
+func tell_driver(order: Spoken, humvee: Humvee) -> void:
+	if humvee.driver == null:
+		return
+	match order.what:
+		"deploy":
+			if humvee is Mlrs:
+				(humvee as Mlrs).toggle()
+		"fire":
+			if humvee is Mlrs:
+				(humvee as Mlrs).fire(order.kind == "all")
+		"leave":
+			humvee.drop()
+		"drive":
+			humvee.order_drive(order.at)
+			humvee.serves = null
+			# Sent to a launcher, it keeps bringing it arms.
+			if not humvee is Mlrs and humvee.flat(order.at) > 1.0:
+				for director: MatchDirector in Simulated.find_all(MatchDirector):
+					humvee.serves = director.launcher_at(slot, order.at)
 
 
 # Worker tasks.
 func can_task(sender: int, worker: Worker) -> bool:
-	return at_table(sender) and worker != null and worker.team_slot == slot and worker.hp > 0
+	return worker != null and worker.team_slot == slot and worker.hp > 0 and hears(sender)
 
 
 func send_mine(sender: int, worker: Worker, deposit: Deposit) -> void:
 	if can_task(sender, worker) and deposit != null and deposit.remaining > 0:
-		worker.order_mine(deposit)
+		var order := Spoken.new("mine")
+		order.worker = worker
+		order.deposit = deposit
+		speak(order)
 
 
 func send_take(sender: int, worker: Worker, drop: Pickup) -> void:
 	if can_task(sender, worker) and drop != null and drop.metal > 0:
-		worker.order_take(drop)
+		var order := Spoken.new("take")
+		order.worker = worker
+		order.drop = drop
+		speak(order)
 
 
 func send_build(sender: int, worker: Worker, kind: String) -> void:
 	if can_task(sender, worker) and (kind == "B" or kind == "P" or kind == "M" or kind == "T"):
-		worker.give_task(kind)
+		var order := Spoken.new("task")
+		order.worker = worker
+		order.kind = kind
+		speak(order)
 
 
 func send_dig(sender: int, worker: Worker, trench: Trench) -> void:
 	if can_task(sender, worker) and trench != null and trench.slot == slot and not trench.built():
-		worker.order_dig(trench)
+		var order := Spoken.new("dig")
+		order.worker = worker
+		order.trench = trench
+		speak(order)
 
 
 func send_walk(sender: int, worker: Worker, at: Vector3) -> void:
 	if can_task(sender, worker):
-		worker.order_walk(on_table(at))
+		var order := Spoken.new("walk")
+		order.worker = worker
+		order.at = on_table(at)
+		speak(order)
+
+
+func send_operate(sender: int, worker: Worker) -> void:
+	if can_task(sender, worker):
+		var order := Spoken.new("operate")
+		order.worker = worker
+		speak(order)
 
 
 func send_rest(sender: int, worker: Worker) -> void:
 	if can_task(sender, worker):
-		worker.give_task("")
+		var order := Spoken.new("task")
+		order.worker = worker
+		speak(order)
 
 
 # Raises the pod to fire, or lowers it to drive.
 func send_deploy(sender: int, mlrs: Mlrs) -> void:
 	if can_drive(sender, mlrs):
-		mlrs.toggle()
+		var order := Spoken.new("deploy")
+		order.humvee = mlrs
+		speak(order)
+
+
+# One rocket, or all it has loaded, at the spot it is aimed at.
+func send_fire(sender: int, mlrs: Mlrs, all: bool) -> void:
+	if can_drive(sender, mlrs):
+		var order := Spoken.new("fire")
+		order.humvee = mlrs
+		order.kind = "all" if all else "one"
+		speak(order)
 
 
 func send_board(sender: int, soldier: Soldier, humvee: Humvee) -> void:
 	if can_order(sender, soldier) and humvee != null and humvee.slot == slot and humvee.boardable():
-		soldier.order_board(humvee)
+		var order := Spoken.new("board")
+		order.soldier = soldier
+		order.humvee = humvee
+		speak(order)
 
 
 func send_drive(sender: int, humvee: Humvee, at: Vector3) -> void:
 	if can_drive(sender, humvee):
-		humvee.order_drive(on_table(at))
-		humvee.serves = null
-		# Sent to a launcher, it keeps bringing it arms.
-		if not humvee is Mlrs and humvee.flat(at) > 1.0:
-			for director: MatchDirector in Simulated.find_all(MatchDirector):
-				humvee.serves = director.launcher_at(slot, at)
+		var order := Spoken.new("drive")
+		order.humvee = humvee
+		order.at = on_table(at)
+		speak(order)
 
 
 func send_leave_ride(sender: int, humvee: Humvee) -> void:
 	if can_drive(sender, humvee):
-		humvee.drop()
+		var order := Spoken.new("leave")
+		order.humvee = humvee
+		speak(order)
 
 
 func order_plan(sender: int, kind: String, at: Vector3) -> void:
-	if not at_table(sender):
+	if not hears(sender):
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.plan(slot, kind, at)
@@ -267,7 +523,7 @@ func order_plan(sender: int, kind: String, at: Vector3) -> void:
 
 # Trenches end to end along this line.
 func order_trench(sender: int, from: Vector3, to: Vector3) -> void:
-	if not at_table(sender):
+	if not hears(sender):
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.plan_trenches(slot, on_table(from), on_table(to))
@@ -275,7 +531,7 @@ func order_trench(sender: int, from: Vector3, to: Vector3) -> void:
 
 # Takes back the trench plan here, before any metal is in it.
 func order_unplan(sender: int, at: Vector3) -> void:
-	if not at_table(sender):
+	if not hears(sender):
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		var trench := director.trench_plan(slot, at)
@@ -285,32 +541,31 @@ func order_unplan(sender: int, at: Vector3) -> void:
 
 # New soldiers walk here from the forge.
 func order_rally(sender: int, at: Vector3) -> void:
-	if not at_table(sender):
+	if not hears(sender):
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.set_rally(slot, on_table(at))
 
 
 func cancel_unit(sender: int, index: int) -> void:
-	if not at_table(sender):
+	if not hears(sender):
 		return
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.cancel(slot, index)
 
 
 func order_aim(sender: int, at: Vector3) -> void:
-	if not at_table(sender):
-		return
-	for director: MatchDirector in Simulated.find_all(MatchDirector):
-		if director.aim_mlrs(slot, at):
-			call_crew(director.built_mlrs(slot))
+	if hears(sender):
+		var order := Spoken.new("aim")
+		order.at = at
+		speak(order)
 
 
 func order_unit(sender: int, kind: String) -> void:
-	if sender != owner_id or mode != Mode.TABLE:
-		return
-	for director: MatchDirector in Simulated.find_all(MatchDirector):
-		director.enqueue(slot, kind)
+	if hears(sender):
+		var order := Spoken.new("make")
+		order.kind = kind
+		speak(order)
 
 
 # An aimed MLRS with nobody in it gets the nearest soldier that has no order, unless one is on its way.
@@ -478,7 +733,7 @@ func take_soldier(soldier: Soldier) -> void:
 		return
 	if soldier.team_slot != slot:
 		return
-	if soldier.possessed_by != 0 and soldier.possessed_by != owner_id:
+	if soldier.possessed_by != 0 and soldier.possessed_by != player():
 		return
 	if cut_left > 0.0:
 		return
@@ -499,7 +754,7 @@ func take_soldier(soldier: Soldier) -> void:
 		soldier.change_duty(Soldier.Duty.HOLD)
 		change_mode(Mode.TABLE)
 	possessed = soldier
-	soldier.possessed_by = owner_id
+	soldier.possessed_by = player()
 	soldier.board_for = null
 	change_mode(Mode.POSSESSING)
 
@@ -544,7 +799,7 @@ func faces_head(look: Vector3) -> bool:
 
 
 # Thick cloud or fog between a soldier and its player's head. Walls and trees let the signal through.
-func in_fog(soldier: Soldier) -> bool:
+func in_fog(soldier: Node3D) -> bool:
 	for air: Air in Simulated.find_all(Air):
 		return air.depth(soldier.position + Vector3(0.0, Rules.EYE_H, 0.0), FocusHead.seat(slot)) >= Air.HIDES
 	return false
@@ -575,6 +830,7 @@ func sync_head(delta: float) -> void:
 			continue
 		head.ping_left = maxf(0.0, head.ping_left - delta)
 		head.emote_left = maxf(0.0, head.emote_left - delta)
+		head.speak_left = maxf(0.0, head.speak_left - delta)
 		# The head stays at its seat and locks onto the soldier being possessed. At the table it looks at a ping.
 		head.aim = possessed.position if possessed != null else (head.ping_at if head.ping_left > 0.0 else focus)
 

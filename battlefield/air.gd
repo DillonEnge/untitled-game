@@ -34,7 +34,7 @@ const RAIN_FALL := 0.35
 # The part of the way to its full strength that rain gains or loses in one step.
 const RAIN_EASE := 0.12
 # How long rain takes to reach the ground, in seconds. The wind carries it that long.
-const RAIN_LAG := 2.0
+const RAIN_LAG := 1.1
 # Rain this strong slows.
 const RAIN_FELT := 0.3
 # Charge builds only where a cloud is this thick and its rain this strong. Everywhere else it leaks away.
@@ -58,7 +58,7 @@ const CLOUD_BLUR := 0.04
 const CRISP := 0.5
 # How much sight one meter takes away, for each unit of cloud or fog. A line that loses HIDES sees nothing.
 # air.gdshader has the same numbers and heights, so what is drawn as solid is what blocks.
-const CLOUD_THICK := 0.24
+const CLOUD_THICK := 0.48
 const FOG_THICK := 0.2
 # Where clouds begin. They reach up to 20 m above it, to the lid.
 const CLOUD_LOW := 38.0

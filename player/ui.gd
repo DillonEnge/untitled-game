@@ -145,7 +145,9 @@ static func mlrs_status(mlrs: Mlrs) -> String:
 				return "Not aimed"
 			if not mlrs.in_range(mlrs.aim):
 				return "Out of range"
-			if mlrs.left > 0:
+			if mlrs.due > 0 and mlrs.left > 0:
 				return "Firing"
-			return "Reload %d s" % ceili(mlrs.wait) if mlrs.wait > 0.0 else "Needs %d arms" % Rules.SALVO_ARMS
+			if mlrs.left > 0:
+				return "Ready %d/%d" % [mlrs.left, Rules.SALVO]
+			return "Loading" if mlrs.arms >= Rules.ROCKET_ARMS else "No arms on board"
 	return "Parked"

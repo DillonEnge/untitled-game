@@ -1,0 +1,2 @@
+# From the hip down to the knee. Z-up meters.
+suit = tube([(0, 0, 0), (0, 0, -125)], r=20)

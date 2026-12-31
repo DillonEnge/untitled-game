@@ -53,10 +53,15 @@ const EYE_H := 1.15
 const HOP_ANGLE := 0.12
 # Half the giant head's width. A hop aimed at your own head returns you to the table.
 const HEAD_HALF := 33.6
-const RESPAWN := 5.0
+# How long the head of a soldier that died under control still sends its view, weaker and weaker.
+const RESPAWN := 4.0
 # How long a ping stays on the table, and how long a head gesture lasts.
 const PING_SEC := 3.0
 const EMOTE_SEC := 1.6
+# One spoken order. Those given meanwhile are part of it.
+const SPEAK_SEC := 0.9
+# From an order being spoken to the unit that was meant acting on it.
+const HEAR_SEC := 0.4
 # How long the way into a soldier takes, from the table or another body, and the way back.
 const POSSESS_SEC := 1.1
 # Thick cloud or fog between a possessed soldier and its player drains the signal, from full to cut in this many seconds.
@@ -66,13 +71,17 @@ const LINK_MEND := 3.0
 # After a cut, how long the view takes to clear. Nobody can be possessed until then.
 const CUT_SEC := 2.0
 const START_SOLDIERS := 2
-const START_WORKERS := 1
+# The first of them starts as the operator of the forge.
+const START_WORKERS := 2
 const DEPOSIT_COUNT := 8
 # Trees on each half of the table, at new places every match, and how far apart they keep.
 const TREES := 26
 const TREE_GAP := 10.0
 # Half the block a tree fills, for walkers, shots and sight. board_tree.tscn and tree.sculta follow it.
 const TREE_HALF := Vector3(2.4, 3.6, 2.4)
+# Half of what can be seen of the largest tree and of a building, which is more than what they block.
+const TREE_LOOK := Vector3(2.6, 4.8, 2.6)
+const HOUSE_LOOK := Vector3(4.4, 4.0, 3.5)
 # No tree stands this near the line between the bases, so there is always a way through.
 const TREE_LANE := 36.0
 # A deposit holds this much, plus more the farther it sits from its bank's base.
@@ -80,15 +89,24 @@ const DEPOSIT_NEAR := 24
 const DEPOSIT_STEP := 0.5
 const CARRY_CAP := 1
 const MACHINE_HP := 50
+# How near the terminal of a forge somebody has to stand to operate it.
+const POST_REACH := 1.5
 const GEN_BOTH := 8.0
 const GEN_SOLID := 14.0
 # One queued worker or soldier takes this much metal from the bank.
 const UNIT_METAL := 1
 # Orders one side may have waiting, the unit being built included.
 const FORGE_MAX := 10
-const HEART_HP := 100
+const HEART_HP := 25
+# The players walk in and shake hands before a match, and one of them dies after it. No orders count meanwhile.
+const OPENING := 7.0
+const CLOSING := 9.5
+# A player whose machine never gets ready does not hold up the match for longer than this.
+const LATE := 60.0
+# How long a match lasts, in seconds, once both seats are taken. Then the side with more heart and glass left wins.
+const MATCH_SEC := 900.0
 # Glass around the heart takes hits first. The heart can be hurt only after this is gone.
-const GLASS_HP := 24
+const GLASS_HP := 100
 # After the glass breaks, the heart loses 1 hp on this beat.
 const HEART_BLEED := 1.0
 # Covers the whole base, the top of the heart included.
@@ -198,8 +216,9 @@ const MLRS_PACK := 3.0
 const MLRS_SCATTER := 9.0
 # Base to base is 300. The enemy heart is in range only from within about 30 of the middle of the river.
 const MLRS_RANGE := 165.0
-const MLRS_RELOAD := 16.0
-# One salvo: this many rockets, this many seconds apart.
+# Seconds to fill one of its tubes, one after the other.
+const MLRS_LOAD := 16.0 / 6.0
+# Its tubes, and the seconds between two rockets.
 const SALVO := 6
 const SALVO_GAP := 0.35
 const ROCKET_SPEED := 40.0
@@ -208,16 +227,17 @@ const ROCKET_RADIUS := 5.0
 const ROCKET_SOLDIER := 2
 const ROCKET_HEAVY := 8
 # Munitions. Each side has one stock of arms for everything that shoots, and the forge presses more by itself out of spare metal.
-# A press takes 1 metal, and 1 oil when there is some, which doubles what comes out. METAL_KEEP stays in the bank for units.
+# A press takes 1 metal, and 1 oil when there is some, which doubles what comes out. METAL_KEEP stays in the bank for units and plans,
+# and is what a match starts with.
 const ARMS_START := 40
 const ARMS_CAP := 60
 const ARMS_SEC := 10.0
 const ARMS_SOLID := 4
 const ARMS_OIL := 8
 const METAL_KEEP := 3
-# One round for a gun takes 1. Rockets and the dome leave the last ARMS_KEEP for the guns.
+# One round for a gun takes 1. The dome, and a humvee that no launcher waits for, leave the last ARMS_KEEP for the guns.
 const ROCKET_ARMS := 4
-# What one salvo takes. A launcher fires from its own rack, which holds two. It fills near its base, or beside a humvee.
+# What a rocket in every tube takes. A launcher loads from its own rack, which holds twice that. It fills near its base, or beside a humvee.
 const SALVO_ARMS := 24
 const MLRS_ARMS := 48
 # A box of arms ordered from the forge.
@@ -309,7 +329,7 @@ func round_bend(from: Vector3, to: Vector3, side: float) -> Vector3:
 			best = point
 	# A bend where a pump stands is reached from its other side.
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		if best != to and pipe.built() and pipe.covers(best, 2.5):
+		if best != to and pipe.stands.size() > 1 and pipe.covers(best, 2.5):
 			best.z += signf(to.z - from.z) * 3.0
 	return best
 
@@ -429,10 +449,10 @@ func climb(at: Vector3) -> float:
 			var past := absf(at.x - bridge.position.x) - BRIDGE_HX
 			lift = maxf(lift, BRIDGE_TOP * clampf(1.0 - past / BRIDGE_APRON, 0.0, 1.0))
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		if not pipe.built():
+		if pipe.stands.size() < 2:
 			continue
-		for i in range(pipe.ramps.size()):
-			var ramp := pipe.ramps[i]
+		for i in range(pipe.open.size()):
+			var ramp := pipe.open[i]
 			if absf(at.x - ramp.x) > 8.0 or absf(at.z - ramp.z) > 8.0:
 				continue
 			var off := on_ramp(ramp, at)
@@ -466,11 +486,11 @@ func off_rails(was: Vector3, at: Vector3, half: float) -> Vector3:
 func off_pipes(was: Vector3, at: Vector3, pad: float) -> Vector3:
 	var spot := at
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		if not pipe.built() or not pipe.covers(at, RAMP_HALF.z):
+		if pipe.stands.size() < 2 or not pipe.covers(at, RAMP_HALF.z):
 			continue
 		var free := ramp_room(pad)
 		var held := false
-		for ramp in pipe.ramps:
+		for ramp in pipe.open:
 			var now := on_ramp(ramp, at)
 			var old := on_ramp(ramp, was)
 			if absf(now.z) > RAMP_HALF.z:
@@ -486,8 +506,8 @@ func off_pipes(was: Vector3, at: Vector3, pad: float) -> Vector3:
 			continue
 		# Twice, as one leg can push into the next at a turn.
 		for i in range(2):
-			for leg in range(1, pipe.line.size()):
-				spot = off_leg(was, spot, pipe.line[leg - 1], pipe.line[leg], pad + 0.15 + (PIPE_ENDS if leg == 1 or leg == pipe.line.size() - 1 else 0.0))
+			for leg in range(1, pipe.stands.size()):
+				spot = off_leg(was, spot, pipe.stands[leg - 1], pipe.stands[leg], pad + 0.15 + (PIPE_ENDS if leg == 1 or (leg == pipe.stands.size() - 1 and pipe.built()) else 0.0))
 	return spot
 
 
@@ -510,14 +530,19 @@ func off_leg(was: Vector3, at: Vector3, from: Vector3, to: Vector3, room: float)
 	return Vector3(from.x + back.x, at.y, from.z + back.z)
 
 
+# Half of what stands at the end of a pipe: the still, or nothing yet.
+func pipe_end(pipe: Pipe) -> float:
+	return MACHINE_HALF if pipe.built() else 0.0
+
+
 # Which legs of a pipe a straight walk crosses. A walk that ends at the pipe itself does not cross it.
 # The still counts as part of the last leg. Behind the still the way is open, but the walk changes sides there too:
-# that is one more leg, numbered line.size(). So each spot has one side, whichever way a walk goes.
+# that is one more leg, numbered stands.size(). So each spot has one side, whichever way a walk goes.
 func pipe_legs(pipe: Pipe, from: Vector3, to: Vector3) -> Array[int]:
 	var out: Array[int] = []
-	for leg in range(1, pipe.line.size()):
-		var start := pipe.line[leg - 1]
-		var way := pipe.line[leg] - start
+	for leg in range(1, pipe.stands.size()):
+		var start := pipe.stands[leg - 1]
+		var way := pipe.stands[leg] - start
 		var long := way.length()
 		var turn := Vector2(way.x / long, way.z / long)
 		var a := into(Vector3(from.x - start.x, 0.0, from.z - start.z), turn)
@@ -525,26 +550,26 @@ func pipe_legs(pipe: Pipe, from: Vector3, to: Vector3) -> Array[int]:
 		if (a.z >= 0.0) == (b.z >= 0.0) or absf(b.z) < 0.3 and b.x > -0.5 and b.x < long + 0.5:
 			continue
 		var along := lerpf(a.x, b.x, a.z / (a.z - b.z))
-		var last := leg == pipe.line.size() - 1
+		var last := leg == pipe.stands.size() - 1
 		if along >= 0.0 and (along < long or last):
-			out.append(leg if along < long + MACHINE_HALF * 2.0 + 1.0 else leg + 1)
+			out.append(leg if along < long + pipe_end(pipe) * 2.0 + 1.0 else leg + 1)
 	return out
 
 
-# Where a walk heads next when a finished pipe is in its way: to the foot of the ramp that makes the shortest way, then over it.
+# Where a walk heads next when a pipe is in its way: to the foot of the ramp that makes the shortest way, then over it.
 # A walk that would cross it and come back goes round the turn of the pipe instead.
 func over_pipe(from: Vector3, to: Vector3, pad: float) -> Vector3:
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		if not pipe.built():
+		if pipe.stands.size() < 2:
 			continue
 		var legs := pipe_legs(pipe, from, to)
-		if legs.is_empty() or legs[0] == pipe.line.size():
+		if legs.is_empty() or legs[0] == pipe.stands.size():
 			continue
 		if legs.size() % 2 == 0:
 			return round_pipe(pipe, from, to, legs, pad)
 		var best := to
 		var least := 100000.0
-		for ramp in pipe.ramps:
+		for ramp in pipe.open:
 			var here := on_ramp(ramp, from)
 			var side := RAMP_FOOT if here.z >= 0.0 else -RAMP_FOOT
 			# At its foot or on it already.
@@ -559,21 +584,22 @@ func over_pipe(from: Vector3, to: Vector3, pad: float) -> Vector3:
 			if cost < least:
 				least = cost
 				best = near
-		# Or round the back of the still, where the pipe ends. The shortest way wins, so it stays the shortest with every step.
-		var last := pipe.line.size() - 1
-		var end := pipe.line[last]
-		var way := end - pipe.line[last - 1]
+		# Or round the back of the still, where the pipe ends, or round the open end of one that is still being built. The shortest way wins, so it stays the shortest with every step.
+		var last := pipe.stands.size() - 1
+		var end := pipe.stands[last]
+		var way := end - pipe.stands[last - 1]
 		var turn := Vector2(way.x, way.z).normalized()
 		var off := into(Vector3(from.x - end.x, 0.0, from.z - end.z), turn)
-		var wide := MACHINE_HALF + pad + 0.8
+		var half := pipe_end(pipe)
+		var wide := half + pad + 0.8
 		var hand := wide if off.z >= 0.0 else -wide
-		var one := out_of(Vector3(MACHINE_HALF + wide, 0.0, hand), turn)
-		var two := out_of(Vector3(MACHINE_HALF + wide, 0.0, -hand), turn)
+		var one := out_of(Vector3(half + wide, 0.0, hand), turn)
+		var two := out_of(Vector3(half + wide, 0.0, -hand), turn)
 		var near_back := Vector3(end.x + one.x, 0.0, end.z + one.z)
 		var far_back := Vector3(end.x + two.x, 0.0, end.z + two.z)
-		var rest := from.distance_to(far_back) if off.x >= MACHINE_HALF + wide - 0.3 else from.distance_to(near_back) + wide * 2.0
+		var rest := from.distance_to(far_back) if off.x >= half + wide - 0.3 else from.distance_to(near_back) + wide * 2.0
 		if rest + Vector2(far_back.x - to.x, far_back.z - to.z).length() < least:
-			return far_back if off.x >= MACHINE_HALF + wide - 0.3 else near_back
+			return far_back if off.x >= half + wide - 0.3 else near_back
 		legs = pipe_legs(pipe, from, best)
 		if legs.size() >= 2:
 			return round_pipe(pipe, from, best, legs, pad)
@@ -585,9 +611,9 @@ func over_pipe(from: Vector3, to: Vector3, pad: float) -> Vector3:
 # over is that foot, or zero for a unit that is not crossing. next is where it would head.
 func crossing(from: Vector3, next: Vector3, over: Vector3, pad: float) -> Vector3:
 	for pipe: Pipe in Simulated.find_all(Pipe):
-		if not pipe.built():
+		if pipe.stands.size() < 2:
 			continue
-		for ramp in pipe.ramps:
+		for ramp in pipe.open:
 			var here := on_ramp(ramp, from)
 			if absf(here.x) > ramp_room(pad) + 0.1 or absf(here.z) > RAMP_FOOT + 0.5:
 				continue
@@ -626,11 +652,11 @@ func round_pipe(pipe: Pipe, from: Vector3, to: Vector3, legs: Array[int], pad: f
 	var best := to
 	var most := 0.0
 	for i in range(legs[0], legs[legs.size() - 1]):
-		var off := into(Vector3(pipe.line[i].x - from.x, 0.0, pipe.line[i].z - from.z), way)
+		var off := into(Vector3(pipe.stands[i].x - from.x, 0.0, pipe.stands[i].z - from.z), way)
 		if absf(off.z) > most:
 			most = absf(off.z)
 			var out := out_of(Vector3(0.0, 0.0, signf(off.z) * (pad + 1.2)), way)
-			best = Vector3(pipe.line[i].x + out.x, 0.0, pipe.line[i].z + out.z)
+			best = Vector3(pipe.stands[i].x + out.x, 0.0, pipe.stands[i].z + out.z)
 	return best
 
 
@@ -723,9 +749,9 @@ func detour(from: Vector3, goal: Vector3, pad: float) -> Vector3:
 			d += 1000.0
 		# Never over a pipe while there is a corner on this side of it, or the unit would cross and have to come back.
 		for pipe: Pipe in Simulated.find_all(Pipe):
-			if pipe.built():
+			if pipe.stands.size() > 1:
 				for crossed in pipe_legs(pipe, from, corner):
-					d += 5000.0 if crossed < pipe.line.size() else 0.0
+					d += 5000.0 if crossed < pipe.stands.size() else 0.0
 		if d < best_d:
 			best_d = d
 			best = corner
@@ -1059,6 +1085,16 @@ func floor_y(at: Vector3) -> float:
 	return ground(at) + dip(at) + deck(at) + climb(at)
 
 
+# Whether this is inside the case over the table.
+static func under_glass(at: Vector3) -> bool:
+	return at.y < GLASS_H and absf(at.x) < TABLE_HX and absf(at.z) < TABLE_HZ
+
+
+# Where the operator of a forge stands, in front of the terminal of machine_view.gd.
+static func post(slot: int) -> Vector3:
+	return Vector3((BASE_X - 6.3) * (1.0 if slot == 0 else -1.0), 0.0, 5.2 - MACHINE_Z)
+
+
 # Where a unit on the belt of this side is, with this many seconds left until it stands on the ground.
 # The way to the enemy's side.
 static func front(slot: int) -> Quaternion:
@@ -1219,6 +1255,17 @@ func clear_line(from: Vector3, to: Vector3) -> bool:
 
 # What stops the line, or "" when it is clear. Building walls, hearts, trees and hills always count. So does the edge of a trench, for what stands in it. Cloud and fog count once they are thick enough.
 func blocker(from: Vector3, to: Vector3) -> String:
+	var solid := wall(from, to)
+	if solid != "":
+		return solid
+	for air: Air in Simulated.find_all(Air):
+		if air.depth(from, to) >= Air.HIDES:
+			return "cloud"
+	return ""
+
+
+# The same without the air.
+func wall(from: Vector3, to: Vector3) -> String:
 	for building: Building in Simulated.find_all(Building):
 		if building.blocks_line(from, to, self):
 			return "building"
@@ -1236,9 +1283,6 @@ func blocker(from: Vector3, to: Vector3) -> String:
 			return "trench"
 	if behind_hill(from, to, 5.0 if to.y < low else 1.0):
 		return "hill"
-	for air: Air in Simulated.find_all(Air):
-		if air.depth(from, to) >= Air.HIDES:
-			return "cloud"
 	return ""
 
 

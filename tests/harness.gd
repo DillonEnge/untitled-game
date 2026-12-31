@@ -6,6 +6,7 @@ var me: Commander
 var director: MatchDirector
 var orders: Orders
 var level := true
+var spend := true
 
 
 func _initialize() -> void:
@@ -33,6 +34,15 @@ func _boot() -> bool:
 	if level:
 		Simulated.send_command(director.debug_level, [])
 		await _ticks(4)
+	# Units act on an order at once, but in test_mic.
+	Simulated.send_command(director.debug_quick, [0.0])
+	# Forges work without an operator, but in test_operator.
+	Simulated.send_command(director.debug_self_run, [true])
+	# Tests count metal from nothing. test_reserve has what a match starts with.
+	if spend:
+		for slot in 2:
+			Simulated.send_command(director.debug_store, [slot, -Rules.METAL_KEEP, 0])
+	await _ticks(2)
 	# Clicks need a real screen size, and a headless window starts tiny.
 	root.size = Vector2i(1280, 720)
 	await process_frame
@@ -143,6 +153,9 @@ func _possess(soldier: Soldier) -> void:
 
 # Selects a soldier, then right-clicks the ground, enemy, MLRS or humvee it is sent to.
 func _send(soldier: Soldier, at: Vector3) -> void:
+	# A cloud that drifts by would hide the soldier from the click.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	await _ticks(2)
 	await _click(soldier.global_position)
 	await _order(at)
 
@@ -189,10 +202,10 @@ func _dismiss_workers() -> void:
 	_check(Simulated.find_all(Worker).is_empty(), "no worker is on the table")
 
 
-# This side's first worker.
+# This side's first worker, not the one at the forge.
 func _own_worker() -> Worker:
 	for worker: Worker in Simulated.find_all(Worker):
-		if worker.team_slot == me.slot and worker.hp > 0:
+		if worker.team_slot == me.slot and worker.hp > 0 and worker.task != "F":
 			return worker
 	return null
 

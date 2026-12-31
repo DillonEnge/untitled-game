@@ -113,7 +113,7 @@ func _run() -> void:
 	await _ticks(4)
 	_check(is_instance_valid(rider) and rider.hp > 0 and rider.ride == null, "the driver steps out alive")
 
-	# Own rockets spare own workers, enemy rockets do not. Aim where a worker mines, on both sides of the check.
+	# A rocket hurts whoever it lands on, its own side too. Aim where a worker mines, on both sides of the check.
 	var worker: Worker = Simulated.find_all(Worker)[0]
 	for shooter: int in [me.slot, 1 - me.slot]:
 		var rocket := load("res://combat/rocket.gd").new() as Rocket
@@ -122,7 +122,7 @@ func _run() -> void:
 		var before := worker.hp
 		# By name: the build refuses match code called from a test, and this only reads the worker back at once.
 		rocket.call("blast")
-		_check(worker.hp == (before if shooter == me.slot else before - Rules.ROCKET_SOLDIER), "a rocket from slot %d treats the worker right" % shooter)
+		_check(worker.hp == before - mini(before, Rules.ROCKET_SOLDIER), "a rocket from slot %d hurts the worker" % shooter)
 		rocket.free()
 
 	# No trench at a bridge exit, and no bridge at a trench.

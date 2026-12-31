@@ -2,7 +2,8 @@ extends Node3D
 
 # What a forge and a still are doing, seen on the machines themselves.
 # Forge: its fire flares, the hammer strikes sparks and the stacks smoke while it makes units or arms. Bars beside it are the metal
-# in the bank, and rockets in the rack the arms. Still: color round the tank is the oil and round the drum the fuel. Its wheel turns
+# in the bank, and rockets in the rack the arms. Somebody operates it at the terminal: a new order lights the lamp
+# and the screen there, the operator types while the forge works, and the lamp blinks while orders wait for an operator. Still: color round the tank is the oil and round the drum the fuel. Its wheel turns
 # and its column steams while oil burns. A damaged machine smokes black, and a dead one stands cold.
 
 const INGOT := preload("res://assets/sculta/ingot.glb")
@@ -19,6 +20,10 @@ const FUEL_LOW := 0.75
 # The hammer falls this far, once in this many seconds.
 const STROKE := 1.5
 const BEAT := 1.1
+# The terminal, on the side of the heart in front of the forge. Its operator stands at Rules.post().
+const DESK := Vector3(5.2, 0.12, -5.4)
+# How long an order that came in lights the lamp, in seconds.
+const TOLD := 0.9
 const AXLE := Vector3(0.4, 1.9, -3.7)
 
 var _bars: Array[MultiMesh] = []
@@ -31,6 +36,11 @@ var _fire: MeshInstance3D
 var _crude: Node3D
 var _fuel: Node3D
 var _wheel: Node3D
+var _screen: MeshInstance3D
+var _lamp: MeshInstance3D
+var _told := 0.0
+var _orders := -1
+var _typing := 0.0
 var _beat := 0.0
 var _turn := 0.0
 var _heat := 0.0
@@ -52,6 +62,7 @@ func _set_up() -> void:
 		_racks = _pile(CRATE, _places(CRATES, Vector3(-7.2 if _machine.slot == 0 else 7.2, 0.12, -1.2), Vector3(2.0, 0.95, 2.7), 1.1))
 		_stacks = [_plume(Vector3(-2.4, 8.8, 2.2), Color(0.52, 0.5, 0.48), 1.1), _plume(Vector3(2.6, 8.2, 2.4), Color(0.52, 0.5, 0.48), 0.9)]
 		_sparks = _make_sparks()
+		_add_terminal()
 		# The piles came after the board view last colored this machine.
 		_machine.remove_meta("paint")
 	else:
@@ -60,6 +71,16 @@ func _set_up() -> void:
 		_fuel = still.find_child("fuel", true, false)
 		_wheel = still.find_child("wheel", true, false)
 		_stacks = [_plume(Vector3(2.6, 8.6, 1.6), Color(0.85, 0.88, 0.9), 0.8)]
+
+
+func _add_terminal() -> void:
+	var side := Vector3(-1.0 if _machine.slot == 0 else 1.0, 1.0, 1.0)
+	var desk := preload("res://assets/sculta/terminal.glb").instantiate() as Node3D
+	desk.name = "Terminal"
+	desk.position = DESK * side
+	add_child(desk)
+	_screen = desk.find_child("screen", true, false)
+	_lamp = desk.find_child("tally", true, false)
 
 
 # Two side by side, five deep, and then the next layer.
@@ -154,13 +175,15 @@ func _process(delta: float) -> void:
 		var queue := str(director.forge_queue.get(_machine.slot, ""))
 		var metal: int = director.metal_bank.get(_machine.slot, 0)
 		var left: float = director.gen_left.get(_machine.slot, 0.0)
-		var units := up and queue != "" and left > 0.0 and metal >= director.unit_cost(queue.substr(0, 1))
-		var arms := up and float(director.press_left.get(_machine.slot, 0.0)) > 0.0
+		var runs := director.forge_works(_machine.slot)
+		var units := runs and queue != "" and left > 0.0 and metal >= director.unit_cost(queue.substr(0, 1))
+		var arms := runs and float(director.press_left.get(_machine.slot, 0.0)) > 0.0
 		var solid := bool(director.solid_only.get(_machine.slot, false))
 		var steam := (units and not solid) or (arms and bool(director.press_oil.get(_machine.slot, false)))
 		_soot.emitting = _machine.hp < Rules.MACHINE_HP / 2
 		if _machine.kind == 0:
 			_show_forge(units or arms, up, delta)
+			_show_terminal(director.operator_of(_machine.slot), queue.length(), units or arms, up, delta)
 			_count(_bars, metal)
 			_count(_racks, ceili(float(director.arms_bank.get(_machine.slot, 0)) / CRATE_ARMS))
 		else:
@@ -198,6 +221,26 @@ func _show_forge(works: bool, up: bool, delta: float) -> void:
 		_sparks.restart()
 		if Fx.live != null:
 			Fx.live.play("strike", _sparks.global_position, 2.0, true, Fx.REACH)
+
+
+func _show_terminal(operator: Node3D, orders: int, works: bool, up: bool, delta: float) -> void:
+	if orders > _orders and _orders >= 0:
+		_told = TOLD
+	_orders = orders
+	_told = maxf(0.0, _told - delta)
+	# It types what came in, and keeps at it while the forge works.
+	_typing = move_toward(_typing, 1.0 if up and operator != null and (works or _told > 0.0) else 0.0, delta * 4.0)
+	var clock := Time.get_ticks_msec() * 0.001
+	if operator is Worker:
+		# The board view has just posed it.
+		var claws := operator.get_node("Claws") as Node3D
+		claws.transform = claws.transform * Transform3D(Basis(Vector3.UP, 0.07 * _typing * sin(clock * 9.0)), Vector3(0.0, 0.05 * _typing * sin(clock * 23.0), -0.06 * _typing))
+	var screen := _screen.material_override as StandardMaterial3D
+	var lamp := _lamp.material_override as StandardMaterial3D
+	if screen != null and lamp != null:
+		screen.emission_energy_multiplier = 0.0 if not up else 0.05 if operator == null else 0.3 + 0.5 * _typing + 1.6 * _told / TOLD
+		lamp.emission = Color(1.0, 0.12, 0.05)
+		lamp.emission_energy_multiplier = 4.0 * maxf(smoothstep(0.0, 0.3, _told), 1.0 if up and operator == null and orders > 0 and fmod(clock, 1.0) < 0.5 else 0.0)
 
 
 func _show_still(works: bool, oil: float, fuel: float, delta: float) -> void:

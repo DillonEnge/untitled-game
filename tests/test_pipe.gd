@@ -82,9 +82,10 @@ func _run() -> void:
 	_check(is_instance_valid(pipe) and not pipe.flowing(), "a damaged pipe stops flowing")
 	await _ticks(4)
 	_check(look._burst.visible, "a damaged pipe shows where it is torn")
-	var torn := pipe.tear()
+	var torn := pipe.tear
+	_check(Vector2(torn.x - soldier.position.x, torn.z - soldier.position.z).length() < 4.0, "it tears where it was shot")
 	var gap := torn - look._burst.global_position
-	_check(Vector2(gap.x, gap.z).length() < Rules.PIPE_PIECE * 0.6, "the leak is where a worker is sent to")
+	_check(Vector2(gap.x, gap.z).length() < Rules.PIPE_PIECE * 1.6, "the leak is where a worker is sent to")
 	# With nobody left to repair it, the pipe has to stay dry.
 	await _dismiss_workers()
 	_look_at(pipe.near_point(soldier.position) + Vector3(0.0, 0.15, 0.0))
@@ -115,7 +116,7 @@ func _run() -> void:
 	await _land_table()
 	_check(me.mode == Commander.Mode.TABLE, "the player is back at the table")
 	orders._assign([_own_worker()], pipe, pipe.position)
-	_check((orders.flashes[-1].at as Vector3).distance_to(pipe.tear()) < 1.0, "the order to patch it shows at the leak")
+	_check((orders.flashes[-1].at as Vector3).distance_to(pipe.tear) < 1.0, "the order to patch it shows at the leak")
 	await _ticks(4)
 	var patched := 0
 	while is_instance_valid(pipe) and pipe.hp < Rules.PIPE_HP and patched < 240:

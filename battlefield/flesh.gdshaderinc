@@ -9,6 +9,11 @@ uniform float thin = 0.35;
 uniform float beat = 0.0;
 
 void fragment() {
+#ifdef GROWS
+	if (along > grown) {
+		discard;
+	}
+#endif
 	ALBEDO = paint;
 	ROUGHNESS = 0.6;
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
