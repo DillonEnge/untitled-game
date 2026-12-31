@@ -62,10 +62,7 @@ func _run() -> void:
 	await _possess(a)
 	await _land()
 	_check(b.duty == Soldier.Duty.FOLLOW and b.leader == a, "the squad follows the one the player steps into")
-	_look_at(FocusHead.seat(me.slot))
-	await _ticks(4)
-	await _press(KEY_Q)
-	await _land_table()
+	await _go_home()
 	orders.selected = [a, b]
 	await _ticks(4)
 	await _press(KEY_W)

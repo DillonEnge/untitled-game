@@ -54,10 +54,7 @@ func _run() -> void:
 	await _press(KEY_E)
 	_check(rides[1].people() == 3 and rides[1].driver != null and rides[1].driver != first, "the next soldier takes the wheel")
 
-	_look_at(FocusHead.seat(me.slot))
-	await _ticks(4)
-	await _press(KEY_Q)
-	await _land_table()
+	await _go_home()
 
 	# Hauling. A worker loads it, and it brings the metal home by itself.
 	var ore: Deposit = null

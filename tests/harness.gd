@@ -77,6 +77,20 @@ func _land_table() -> void:
 	await _leave_mode(Commander.Mode.LEAVING)
 
 
+# From inside a soldier back to the table, by a hop at its own head. A slow machine can miss a short press, as a player would see,
+# and press again. Without this the keys that follow would go to the soldier.
+func _go_home() -> void:
+	for i in 5:
+		_look_at(FocusHead.seat(me.slot))
+		await _ticks(4)
+		await _press(KEY_Q)
+		await _land_table()
+		if me.mode == Commander.Mode.TABLE:
+			return
+		print("the hop home was missed, in mode %d" % me.mode)
+	_check(false, "a hop at its own head leads home")
+
+
 func _leave_mode(mode: Commander.Mode) -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while me.mode == mode and Time.get_ticks_msec() < deadline:

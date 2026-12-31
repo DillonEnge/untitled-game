@@ -110,10 +110,7 @@ func _run() -> void:
 	await _until(func() -> bool: return _own_worker() != null, 40.0)
 	# Tasks are given from the table. A cloud would shut the way back.
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
-	_look_at(FocusHead.seat(me.slot))
-	await _ticks(4)
-	await _press(KEY_Q)
-	await _land_table()
+	await _go_home()
 	_check(me.mode == Commander.Mode.TABLE, "the player is back at the table")
 	orders._assign([_own_worker()], pipe, pipe.position)
 	_check((orders.flashes[-1].at as Vector3).distance_to(pipe.tear) < 1.0, "the order to patch it shows at the leak")
