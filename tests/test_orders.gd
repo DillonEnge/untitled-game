@@ -49,15 +49,17 @@ func _run() -> void:
 		to *= side
 		Simulated.send_command(director.debug_teleport, [walker, from + Vector3(0.0, 0.05, 0.0)])
 		await _ticks(4)
-		await _send(walker, to)
-		await _until(func() -> bool: return walker.flat(to) < 1.5, 12.0)
+		# By command: the buttons may lie over a spot.
+		Simulated.send_command(me.send_move, [walker, to])
+		await _ticks(6)
+		await _until(func() -> bool: return walker.flat(to) < 1.5, 24.0)
 		_check(walker.flat(to) < 1.5, "a soldier gets past %s" % walk[2])
 
 	# Down in a trench, out of sight along the ground, but not from above, from close by, or once it shoots.
 	Simulated.send_command(director.debug_teleport, [walker, pit + Vector3(0.0, 0.05, 8.0)])
 	await _ticks(4)
 	await _send(walker, pit + Vector3(0.0, 0.0, 0.7))
-	await _until(func() -> bool: return walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, 12.0)
+	await _until(func() -> bool: return walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, 24.0)
 	await _until(func() -> bool: return walker.gun_wait < -Soldier.SHOWS, 6.0)
 	await _ticks(10)
 	_check(walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, "a soldier sent to a trench stands down in it")

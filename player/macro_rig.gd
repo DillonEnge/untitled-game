@@ -42,6 +42,8 @@ var _cam: Camera3D
 # The table view's angle. The wheel sets the goal, and the spot under the pointer stays under it on the way.
 var _fov := Rules.CAM_FOV
 var _fov_goal := Rules.CAM_FOV
+# The view with no zoom, for this shape of screen.
+var _widest := Rules.CAM_FOV
 var _zoom_spot := Vector3.ZERO
 var _zoom_at := Vector2.ZERO
 # While the zoom key is held at the table: the view to go back to, as angle, spot and screen point.
@@ -180,7 +182,7 @@ func grab_mouse() -> void:
 func zoom(by: float, at: Vector2) -> void:
 	if _menu_open() or _mode != Commander.Mode.TABLE:
 		return
-	_fov_goal = clampf(_fov_goal / by, ZOOM_FOV, Rules.CAM_FOV)
+	_fov_goal = clampf(_fov_goal / by, ZOOM_FOV, _widest)
 	_zoom_at = at
 	_zoom_spot = ground(at)
 
@@ -426,6 +428,12 @@ func _ride_head() -> void:
 
 
 func _place_macro(slot: int, delta: float) -> void:
+	var wide := Ui.table_fov(get_viewport().get_visible_rect().size)
+	if wide != _widest:
+		if _fov_goal > _widest - 0.1:
+			_fov = wide
+			_fov_goal = wide
+		_widest = wide
 	_peek_table()
 	var turn := _move() * TURN_SPEED * delta * _fov / Rules.CAM_FOV
 	_turn_head(-turn.x, -turn.y)
@@ -479,6 +487,9 @@ func _place_inside(commander: Commander, delta: float) -> void:
 		var seat: Transform3D = hands.call("seat", ride, Prefs.shake, delta)
 		var look := Basis.from_euler(Vector3(_pitch + jolt.x + hands.punch, _yaw - heading + jolt.y, hands.roll))
 		_cam.global_transform = Transform3D(seat.basis * look, seat * (hands.shift as Vector3))
+		if ride.driver != body:
+			# The seat beside the driver.
+			_cam.global_position -= seat.basis.x * ride.eye().x * 2.0
 		hands.call("show_cab", ride, seat, _move().x if ride.driver == body else 0.0, commander.slot, delta)
 		return
 	_ride = null
@@ -529,7 +540,7 @@ func _close_in(goal: Vector3, part: float) -> void:
 
 func _eye(soldier: Soldier) -> Vector3:
 	if soldier.ride != null and is_instance_valid(soldier.ride):
-		return soldier.ride.global_transform * soldier.ride.eye()
+		return soldier.ride.global_transform * (soldier.ride.eye() * (Vector3.ONE if soldier.ride.driver == soldier else Vector3(-1.0, 1.0, 1.0)))
 	return soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
 
 
@@ -570,6 +581,9 @@ func _move() -> Vector2:
 	var keys := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	# At the table those keys belong to the buttons, and the arrows look around.
+	if _mode == Commander.Mode.TABLE:
+		keys = Vector2.ZERO
 	var stick := _touch.stick as Vector2 if _touch != null and _touch.visible else Vector2.ZERO
 	return (keys + stick + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length(1.0)
 

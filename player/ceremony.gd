@@ -138,7 +138,7 @@ func _shoot_opening(cam: Camera3D, slot: int, table: Transform3D, t: float) -> v
 	var look := Transform3D(Basis.IDENTITY, eye).looking_at(face.lerp(BodyView.GRIP, 0.4))
 	var down := smoothstep(SIT, Rules.OPENING - 0.1, t)
 	cam.global_transform = look.interpolate_with(table, down)
-	cam.fov = lerpf(62.0, Rules.CAM_FOV, down)
+	cam.fov = lerpf(62.0, Ui.table_fov(get_viewport().get_visible_rect().size), down)
 
 
 func _shoot_closing(cam: Camera3D, slot: int, table: Transform3D, t: float) -> void:

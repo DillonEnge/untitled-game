@@ -5,9 +5,10 @@ extends SimulatedCharacterBody3D
 # IDLE takes the next step of the task, or waits for one. WALK goes to a spot on the table. TO_ORE walks to metal and
 # MINING takes one. TO_BANK carries it home. TO_PLAN carries it to an unfinished structure of this side. OPERATE goes to the
 # terminal of the forge and stays there. TO_STOCK fetches metal for a plan from the base.
-enum Job { IDLE, WALK, TO_ORE, MINING, TO_BANK, TO_PLAN, OPERATE, TO_STOCK }
+# BOARD walks to a humvee and gets in. TO_OIL fetches a can of oil from the base, TO_POND carries it to a pond, and BOIL burns it there.
+enum Job { IDLE, WALK, TO_ORE, MINING, TO_BANK, TO_PLAN, OPERATE, TO_STOCK, BOARD, TO_OIL, TO_POND, BOIL }
 
-# "" for none, "O" to mine, "F" to operate the forge, or the letter of a plan to build: B, P, M or T. A side has one unfinished plan of each, but any number of trenches.
+# "" for none, "O" to mine, "F" to operate the forge, "S" to make steam at a pond, or the letter of a plan to build: B, P, M or T. A side has one unfinished plan of each, but any number of trenches.
 var task := ""
 var goal := Vector3.ZERO
 var hp := 3
@@ -22,10 +23,22 @@ var belt := 0.0
 var fresh := false
 var job: Job = Job.IDLE
 var carry_metal := 0
+var carry_oil := 0
+# The middle of the pond it boils, and how long this can still burns.
+var pond := Vector3.ZERO
+var burns := 0.0
 var ore: Deposit
 var pile: Pickup
 # The trench it was sent to. Without one it digs them in the order they were planned.
 var dig: Trench
+# The humvee it sits in, and the one it is on its way to.
+var ride: Humvee
+var board_for: Humvee
+# How many loads it has brought since its last order, and how long it still digs for this one.
+var loads := 0
+var digs := 0.0
+
+@onready var shape: CollisionShape3D = $CollisionShape3D
 
 
 func apply_hurt(amount: int) -> void:
@@ -40,10 +53,12 @@ func _ready() -> void:
 
 func change_job(next: Job) -> void:
 	job = next
+	if next == Job.MINING:
+		digs = Rules.MINE_SEC
 
 
 func idle() -> bool:
-	return task == "" and (job == Job.IDLE or fresh or (job == Job.TO_BANK and carry_metal == 0))
+	return ride == null and task == "" and (job == Job.IDLE or fresh or (job == Job.TO_BANK and carry_metal == 0))
 
 
 # Every order replaces the last one. Metal in hand is kept, and goes where the new task needs it.
@@ -53,6 +68,8 @@ func give_task(next: String) -> void:
 	ore = null
 	pile = null
 	dig = null
+	board_for = null
+	loads = 0
 	change_job(Job.IDLE)
 
 
@@ -66,6 +83,12 @@ func order_dig(trench: Trench) -> void:
 func order_mine(deposit: Deposit) -> void:
 	give_task("O")
 	ore = deposit
+
+
+# Burns oil at this pond, one can after the other, for as long as the base has some.
+func order_boil(at: Vector3) -> void:
+	give_task("S")
+	pond = at
 
 
 # Takes dropped metal home first, then mines.
@@ -85,11 +108,24 @@ func order_walk(at: Vector3) -> void:
 	change_job(Job.WALK)
 
 
+func order_board(humvee: Humvee) -> void:
+	give_task("")
+	board_for = humvee
+	change_job(Job.BOARD)
+
+
 func _step(delta: float, _input: PlayInput) -> void:
 	if hp <= 0:
 		return
 	if belt > 0.0:
 		ride_belt(delta)
+		return
+	if ride != null and not is_instance_valid(ride):
+		ride = null
+	shape.disabled = ride != null
+	if ride != null:
+		position = ride.position
+		velocity = Vector3.ZERO
 		return
 	match job:
 		Job.IDLE:
@@ -121,6 +157,10 @@ func _step(delta: float, _input: PlayInput) -> void:
 				return
 			walk_to(ore.position, delta)
 		Job.MINING:
+			digs -= delta
+			if digs > 0.0:
+				stand(delta)
+				return
 			if pile != null:
 				if carry_metal < Rules.CARRY_CAP and is_instance_valid(pile) and pile.metal > 0 and flat(pile.position) <= Rules.MINE_RANGE:
 					pile.metal -= 1
@@ -133,7 +173,23 @@ func _step(delta: float, _input: PlayInput) -> void:
 				ore = null
 			change_job(Job.IDLE)
 			stand(delta)
+		Job.BOARD:
+			if board_for == null or not is_instance_valid(board_for) or not board_for.boardable():
+				board_for = null
+				change_job(Job.IDLE)
+				stand(delta)
+			elif board_for.belt <= 0.0 and flat(board_for.position) <= Rules.HUMVEE_BOARD:
+				var seat := board_for
+				change_job(Job.IDLE)
+				seat.take_worker(self)
+				stand(delta)
+			else:
+				walk_to(board_for.position, delta)
 		Job.TO_BANK:
+			var truck := truck_here()
+			if truck != null:
+				load_onto(truck, delta)
+				return
 			var home := home_spot()
 			if position.distance_to(home) <= Rules.BASE_RANGE:
 				deliver()
@@ -151,6 +207,29 @@ func _step(delta: float, _input: PlayInput) -> void:
 				carry_metal = Rules.CARRY_CAP
 		Job.TO_PLAN:
 			carry_to_plan(delta)
+		Job.TO_OIL:
+			if oil_left() < Rules.CAN:
+				change_job(Job.IDLE)
+				stand(delta)
+			elif reached(home_spot(), Rules.BASE_RANGE, delta):
+				for director: MatchDirector in Simulated.find_all(MatchDirector):
+					director.store(team_slot, 0, -Rules.CAN)
+				carry_oil = Rules.CAN
+		Job.TO_POND:
+			if not can_reach(pond):
+				task = ""
+				change_job(Job.IDLE)
+				stand(delta)
+			elif Air.pond_at(position) <= 1.0 and flat(pond) < 30.0:
+				carry_oil = 0
+				burns = Rules.BOIL_SEC
+				change_job(Job.BOIL)
+				stand(delta)
+			else:
+				walk_to(pond, delta)
+		Job.BOIL:
+			boil(delta)
+			stand(delta)
 		Job.OPERATE:
 			var post := Rules.post(team_slot)
 			# Beside somebody who already stands there.
@@ -174,16 +253,42 @@ func ride_belt(delta: float) -> void:
 
 # What the task asks for now. A finished or lost plan ends its task.
 func next_step() -> void:
-	if task != "" and task != "O" and task != "F" and not plan_open(task):
+	if task != "" and task != "O" and task != "F" and task != "S" and not plan_open(task):
 		# Home again, out of the way of what it built.
 		task = ""
 		change_job(Job.TO_BANK)
 	elif task != "" and carry_metal > 0:
-		change_job(Job.TO_BANK if task == "O" or task == "F" else Job.TO_PLAN)
+		change_job(Job.TO_BANK if task == "O" or task == "F" or task == "S" else Job.TO_PLAN)
 	elif task == "F":
 		change_job(Job.OPERATE)
+	elif task == "S":
+		if carry_oil > 0:
+			change_job(Job.TO_POND)
+		elif oil_left() >= Rules.CAN:
+			change_job(Job.TO_OIL)
 	elif task != "":
 		pick_ore()
+
+
+# The oil at its base.
+func oil_left() -> int:
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		return int(director.oil_bank.get(team_slot, 0))
+	return 0
+
+
+func boil(delta: float) -> void:
+	var was := ceili(burns)
+	burns -= delta
+	for air: Air in Simulated.find_all(Air):
+		air.boil(Air.pond_near(pond), Rules.BOIL_WATER * delta / Rules.BOIL_SEC)
+	if ceili(burns) != was:
+		var from := pond
+		var fire := position
+		Simulated.view(func(): Fx.live.steam(from, fire))
+	if burns <= 0.0:
+		loads += 1
+		change_job(Job.IDLE)
 
 
 func plan_open(kind: String) -> bool:
@@ -351,9 +456,37 @@ func can_reach(at: Vector3) -> bool:
 	return false
 
 
+# A humvee of its side that hauls from nearer than the base is. It may be on its way home and back.
+func truck_here() -> Humvee:
+	if task != "O" or carry_metal <= 0:
+		return null
+	var best: Humvee = null
+	var near := flat(home_spot())
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.slot == team_slot and humvee.hp > 0 and humvee.haul != Vector3.ZERO and flat(humvee.haul) < near and (Rules.bank(position) >= 0.0) == (Rules.bank(humvee.haul) >= 0.0):
+			near = flat(humvee.haul)
+			best = humvee
+	return best
+
+
+# Puts its metal in, or waits where the humvee stops until there is room.
+func load_onto(truck: Humvee, delta: float) -> void:
+	var there := truck.flat(truck.haul) <= Rules.HAUL_REACH
+	if flat(truck.position if there else truck.haul) > Rules.LOAD_REACH - 0.4:
+		walk_to(truck.position if there else truck.haul, delta)
+		return
+	stand(delta)
+	if there and truck.cargo < Rules.HUMVEE_CARGO:
+		truck.cargo += carry_metal
+		carry_metal = 0
+		loads += 1
+		change_job(Job.IDLE)
+
+
 func deliver() -> void:
 	if carry_metal <= 0:
 		return
+	loads += 1
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		director.store(team_slot, carry_metal, 0)
 	carry_metal = 0

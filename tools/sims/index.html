@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Oil and Iron — simulated matches</title>
+<style>
+@font-face { font-family: Barlow; src: url(/docs/fonts/Barlow-Regular.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: Barlow; src: url(/docs/fonts/Barlow-SemiBold.woff2) format("woff2"); font-weight: 600; }
+:root { color-scheme: dark; --page: #121016; --panel: #1c1922; --ink: #f2f0f6; --soft: #aca5ba; --line: #35303f; --blue: #6ea6f5; --red: #f2786e; --gold: #e0b36b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.35 Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+header { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.sums { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: baseline; margin: 4px 0 8px; }
+.sums b { font-size: 22px; }
+.sums span { color: var(--soft); }
+.run { color: var(--gold); }
+.all { height: 10px; border-radius: 5px; background: var(--line); display: flex; gap: 1px; overflow: hidden; }
+.all i { background: currentColor; }
+.draw { color: #8f889c; }
+[hidden] { display: none !important; }
+nav { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+nav button { width: auto; min-height: 44px; padding: 0 14px; color: var(--soft); border-bottom: 2px solid transparent; }
+nav [aria-selected=true] { color: var(--ink); border-color: var(--gold); font-weight: 600; }
+.list { padding: 4px 16px 24px; }
+.list button { display: grid; grid-template-columns: 7em 6em 5em 1fr auto; gap: 12px; align-items: center; min-height: 44px; text-align: left; border-bottom: 1px solid var(--line); }
+.list button[aria-current=true] { background: var(--panel); }
+.list button:disabled { cursor: default; color: var(--soft); }
+.list span { color: var(--soft); }
+.list .go { color: var(--gold); }
+@media (max-width: 560px) { .list button { grid-template-columns: 5.5em 5em 1fr auto; } .list .hp { display: none; } }
+.player { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
+.player button { width: auto; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 6px; background: var(--line); }
+.player button[aria-pressed=true] { color: var(--gold); }
+.player input { flex: 1; min-width: 60px; height: 44px; accent-color: var(--gold); }
+#stage { padding: 12px 16px 0; }
+/* Leaves room for the buttons under the map. */
+#stage canvas { max-width: calc((100dvh - 130px) * 540 / 288); margin: 0 auto; }
+h1 { font-size: 18px; font-weight: 600; margin: 0; }
+header p { margin: 6px 0 0; color: var(--soft); }
+b { font-weight: 600; }
+.blue { color: var(--blue); }
+.red { color: var(--red); }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; padding: 12px 16px; }
+article { background: var(--panel); border-radius: 8px; overflow: hidden; min-width: 0; }
+article.wide { grid-column: 1 / -1; }
+button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+canvas { display: block; width: 100%; aspect-ratio: 540 / 288; }
+.top { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; }
+.top span { color: var(--soft); }
+.seats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 12px 12px; }
+.seats p { margin: 0; color: var(--soft); }
+.seats .plan { color: var(--ink); }
+.bar { height: 5px; margin: 5px 0; border-radius: 3px; background: var(--line); display: flex; overflow: hidden; }
+.bar i { display: block; background: currentColor; }
+.bar i:first-child { opacity: .55; }
+.empty { padding: 32px 16px; max-width: 34em; color: var(--soft); }
+code { color: var(--ink); }
+.key { margin: 0; padding: 0 16px 24px; color: var(--soft); max-width: 70em; }
+</style>
+</head>
+<body>
+<header><h1>Simulated matches</h1><div class="sums" id="sums"></div><div class="all" id="bar" aria-hidden="true"></div><p id="count">Looking for matches</p></header>
+<nav role="tablist" aria-label="Matches"><button role="tab" id="tab-active">Active</button><button role="tab" id="tab-finished">Finished</button></nav>
+<section id="active" role="tabpanel" aria-labelledby="tab-active">
+<main id="all"></main>
+<div class="empty" id="empty" hidden>No matches are running now. Start some on the server with <code>tools/sims.sh</code>. They show up here by themselves.</div>
+<p class="key" id="key" hidden>Dot: soldier. Square: worker. Bar: humvee. Triangle: MLRS. White ring: the bot is inside this soldier. Diamond: metal. Dashed ring: where a rocket goes, white when it bursts in the clouds. Tap a map to enlarge it.</p>
+</section>
+<section id="finished" role="tabpanel" aria-labelledby="tab-finished" hidden>
+<div id="stage" hidden></div>
+<div class="list" id="list"></div>
+<div class="empty" id="none">No match has finished yet. Each one can be played back here once it has.</div>
+</section>
+<script>
+const LIVE = "/sims/live/", cards = new Map(), $ = id => document.getElementById(id);
+const team = s => s ? "#f2786e" : "#6ea6f5";
+const nice = w => w ? w[0] + w.slice(1).toLowerCase() : "";
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const many = (n, what) => n + " " + what + (n === 1 ? "" : "s");
+const make = (tag, cls, into) => { const e = document.createElement(tag); if (cls) e.className = cls; into?.append(e); return e; };
+
+function card(tap) {
+  const c = { box: make("article") }, top = make("div", "top", c.box);
+  c.title = make("b", "", top);
+  c.clock = make("span", "", top);
+  const b = make("button", "", c.box);
+  b.setAttribute("aria-label", tap ? "Play or pause" : "Enlarge this map");
+  b.onclick = tap ?? (() => { b.setAttribute("aria-pressed", c.box.classList.toggle("wide")); cards.forEach(paint); });
+  c.canvas = make("canvas", "", b);
+  c.sky = make("canvas");
+  const seats = make("div", "seats", c.box);
+  c.seats = ["blue", "red"].map(color => {
+    const d = make("div", "", seats), head = make("b", color, d), bar = make("div", "bar " + color, d);
+    return { head, glass: make("i", "", bar), heart: make("i", "", bar), plan: make("p", "plan", d), army: make("p", "", d), stock: make("p", "", d) };
+  });
+  return c;
+}
+
+// One pixel for each cell of a grid, stretched over the map. Blue's base lies on the left, as its player sees it.
+function stretch(p, w, h, small, cols, rows, color) {
+  small.width = cols; small.height = rows;
+  const q = small.getContext("2d"), px = q.createImageData(cols, rows);
+  for (let i = 0; i < cols * rows; i++) px.data.set(color(i), i * 4);
+  q.putImageData(px, 0, 0);
+  p.save(); p.translate(w, h); p.scale(-1, -1); p.imageSmoothingQuality = "high"; p.drawImage(small, 0, 0, w, h); p.restore();
+}
+
+// All that stays where it is until the next news: ground, buildings and clouds. draw() puts the units on top, on every frame.
+function paint(c) {
+  const n = c.now, m = c.map, wide = c.canvas.clientWidth;
+  if (!n || !m || !wide) return;
+  const w = Math.round(wide * Math.min(devicePixelRatio || 1, 2.5)), h = Math.round(w * m.table[1] / m.table[0]);
+  if (c.canvas.width !== w || !c.ground) {
+    c.canvas.width = w; c.canvas.height = h;
+    // The hills do not change, so they are painted once.
+    c.ground = make("canvas"); c.ground.width = w; c.ground.height = h;
+    const [cols, rows, high] = m.hills;
+    stretch(c.ground.getContext("2d"), w, h, make("canvas"), cols, rows, i => { const lit = 1 + (high[i] - (high[i + 1] ?? high[i])) * .15 + high[i] * .05; return [42 * lit, 58 * lit, 34 * lit, 255]; });
+  }
+  c.back ??= make("canvas");
+  if (c.back.width !== w || c.back.height !== h) { c.back.width = w; c.back.height = h; }
+  const { p, k, u, X, Y, square } = pen(c, c.back);
+  const path = pts => { p.beginPath(); pts.forEach(([x, z], i) => i ? p.lineTo(X(x), Y(z)) : p.moveTo(X(x), Y(z))); };
+  p.drawImage(c.ground, 0, 0);
+  p.lineCap = p.lineJoin = "round";
+  p.strokeStyle = "#8a4bb0"; p.lineWidth = 8 * k; path(m.river); p.stroke();
+  p.fillStyle = "#2f7da0";
+  m.ponds.forEach((o, i) => { path(o.edge.map(([x, z]) => [o.at[0] + (x - o.at[0]) * n.water[i], o.at[1] + (z - o.at[1]) * n.water[i]])); p.fill(); });
+  p.fillStyle = "#3f8a4e"; n.trees.forEach(([x, z]) => square(x, z, 1.8 * u));
+  p.fillStyle = "#8d8778"; n.houses.forEach(([x, z]) => square(x, z, 5 * u));
+  p.globalAlpha = .4;
+  for (const s of [0, 1]) { p.fillStyle = team(s); square(s ? -m.base : m.base, 0, 36 * k); }
+  const faint = built => { p.globalAlpha = built ? 1 : .4; };
+  n.pipes.forEach(([, built, pts]) => { faint(built); p.strokeStyle = "#d08cf0"; p.lineWidth = 1.4 * u; path(pts); p.stroke(); });
+  n.trenches.forEach(([s, built, x, z, turn]) => { faint(built); p.strokeStyle = team(s); p.lineWidth = 2 * u; const a = Math.cos(turn) * 5, b = -Math.sin(turn) * 5; path([[x - a, z - b], [x + a, z + b]]); p.stroke(); });
+  n.bridges.forEach(([s, built, x, z]) => { faint(built); p.fillStyle = team(s); p.fillRect(X(x) - 8 * k, Y(z) - 2.5 * u, 16 * k, 5 * u); });
+  p.globalAlpha = 1;
+  p.fillStyle = "#cfe0f2";
+  n.metal.forEach(([x, z]) => { p.save(); p.translate(X(x), Y(z)); p.rotate(Math.PI / 4); p.fillRect(-1.8 * u, -1.8 * u, 3.6 * u, 3.6 * u); p.restore(); });
+  stretch(p, w, h, c.sky, m.air[0], m.air[1], i => +n.rain[i] > 1 ? [120, 145, 185, n.cloud[i] * 17 + 45] : [235, 238, 245, n.cloud[i] * 17]);
+  p.strokeStyle = "rgba(255,255,255,.5)"; p.lineWidth = .8 * u;
+  n.wind.forEach(([x, z, a, b]) => {
+    if (Math.hypot(a, b) < 1.5) return;
+    const ex = X(x) - a * 1.4 * u, ey = Y(z) - b * 1.4 * u, t = Math.atan2(-b, -a);
+    p.beginPath(); p.moveTo(X(x), Y(z)); p.lineTo(ex, ey);
+    for (const side of [-.6, .6]) { p.moveTo(ex, ey); p.lineTo(ex - Math.cos(t + side) * 4 * u, ey - Math.sin(t + side) * 4 * u); }
+    p.stroke();
+  });
+}
+
+function pen(c, canvas) {
+  const p = canvas.getContext("2d"), [hx, hz] = c.map.table, k = canvas.width / (2 * hx), X = x => (hx - x) * k, Y = z => (hz - z) * k;
+  return { p, k, u: Math.max(1, canvas.width / 420), X, Y, square: (x, z, s) => p.fillRect(X(x) - s / 2, Y(z) - s / 2, s, s) };
+}
+
+// Units glide from where they were shown to where the news puts them, in the time the next news takes.
+function draw(c, when) {
+  const n = c.now;
+  if (!c.back) return;
+  const spot = c.canvas.getBoundingClientRect();
+  if (!spot.width || spot.bottom < 0 || spot.top > innerHeight) return;
+  const { p, u, X, Y, square } = pen(c, c.canvas), t = c.mix ?? Math.min(1, (when - c.at) / c.gap);
+  const glide = (id, x, z) => {
+    const from = c.from.get(id), far = from && Math.hypot(x - from[0], z - from[1]) > 60;
+    const now = from && !far ? [from[0] + (x - from[0]) * t, from[1] + (z - from[1]) * t] : [x, z];
+    c.shown.set(id, now);
+    return now;
+  };
+  const ring = (x, z, s) => { p.beginPath(); p.arc(X(x), Y(z), s, 0, 7); p.stroke(); };
+  p.drawImage(c.back, 0, 0);
+  // Over the clouds: whoever watches here sees everything.
+  p.strokeStyle = "rgba(0,0,0,.75)"; p.lineWidth = u;
+  n.units.forEach(([kind, s, x, z, id]) => {
+    const at = glide(id, x, z), a = X(at[0]), b = Y(at[1]);
+    p.fillStyle = team(s); p.beginPath();
+    if (kind === "s") p.arc(a, b, 2.6 * u, 0, 7);
+    else if (kind === "w") p.rect(a - 1.9 * u, b - 1.9 * u, 3.8 * u, 3.8 * u);
+    else if (kind === "h") p.rect(a - 4.5 * u, b - 2.4 * u, 9 * u, 4.8 * u);
+    else { p.moveTo(a, b - 5.5 * u); p.lineTo(a + 5 * u, b + 4 * u); p.lineTo(a - 5 * u, b + 4 * u); p.closePath(); }
+    p.stroke(); p.fill();
+  });
+  p.strokeStyle = "#fff"; p.lineWidth = 1.5 * u;
+  n.seats.forEach((s, i) => s.inside?.length && ring(...glide("in" + i, ...s.inside), 5.5 * u));
+  p.fillStyle = "#ffd27a";
+  n.rockets.forEach(([s, high, x, z, tx, tz, id]) => { p.strokeStyle = high ? "#fff" : team(s); p.setLineDash([3 * u, 3 * u]); ring(tx, tz, 6 * u); p.setLineDash([]); square(...glide(id, x, z), 3.4 * u); });
+}
+
+function tell(c, age) {
+  c.title.textContent = "Match " + c.now.number + (total ? " of " + total : "");
+  const n = c.now, end = ends[n.result], all = c.map.full[0] + c.map.full[1];
+  c.clock.textContent = end ? end + " at " + clock(n.time) : c.tape ? clock(n.time) + " of " + clock(c.tape.at(-1).time) : age > 8 ? "Stopped at " + clock(n.time) : clock(Math.max(0, n.left)) + " left, " + n.speed + "× speed";
+  n.seats.forEach((s, i) => {
+    if (!s.level) return;
+    const o = c.seats[i];
+    o.head.textContent = (i ? "Red" : "Blue") + ", " + s.level;
+    o.glass.style.width = s.glass / all * 100 + "%";
+    o.heart.style.width = s.heart / all * 100 + "%";
+    o.plan.textContent = "Plan: " + nice(s.plan) + (s.army === "HOME" ? "" : ", army: " + s.army.toLowerCase());
+    o.army.textContent = many(s.soldiers, "soldier") + ", " + many(s.workers, "worker");
+    o.stock.textContent = ["Glass", s.glass, "heart", s.heart, "metal", s.metal, "oil", s.oil, "arms", s.arms].join("\u00a0").replace(/(\d)\u00a0/g, "$1, ");
+  });
+}
+
+let total = 0;
+const ends = { blue: "Blue won", red: "Red won", none: "Draw", failed: "Broken off" };
+const get = file => fetch(LIVE + file, { cache: "no-store" });
+
+// False when there is no such match any more.
+async function look(name) {
+  const res = await get(name + ".json");
+  if (!res.ok) return false;
+  // Both times are the server's, so the clock of this device does not matter.
+  const age = (Date.parse(res.headers.get("date")) - Date.parse(res.headers.get("last-modified"))) / 1000, now = await res.json();
+  if (age > 120) return false;
+  let c = cards.get(name);
+  if (!c) {
+    c = card();
+    const after = [...cards.keys()].filter(k => +k > +name).sort((a, b) => a - b)[0];
+    $("all").insertBefore(c.box, after ? cards.get(after).box : null);
+    cards.set(name, c);
+  }
+  if (c.map?.id !== now.id) {
+    const map = await (await get(name + ".map.json")).json();
+    if (map.id !== now.id) return true;
+    c.map = map; c.ground = null;
+  }
+  if (now.time !== c.now?.time || now.id !== c.now.id || now.result !== c.now.result) {
+    const when = performance.now();
+    c.gap = c.at ? Math.min(600, Math.max(60, c.gap * .7 + (when - c.at) * .3)) : 200;
+    c.at = when; c.from = c.now?.id === now.id ? c.shown : new Map(); c.shown = new Map(); c.now = now;
+    paint(c);
+  }
+  c.age = age;
+  tell(c, age);
+  return true;
+}
+
+// How many have run, run now and are still to come.
+async function sums() {
+  const [run, begun, ended] = await Promise.all(["run.json", "started.txt", "results.txt"].map(f => get(f)));
+  const lines = ended.ok ? (await ended.text()).split("\n").filter(Boolean).map(l => l.split(" ")) : [], won = lines.map(l => l[0]);
+  const n = who => won.filter(x => x === who).length, plan = run.ok ? (await run.json()).total : 0, started = begun.ok ? +await begun.text() : 0;
+  total = plan;
+  // Ended without a word: nothing has come from any of them for a while.
+  const quiet = run.ok && won.length < plan && (Date.parse(run.headers.get("date")) - Date.parse(run.headers.get("last-modified"))) / 1000 > 90 && ![...cards.values()].some(c => c.age < 20);
+  const live = plan > 0 && !quiet, running = live ? started - won.length : 0, left = live ? plan - started : 0;
+  $("sums").replaceChildren();
+  for (const [count, what, cls] of [[running, "running", "run"], [won.length, "finished", ""], [left, "to go", ""]]) {
+    const one = make("span", "", $("sums"));
+    make("b", cls, one).textContent = count;
+    one.append(" " + what);
+  }
+  const parts = [[n("blue"), "blue"], [n("red"), "red"], [n("none") + n("failed"), "draw"], [running, "run"]], all = live ? plan : Math.max(1, won.length);
+  $("bar").replaceChildren();
+  for (const [count, cls] of parts) if (count) make("i", cls, $("bar")).style.width = count / all * 100 + "%";
+  const p = $("count");
+  p.replaceChildren();
+  if (won.length) {
+    p.append("Won by ");
+    make("b", "blue", p).textContent = "blue " + n("blue");
+    p.append(", ");
+    make("b", "red", p).textContent = "red " + n("red");
+    p.append(", draws " + n("none") + (n("failed") ? ", broken off " + n("failed") : "") + (live && !running && !left ? ". All " + plan + " are finished." : ""));
+  } else p.append(running ? "No match has finished yet" : "Nothing to show yet");
+  $("tab-active").textContent = "Active (" + running + ")";
+  $("tab-finished").textContent = "Finished (" + won.length + ")";
+  rows(lines);
+  $("empty").hidden = running + left > 0 || cards.size > 0;
+  $("key").hidden = !cards.size;
+}
+
+async function round() {
+  try {
+    // The server lists the folder.
+    const names = [...(await (await get("")).text()).matchAll(/href="(\d+)\.json"/g)].map(m => m[1]);
+    for (const n of names) if (!watched.has(n)) { watched.add(n); watch(n); }
+    await sums();
+  } catch { $("count").textContent = "No connection to the server. Trying again"; }
+  setTimeout(round, document.hidden ? 5000 : 1000);
+}
+
+// Asks for one match again and again, for as long as it is there.
+const watched = new Set();
+async function watch(name) {
+  const there = await look(name).catch(() => cards.has(name));
+  if (there) return void setTimeout(watch, document.hidden || $("active").hidden ? 2000 : 90, name);
+  cards.get(name)?.box.remove();
+  cards.delete(name);
+  watched.delete(name);
+}
+
+// ---- Finished matches
+
+// The newest on top. Only new ones are added, so a tap never misses.
+let listed = "";
+function rows(lines) {
+  // Another run has begun, so the old ones are gone.
+  if (!lines.map(l => l.join(" ")).join("\n").startsWith(listed)) $("list").replaceChildren();
+  lines.slice($("list").children.length).forEach(([who, time, blue, red, number]) => {
+    const b = make("button");
+    make("b", "", b).textContent = "Match " + number;
+    make("b", who === "blue" || who === "red" ? who : "draw", b).textContent = ends[who];
+    make("span", "", b).textContent = who === "failed" ? "" : "at " + clock(+time);
+    make("span", "hp", b).textContent = who === "failed" ? "" : `Health left: blue ${blue}, red ${red}`;
+    make("span", "go", b).textContent = who === "failed" ? "" : "Replay";
+    b.disabled = who === "failed";
+    b.onclick = () => replay(number, b);
+    $("list").prepend(b);
+  });
+  listed = lines.map(l => l.join(" ")).join("\n");
+  $("none").hidden = lines.length > 0;
+}
+
+let film = null, asked = 0;
+async function replay(number, row) {
+  const mine = ++asked, stage = $("stage");
+  for (const b of $("list").children) b.setAttribute("aria-current", b === row);
+  film = null;
+  stage.hidden = false;
+  stage.textContent = "Loading match " + number;
+  try {
+    const res = await fetch("/sims/replays/" + number + ".gz");
+    if (!res.ok) throw 0;
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
+    if (mine !== asked) return;
+    const [map, ...news] = text.trim().split("\n").map(l => JSON.parse(l)), tape = [];
+    // Each line holds only what changed.
+    for (const one of news) tape.push({ ...tape.at(-1), ...one });
+    const c = card(() => play(!c.playing));
+    Object.assign(c, { map, tape, time: 0, fast: 8, playing: true, index: -1, shown: new Map() });
+    const bar = make("div", "player"), go = make("button", "", bar), seek = make("input", "", bar);
+    c.canvas.parentElement.after(bar);
+    const play = on => { if (on && c.time >= tape.at(-1).time) c.time = 0; c.playing = on; go.textContent = on ? "Pause" : "Play"; };
+    go.onclick = () => play(!c.playing);
+    Object.assign(seek, { type: "range", min: 0, max: tape.at(-1).time, step: .5, value: 0 });
+    seek.setAttribute("aria-label", "Time in the match");
+    seek.oninput = () => { c.time = +seek.value; };
+    const speeds = [2, 8, 30].map(x => { const b = make("button", "", bar); b.textContent = x + "×"; b.onclick = () => { c.fast = x; speeds.forEach(o => o.setAttribute("aria-pressed", o === b)); }; b.setAttribute("aria-pressed", x === c.fast); return b; });
+    const shut = make("button", "", bar);
+    shut.textContent = "Close";
+    shut.onclick = () => { film = null; stage.hidden = true; row.setAttribute("aria-current", false); };
+    Object.assign(c, { play, seek });
+    play(true);
+    stage.replaceChildren(c.box);
+    film = c;
+    stage.scrollIntoView();
+  } catch { if (mine === asked) stage.textContent = "The replay of match " + number + " could not be loaded."; }
+}
+
+function roll(when) {
+  const c = film, end = c.tape.length - 1;
+  if (c.playing) c.time += Math.min(.1, (when - (c.was ?? when)) / 1000) * c.fast;
+  c.was = when;
+  if (c.time >= c.tape[end].time) { c.time = c.tape[end].time; if (c.playing) c.play(false); }
+  // The last frame that is not after this moment.
+  let low = 0, high = end;
+  while (low < high) { const mid = (low + high + 1) >> 1; if (c.tape[mid].time <= c.time) low = mid; else high = mid - 1; }
+  const a = c.tape[low], b = c.tape[Math.min(low + 1, end)];
+  if (low !== c.index) {
+    c.index = low; c.now = b;
+    c.from = new Map([...a.units.map(u => [u[4], [u[2], u[3]]]), ...a.rockets.map(r => [r[6], [r[2], r[3]]]), ...a.seats.map((s, i) => ["in" + i, s.inside?.length ? s.inside : null])]);
+    tell(c, 0);
+    paint(c);
+  }
+  c.mix = b === a ? 1 : Math.min(1, Math.max(0, (c.time - a.time) / (b.time - a.time)));
+  if (document.activeElement !== c.seek || c.playing) c.seek.value = c.time;
+  draw(c, when);
+}
+
+function show(which) {
+  for (const one of ["active", "finished"]) { $(one).hidden = one !== which; $("tab-" + one).setAttribute("aria-selected", one === which); }
+  history.replaceState(null, "", "#" + which);
+  cards.forEach(paint);
+  if (film) paint(film);
+}
+for (const one of ["active", "finished"]) $("tab-" + one).onclick = () => show(one);
+show(location.hash === "#finished" ? "finished" : "active");
+
+function frame(when) {
+  cards.forEach(c => draw(c, when));
+  if (film) roll(when);
+  requestAnimationFrame(frame);
+}
+addEventListener("resize", () => { cards.forEach(paint); if (film) paint(film); });
+requestAnimationFrame(frame);
+round();
+</script>
+</body>
+</html>

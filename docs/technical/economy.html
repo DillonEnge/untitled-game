@@ -96,6 +96,7 @@
       <section>
         <h2>Deliver</h2>
         <div>
+        <p>A humvee with a <span class="path">haul</span> spot drives between it and the base, see <span class="path">Humvee.fetch()</span>. Miners put their metal in it when that is nearer than home, see <span class="path">Worker.truck_here()</span>, and <span class="path">tick_supply()</span> unloads it.</p>
         <p>A possessed soldier can carry and deliver. Leaving the body leaves a Pickup. A worker with a build task carries its load to the plan, and one with a mining task to the bank. <span class="path">MatchDirector.tick_press</span> turns spare metal into <span class="path">arms_bank</span>, <span class="path">tick_supply</span> hands rounds and fuel to soldiers and vehicles near a base, and arms from a humvee to the launcher beside it. A box ordered from the forge is an <span class="path">ArmsBox</span> on the belt, and counts once it is off it. <span class="path">Humvee.supply</span> drives back and forth for the launcher it serves, and <span class="path">load_salvo</span> and <span class="path">reload_dome</span> spend them. <span class="path">machine_view.gd</span> shows the stock and the work on the forge and the still.</p>
         </div>
       </section>

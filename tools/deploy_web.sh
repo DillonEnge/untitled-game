@@ -32,6 +32,10 @@ for file in index.html index.js index.wasm index.pck purr-game.js; do
     exit 1
   fi
 done
+# The page that shows simulated matches, see tools/sims.sh. It is a link, so a deploy does not break into the matches that run.
+mkdir -p builds/sims/live
+cp tools/sims/index.html builds/sims/
+ln -s ../sims builds/web.new/sims
 rm -rf builds/web.old
 if [ -e builds/web ]; then mv builds/web builds/web.old; fi
 mv builds/web.new builds/web

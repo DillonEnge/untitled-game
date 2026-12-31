@@ -21,6 +21,8 @@ var due := 0
 var metal := 0
 var aim := Vector3.ZERO
 var aimed := false
+# Whether its rockets go off in the clouds over the spot, and not on it.
+var high := false
 # Whether it has got its first salvo, which the workers bring along.
 var stocked := false
 
@@ -51,7 +53,11 @@ func hurt(amount: int) -> void:
 
 
 func boardable() -> bool:
-	return built() and super()
+	return built() and hp > 0 and driver == null
+
+
+func seats() -> int:
+	return 1
 
 
 func hold() -> int:

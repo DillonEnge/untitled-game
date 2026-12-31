@@ -44,9 +44,21 @@
         </div>
       </section>
       <section>
+        <h2>Orders in a row</h2>
+        <div>
+        <p>Orders sent between <span class="path">send_chain</span> true and false go into <span class="path">Commander.waiting</span>. <span class="path">tick_waiting()</span> gives a unit its next one once <span class="path">done()</span> says so, and asks a whole squad at once. Any other order drops what waits. <span class="path">Soldier.squad</span> is the number of its squad, 0 for none.</p>
+        </div>
+      </section>
+      <section>
+        <h2>Seats</h2>
+        <div>
+        <p>Whoever has a humvee as <span class="path">ride</span> sits in it, four at most, and <span class="path">driver</span> is the soldier at the wheel. <span class="path">Orders._board()</span> shares a group out over the humvees near the one it was sent to.</p>
+        </div>
+      </section>
+      <section>
         <h2>Soldier</h2>
         <div>
-        <p><span class="path">change_duty</span> is the only duty write. Speed is 7. Rain multiplies it by 0.8, a pond by 0.6. Hp is 3. FOLLOW needs a possessed leader and falls back to HOLD without one.</p>
+        <p><span class="path">change_duty</span> is the only duty write. Speed is 3.5, for workers too. Rain multiplies it by 0.8, a pond by 0.6. Hp is 3. FOLLOW needs a possessed leader and falls back to HOLD without one.</p>
         </div>
       </section>
     </div>
@@ -85,7 +97,7 @@
       <text x="220" y="340" text-anchor="middle" font-size="13">shoot within 16 m</text>
       <text x="430" y="340" text-anchor="middle" font-size="13">arrive within 1.2 m</text>
       <text x="640" y="340" text-anchor="middle" font-size="13">chase, then shoot</text>
-      <text x="430" y="384" text-anchor="middle" font-size="14">AI shot: wind 0.45 s, reload 1.2 s, range 18 m</text>
+      <text x="430" y="384" text-anchor="middle" font-size="14">AI shot: aims 0.2 to 0.7 s, reload 0.7 to 1.7 s, range 18 m</text>
       <text x="430" y="412" text-anchor="middle" font-size="14">possessed shot: reload 0.4 s, range 40 m, damage 1</text>
       <text x="430" y="440" text-anchor="middle" font-size="14">cross_goal sends a walk to a built bridge, round a bend, or stops it on this bank</text>
     </svg>

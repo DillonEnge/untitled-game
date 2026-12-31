@@ -14,7 +14,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var hud := current_scene.get_node("Hud")
-	_tap((hud._build["B"] as Button).get_global_rect().get_center())
+	_tap((hud._cards["bridge"] as Button).get_global_rect().get_center())
 	await _ticks(4)
 	_check(orders.placing == "B" and Simulated.find_all(Bridge).is_empty(), "Bridge waits for a spot")
 	_tap(root.get_camera_3d().unproject_position(Vector3(0.0, 0.0, 10.0)))
@@ -38,7 +38,7 @@ func _run() -> void:
 	_touch(Vector2(900, 300), false, 1)
 	await _ticks(60)
 	_check(root.get_camera_3d().fov < fov * 0.6, "spreading two fingers zooms in")
-	_tap((hud._picks["possess"] as Button).get_global_rect().get_center())
+	_tap((hud._cards["possess"] as Button).get_global_rect().get_center())
 	await _ticks(12)
 	await _land()
 	_check(me.mode == Commander.Mode.POSSESSED and me.possessed == soldier, "Possess steps into the selected soldier")

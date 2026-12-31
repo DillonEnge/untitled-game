@@ -215,6 +215,10 @@ func _show_landings() -> void:
 			add_child(ring)
 			_rings[id] = ring
 			_count("landing")
+		if rocket.high:
+			# Nothing lands.
+			ring.visible = false
+			continue
 		ring.position = Vector3(rocket.target.x, 0.1, rocket.target.z)
 		var left := rocket.flight - rocket.age
 		# It beats faster as the rocket gets near.
@@ -387,6 +391,43 @@ func airburst(at: Vector3) -> void:
 	boom(at, false)
 	_flash(at, 6.0, Color(1.0, 0.35, 0.08, 0.7), 0.45)
 	_burst(at, Color(0.16, 0.15, 0.14), 18, 7.0)
+
+
+# A pond on the boil: steam climbs from the water to the clouds, and oil burns at its edge.
+func steam(pond: Vector3, fire: Vector3) -> void:
+	play("splash", pond, -14.0)
+	_flash(fire + Vector3(0.0, 0.5, 0.0), 0.9, Color(1.0, 0.5, 0.12, 0.8), 0.9)
+	if get_child_count() > MOST:
+		return
+	var puffs := CPUParticles3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 2.6
+	ball.height = 5.2
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = _glow(Color(0.86, 0.9, 0.94, 0.16))
+	(ball.material as StandardMaterial3D).vertex_color_use_as_albedo = true
+	puffs.mesh = ball
+	puffs.amount = 12
+	puffs.one_shot = true
+	puffs.explosiveness = 0.1
+	puffs.lifetime = 4.5
+	puffs.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puffs.emission_sphere_radius = 7.0
+	puffs.direction = Vector3.UP
+	puffs.spread = 6.0
+	puffs.gravity = Vector3.ZERO
+	puffs.initial_velocity_min = 7.0
+	puffs.initial_velocity_max = 10.0
+	puffs.scale_amount_min = 0.7
+	puffs.scale_amount_max = 1.6
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	puffs.color_ramp = fade
+	puffs.finished.connect(puffs.queue_free)
+	puffs.position = Vector3(pond.x, 1.0, pond.z)
+	add_child(puffs)
 
 
 func wreck(at: Vector3, turn: Quaternion, big: bool, slot: int) -> void:

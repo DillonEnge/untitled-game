@@ -60,6 +60,7 @@ const PARTS := {
 	"key": Color(0.55, 0.12, 0.1),
 	"foam": Color(0.17, 0.17, 0.185),
 	"tally": Color(0.16, 0.025, 0.02),
+	"glass_dark": Color(0.02, 0.035, 0.03),
 	"screen": Color(0.1, 0.85, 0.5),
 	"brass": Color(0.8, 0.58, 0.2),
 	"shirt": Color(0.92, 0.92, 0.9),
@@ -98,7 +99,7 @@ func _process(delta: float) -> void:
 			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
 	for worker: Worker in Simulated.find_all(Worker):
 		var seen := _seen(worker, worker.team_slot == mine)
-		worker.visible = seen or worker.team_slot == mine
+		worker.visible = (seen or worker.team_slot == mine) and worker.ride == null
 		_paint(worker, team(worker.team_slot).darkened(0.25))
 		if worker.visible:
 			Hover.step(worker, false, delta)

@@ -56,6 +56,8 @@ const WIND := 14.0
 const CLOUD_BLUR := 0.04
 # How much of the slope inside a cell a moving cloud keeps. 0 smears it on the way, and 1 breaks it into crumbs.
 const CRISP := 0.5
+# How far a rocket that goes off in the clouds reaches.
+const BURST := 55.0
 # How much sight one meter takes away, for each unit of cloud or fog. A line that loses HIDES sees nothing.
 # air.gdshader has the same numbers and heights, so what is drawn as solid is what blocks.
 const CLOUD_THICK := 0.48
@@ -391,6 +393,31 @@ func react() -> void:
 	var off := (ponds() - held) / float(POND_COUNT)
 	for i in POND_COUNT:
 		store[i] = maxf(0.0, store[i] + off)
+
+
+# Boils this much of a pond away. The steam is hot, so it rises straight up and is cloud at once.
+func boil(pond: int, much: float) -> void:
+	if store.is_empty():
+		return
+	var spot := pond_spots()[pond / 2]
+	var at := Vector3(spot.x if pond % 2 == 0 else -spot.x, 0.0, spot.z)
+	var lifted := minf(much, store[pond])
+	store[pond] -= lifted
+	cloud[cell_at(at)] += lifted
+
+
+# A blast up in the clouds. Its heat turns part of them back to vapor, and it shakes the rain out of the rest.
+func burst(at: Vector3) -> void:
+	for i in cloud.size():
+		var x := (float(i % COLS) + 0.5) * CELL - Rules.TABLE_HX - at.x
+		var z := (float(i / COLS) + 0.5) * CELL - Rules.TABLE_HZ - at.z
+		var near := 1.0 - smoothstep(BURST * 0.5, BURST, sqrt(x * x + z * z))
+		if near > 0.0:
+			var gone := cloud[i] * 0.6 * near
+			cloud[i] -= gone
+			vapor[i] += gone
+			raining[i] = 1
+			pour[i] = maxf(pour[i], near)
 
 
 func bolt_at() -> Vector3:

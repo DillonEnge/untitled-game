@@ -8,6 +8,8 @@ var age := 0.0
 var flight := 1.0
 # A dome has sent an interceptor at it.
 var hunted := false
+# Set to go off up in the clouds. It hurts nobody.
+var high := false
 
 
 func _ready() -> void:
@@ -25,8 +27,14 @@ func _tick(delta: float) -> void:
 	position = place(age)
 	if age < flight:
 		return
-	blast()
 	var there := target
+	if high:
+		for air: Air in Simulated.find_all(Air):
+			air.burst(target)
+		Simulated.view(func(): Fx.live.airburst(there))
+		queue_free()
+		return
+	blast()
 	Simulated.view(func(): Fx.live.boom(there, true))
 	queue_free()
 
@@ -44,7 +52,7 @@ func blast() -> void:
 		if soldier.ride == null and soldier.position.distance_to(at) <= Rules.ROCKET_RADIUS:
 			soldier.apply_hurt(Rules.ROCKET_SOLDIER)
 	for worker: Worker in Simulated.find_all(Worker):
-		if worker.position.distance_to(at) <= Rules.ROCKET_RADIUS:
+		if worker.ride == null and worker.position.distance_to(at) <= Rules.ROCKET_RADIUS:
 			worker.apply_hurt(Rules.ROCKET_SOLDIER)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if humvee.position.distance_to(at) <= Rules.ROCKET_RADIUS:

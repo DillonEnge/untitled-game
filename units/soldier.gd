@@ -24,6 +24,8 @@ var over := Vector3.ZERO
 # See Rules.rested().
 var rest := Vector3.ZERO
 var gun_wait := -SHOWS
+# How long it takes to aim at what it finds, as a share of AI_WIND. New for each shot.
+var nerve := 1.0
 var rounds: int = Rules.ROUNDS
 # Where it goes back to with fresh rounds.
 var post := Vector3.ZERO
@@ -38,6 +40,8 @@ var ride: Humvee
 var board_for: Humvee
 var helmet := true
 var leader: Soldier
+# Soldiers with the same number are one squad, picked and ordered together. 0 for none.
+var squad := 0
 # Place in the squad's line, in meters to the side of the leader.
 var file := 0.0
 # The spot the leader hit, and how long it stays the target.
@@ -171,13 +175,17 @@ func _step(delta: float, input: PlayInput) -> void:
 	if ride != null:
 		ride = null
 	shape.disabled = false
-	if board_for != null and (not is_instance_valid(board_for) or board_for.driver != null):
+	if board_for != null and (not is_instance_valid(board_for) or not board_for.boardable()):
+		# Somebody else took the last seat. It would only push against the side.
 		board_for = null
+		if duty == Duty.MOVE:
+			change_duty(Duty.HOLD)
 	elif board_for != null and board_for.belt <= 0.0 and flat(board_for.position) <= Rules.HUMVEE_BOARD:
 		board_for.take(self)
-		shape.disabled = true
-		position = ride.position
-		return
+		if ride != null:
+			shape.disabled = true
+			position = ride.position
+			return
 	if owner_id == 0:
 		think(delta)
 		return
@@ -369,11 +377,14 @@ func try_shot(at: Vector3, reach: float, delta: float) -> void:
 	if rounds <= 0 or flat(at) > reach or not sees(at):
 		wind = 0.0
 		return
+	if wind <= 0.0:
+		nerve = randf_range(0.4, 1.6)
 	wind += delta
-	if wind < Rules.AI_WIND or gun_wait > 0.0:
+	if wind < Rules.AI_WIND * nerve or gun_wait > 0.0:
 		return
 	wind = 0.0
-	gun_wait = Rules.AI_RELOAD
+	# Nobody is as quick as the next one, nor as quick as the last time, so a squad does not shoot as one.
+	gun_wait = Rules.AI_RELOAD * randf_range(0.6, 1.4)
 	var eye := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var to := at + Vector3(0.0, 0.6, 0.0) - eye
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length())

@@ -186,4 +186,4 @@ func _fly_back(what: String) -> void:
 	_check(most_turn < TURN_PER_FRAME and most_fov < 6.0, "%s: no jump in aim or zoom" % what)
 	_check(landing < 0.1, "%s: the landing is not a cut" % what)
 	_check(not backward, "%s: the camera only gets closer to the seat" % what)
-	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Rules.CAM_FOV), "%s: it ends at the seat" % what)
+	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Ui.table_fov(root.get_visible_rect().size)), "%s: it ends at the seat" % what)

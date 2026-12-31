@@ -4,12 +4,14 @@ extends Control
 # Only for the player's own pieces and for what belongs to nobody. Nothing floats over what is the enemy's.
 # Names give way to each other: the important one is drawn, and one that would cover it is left out.
 
-const ICON := 6.0
+const ICON := 9.0
 # On foot, names farther than this only pile up on the horizon.
 const READ_RANGE := 40.0
 # Pieces that look this tall on screen carry their icon above them, not on them.
 const NEAR := 16.0
 const HOVER := 14.0
+# The picture beside the pointer for what a right click would do.
+const VERBS := {"Attack": "attack", "Get in": "board", "Mine": "mine", "Build": "build", "Patch": "build", "Operate": "operate", "Haul": "haul", "Boil": "steam", "Supply": "arms"}
 
 # How often a piece is looked at again, in seconds, and how fast its mark then comes or goes.
 const LOOK := 0.25
@@ -23,6 +25,7 @@ var _sights := {}
 var _items: Array[Dictionary] = []
 var _cam: Camera3D
 var _font: Font
+var _pictures := {}
 @onready var _orders := get_node("../../Orders") as Orders
 
 
@@ -36,13 +39,13 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-# rank 0 is drawn first. shape is one of "", "dot", "diamond", "square", "ore". bar is health from 0 to 1, or -1 for none.
-func _add(node: Node3D, text: String, rank: int, color: Color, shape := "", bar := -1.0, height := 1.2) -> void:
+# rank 0 is drawn first. shape is the picture in the disc, see assets/icons, or "" for none. bar is health from 0 to 1, or -1 for none.
+func _add(node: Node3D, text: String, rank: int, color: Color, shape := "", bar := -1.0, height := 1.2, badge := "") -> void:
 	var whose: Variant = node.get("team_slot") if node is Soldier or node is Worker else node.get("slot")
 	if whose != null and int(whose) != Ui.me().slot:
 		return
 	# A trench and a pipe are at height 0, whatever the hills do.
-	_items.append({"node": node, "at": WarView.on_ground(node.global_position) if node is Trench or node is Pipe else node.global_position, "text": text, "rank": rank, "color": color, "shape": shape, "bar": bar, "height": height})
+	_items.append({"node": node, "at": WarView.on_ground(node.global_position) if node is Trench or node is Pipe else node.global_position, "text": text, "rank": rank, "color": color, "shape": shape, "bar": bar, "height": height, "badge": badge})
 
 
 func _gather(me: Commander) -> void:
@@ -53,16 +56,27 @@ func _gather(me: Commander) -> void:
 	_add(get_node("../../BaseSlot%d" % me.slot), "YOUR BASE", 0, Ui.team(me.slot), "", -1.0, 0.0)
 	# At the edge of the pad nearest the player, clear of what stands on it.
 	_items[-1].at.z += -Rules.PAD.z if me.slot == 0 else Rules.PAD.z
+	# From the table a squad has one mark, with how many it has. On foot each soldier keeps its own.
+	var table := me.mode == Commander.Mode.TABLE
+	var squads := {}
 	for soldier: Soldier in Simulated.find_all(Soldier):
+		if table and soldier.visible and soldier.team_slot == me.slot and soldier.hp > 0 and soldier.squad != 0:
+			var all: Array = squads.get(soldier.squad, _orders.mates(soldier))
+			squads[soldier.squad] = all
+			if all.size() > 1:
+				if soldier == all[0]:
+					_add_squad(all)
+				continue
 		if soldier.visible and soldier != me.possessed:
 			var holds := soldier.duty == Soldier.Duty.HOLD and soldier.belt <= 0.0
-			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "held" if holds else "dot", float(soldier.hp) / Rules.SOLDIER_HP)
+			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "soldier", float(soldier.hp) / Rules.SOLDIER_HP, 1.2, "operate" if soldier.operates() else "hold" if holds else "arms" if soldier.duty == Soldier.Duty.FETCH else "")
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.visible:
-			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
+			var badge := "idle" if worker.idle() else "mine" if worker.task == "O" else "operate" if worker.task == "F" else "steam" if worker.task == "S" else "build" if worker.task != "" else ""
+			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, ("Humvee" if humvee.driver != null else "Humvee, empty") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
+			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.cargo if humvee.cargo > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
@@ -72,7 +86,7 @@ func _gather(me: Commander) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.built():
 			if me.possessed == null or me.possessed.ride != mlrs:
-				_add(mlrs, "MLRS, %s, arms %d" % [Ui.mlrs_status(mlrs).to_lower(), mlrs.arms] + _fuel(mlrs), 4, Ui.team(mlrs.slot), "square", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
+				_add(mlrs, "MLRS, %s, arms %d" % [Ui.mlrs_status(mlrs).to_lower(), mlrs.arms] + _fuel(mlrs), 4, Ui.team(mlrs.slot), "mlrs", float(mlrs.hp) / Rules.MLRS_HP, 2.6)
 			continue
 		_plan(mlrs, "MLRS", mlrs.slot, mlrs.metal, Rules.MLRS_COST, float(mlrs.hp) / Rules.MLRS_HP)
 	for bridge: Bridge in Simulated.find_all(Bridge):
@@ -91,9 +105,22 @@ func _gather(me: Commander) -> void:
 		_plan(next[slot], "Trench", slot, dug[slot].x, dug[slot].y, 1.0)
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		if deposit.remaining > 0:
-			_add(deposit, "Metal %d" % deposit.remaining, 8, Color(0.75, 0.82, 0.92), "ore")
+			_add(deposit, "Metal %d" % deposit.remaining, 8, Color(0.42, 0.48, 0.56), "metal")
 	for pile: Pickup in Simulated.find_all(Pickup):
-		_add(pile, "Dropped " + ("metal" if pile.metal > 0 else "oil, %d L" % pile.oil), 8, Ui.ACCENT, "ore", -1.0, 0.8)
+		_add(pile, "Dropped " + ("metal" if pile.metal > 0 else "oil, %d L" % pile.oil), 8, Ui.ACCENT.darkened(0.3), "metal" if pile.metal > 0 else "oil", -1.0, 0.8)
+
+
+func _add_squad(all: Array) -> void:
+	var health := 0.0
+	var holds := true
+	var dry := false
+	for soldier: Soldier in all:
+		health += float(soldier.hp) / Rules.SOLDIER_HP / all.size()
+		holds = holds and soldier.duty == Soldier.Duty.HOLD
+		dry = dry or soldier.rounds <= Rules.ROUNDS / 4
+	_add(all[0], "Squad of %d" % all.size() + (", holding" if holds else "") + (", low on rounds" if dry else ""), 5, Ui.team(all[0].team_slot), "squad", health, 1.2, "hold" if holds else "arms" if dry else "")
+	_items[-1].at = _orders.middle(all[0])
+	_items[-1].all = all
 
 
 # Only what needs a look: a soldier that runs low.
@@ -166,6 +193,9 @@ func _draw_items(on_foot: bool) -> void:
 		if item.hidden:
 			continue
 		item.clear = 1.0 if on_foot or item.shape == "" else _sight(item.node, get_process_delta_time())
+		# A squad shows as well as the one of it that shows best.
+		for mate: Node3D in item.get("all", []).slice(1):
+			item.clear = maxf(item.clear, _sight(mate, get_process_delta_time()))
 		if item.clear < 0.03:
 			item.hidden = true
 			continue
@@ -175,7 +205,7 @@ func _draw_items(on_foot: bool) -> void:
 		item.mid = head - Vector2(0.0, 12.0) if near or on_foot else item.foot
 		item.far = on_foot and item.rank > 0 and _cam.global_position.distance_to(item.at) > READ_RANGE
 		var d: float = item.mid.distance_to(mouse)
-		if not on_foot and (item.node == _orders.hovered or (_orders.hovered == null and d < under_d)):
+		if not on_foot and (item.node == _orders.hovered or item.get("all", []).has(_orders.hovered) or (_orders.hovered == null and d < under_d)):
 			under = item
 			under_d = d
 	for item in _items:
@@ -226,27 +256,39 @@ func _say(at: Vector2, text: String, color: Color, size := Ui.SMALL) -> void:
 
 func _draw_icon(item: Dictionary) -> void:
 	var at: Vector2 = item.mid
+	var all: Array = item.get("all", [])
+	# Where each of a squad stands, small.
+	for mate: Node3D in all:
+		var spot := _cam.unproject_position(mate.global_position)
+		var clear: float = _sights.get(mate.get_instance_id(), {}).get("shows", 0.0)
+		draw_circle(spot, 3.0, Color(0, 0, 0, clear))
+		draw_circle(spot, 2.0, Color(Color.WHITE if item.picked else item.color, clear))
+	if not all.is_empty():
+		# What it is made of: soldiers, and how many.
+		var count := str(all.size())
+		var wide := 24.0 + _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_rect(Rect2(at + Vector2(ICON - 2.0, -7.0), Vector2(wide + 4.0, 15.0)), Color(0, 0, 0, 0.85 * item.clear))
+		draw_texture_rect(_art("soldier"), Rect2(at + Vector2(ICON + 3.0, -7.0), Vector2.ONE * 15.0), false, Color(1, 1, 1, item.clear))
+		draw_string(_font, at + Vector2(ICON + 21.0, 5.5), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, item.clear))
 	if item.picked:
 		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color(1, 1, 1, item.clear), 2.0, true)
 	elif item.chosen:
 		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color(1, 1, 1, 0.5 * item.clear), 1.5, true)
-	for pass_i in 2:
-		var r := ICON + 1.5 if pass_i == 0 else ICON
-		var color: Color = Color(Color.BLACK if pass_i == 0 else item.color, item.clear)
-		match item.shape:
-			"dot":
-				draw_circle(at, r, color)
-			"held":
-				# A soldier that stands its ground has a bar of white on its dot.
-				draw_circle(at, r, color)
-				if pass_i == 1:
-					draw_rect(Rect2(at - Vector2(r * 0.6, r * 0.25), Vector2(r * 1.2, r * 0.5)), Color(1, 1, 1, item.clear))
-			"diamond":
-				draw_colored_polygon([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)], color)
-			"square":
-				draw_rect(Rect2(at - Vector2(r * 1.3, r * 0.8), Vector2(r * 2.6, r * 1.6)), color)
-			"ore":
-				draw_rect(Rect2(at - Vector2.ONE * r * 0.5, Vector2.ONE * r), color)
+	var deep: Color = item.color.darkened(0.45)
+	draw_circle(at, ICON + 1.5, Color(0, 0, 0, item.clear))
+	draw_circle(at, ICON, Color(deep, item.clear))
+	draw_texture_rect(_art(item.shape), Rect2(at - Vector2.ONE * ICON * 0.78, Vector2.ONE * ICON * 1.56), false, Color(1, 1, 1, item.clear))
+	# What it does now, small at its corner.
+	if item.badge != "":
+		var corner := at + Vector2(ICON, -ICON) * 0.85
+		draw_circle(corner, 6.0, Color(0, 0, 0, 0.85 * item.clear))
+		draw_texture_rect(_art(item.badge), Rect2(corner - Vector2.ONE * 4.5, Vector2.ONE * 9.0), false, Color(Ui.ACCENT if item.badge == "idle" else Ui.INK, item.clear))
+
+
+func _art(name: String) -> Texture2D:
+	if not _pictures.has(name):
+		_pictures[name] = Ui.icon(name)
+	return _pictures[name]
 
 
 func _draw_bar(at: Vector2, part: float, clear: float) -> void:
@@ -262,6 +304,23 @@ func _draw_orders(me: Commander) -> void:
 				_draw_way(unit.position, (unit as Soldier).prey_at(), Ui.BAD)
 		elif (unit is Soldier and (unit as Soldier).duty == Soldier.Duty.MOVE) or (unit is Humvee and (unit as Humvee).duty == Humvee.Duty.MOVE):
 			_draw_way(unit.position, WarView.on_ground(unit.goal), Ui.GOOD)
+	# What they do after that, one stop after the other. A group goes the same way, so it is drawn once for each.
+	var ends := {}
+	for order in me.waiting:
+		var unit := me.who(order)
+		if unit == null or not _orders.selected.has(unit):
+			continue
+		var stop := _stop(order)
+		if stop == Vector3.INF:
+			continue
+		var from: Vector3 = ends.get(unit, unit.goal if (unit is Soldier and unit.duty == Soldier.Duty.MOVE) or (unit is Humvee and unit.duty == Humvee.Duty.MOVE) or (unit is Worker and unit.job == Worker.Job.WALK) else unit.position)
+		_draw_way(WarView.on_ground(from), WarView.on_ground(stop), Ui.ACCENT)
+		ends[unit] = stop
+	# Where the steam of a pond would drift, for whoever could boil one.
+	if not _orders.workers().is_empty():
+		for air: Air in Simulated.find_all(Air):
+			for spot in Air.pond_spots():
+				_draw_drift(air, Vector3(spot.x if me.slot == 0 else -spot.x, 0.0, spot.z))
 	for flash in _orders.flashes:
 		if not _cam.is_position_behind(flash.at):
 			draw_arc(_cam.unproject_position(flash.at), 6.0 + 26.0 * flash.left, 0.0, TAU, 28, flash.color, 2.5, true)
@@ -270,6 +329,43 @@ func _draw_orders(me: Commander) -> void:
 			var at := _cam.unproject_position(WarView.on_ground(director.rally[me.slot]))
 			draw_line(at, at - Vector2(0, 16), Color.WHITE, 2.0)
 			draw_colored_polygon([at - Vector2(0, 16), at - Vector2(-11, 12), at - Vector2(0, 8)], Ui.team(me.slot))
+
+
+# Where an order takes its unit, or INF when it stays.
+func _stop(order: Commander.Spoken) -> Vector3:
+	for thing: Variant in [order.foe, order.hand, order.deposit, order.drop, order.trench]:
+		if is_instance_valid(thing):
+			return thing.position
+	match order.what:
+		"move", "walk", "drive":
+			return order.at
+		"board":
+			return order.humvee.position if is_instance_valid(order.humvee) else Vector3.INF
+		"operate":
+			return Rules.post(order.worker.team_slot)
+		"task":
+			for kind: Script in [Bridge, Pipe, Mlrs, Trench]:
+				for work: Node3D in Simulated.find_all(kind):
+					if work.slot == order.worker.team_slot and not work.built() and order.kind == {Bridge: "B", Pipe: "P", Mlrs: "M", Trench: "T"}[kind]:
+						return work.near_point(order.worker.position) if work is Pipe else work.position
+	return Vector3.INF
+
+
+# The way of the wind from here, for as long as a cloud takes to grow.
+func _draw_drift(air: Air, from: Vector3) -> void:
+	var at := from
+	for i in 12:
+		var push := air.wind(at)
+		var next := at + Vector3(push.x, 0.0, push.y) * 2.0
+		if _cam.is_position_behind(at) or _cam.is_position_behind(next):
+			return
+		var a := _cam.unproject_position(WarView.on_ground(at))
+		var b := _cam.unproject_position(WarView.on_ground(next))
+		draw_line(a, b, Color(0.75, 0.88, 1.0, 0.8 - i * 0.05), 2.0, true)
+		if i % 4 == 3 and a.distance_to(b) > 2.0:
+			var way := (b - a).normalized() * 7.0
+			draw_polyline([b - way.rotated(0.5), b, b - way.rotated(-0.5)], Color(0.75, 0.88, 1.0, 0.8), 2.0, true)
+		at = next
 
 
 func _draw_way(from: Vector3, to: Vector3, color: Color) -> void:
@@ -297,7 +393,12 @@ func _draw_pointer() -> void:
 			text = _orders.work_verb(_orders.site(mouse))
 		color = Ui.BAD if text == "Attack" else Ui.GOOD
 	if text != "":
-		_say(mouse + Vector2(18.0, 26.0), text, color, 14)
+		var at := mouse + Vector2(18.0, 26.0)
+		if VERBS.has(text):
+			draw_circle(at + Vector2(10.0, -4.0), 13.0, Color(0, 0, 0, 0.75))
+			draw_texture_rect(_art(VERBS[text]), Rect2(at + Vector2(1.0, -13.0), Vector2.ONE * 18.0), false, color)
+			at.x += 28.0
+		_say(at, text + (", after the last" if VERBS.has(text) and Input.is_key_pressed(KEY_SHIFT) else ""), color, 14)
 
 
 # On foot: where your own head is, held at the edge of the screen while it is out of view.

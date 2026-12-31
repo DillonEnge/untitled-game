@@ -102,7 +102,8 @@ func _walk_from(soldier: Soldier, at: Vector3, ticks: int) -> void:
 	await _teleport(soldier, at)
 	current_scene.get_node("MacroRig").set("_yaw", PI * 0.5)
 	_key(KEY_W, true)
-	await _ticks(ticks)
+	# On foot at 3.5 m a second.
+	await _ticks(ticks * 2)
 	pushed = Rules.bank(soldier.position)
 	_key(KEY_W, false)
 	await _ticks(4)

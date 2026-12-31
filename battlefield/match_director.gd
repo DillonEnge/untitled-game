@@ -81,6 +81,8 @@ func _ready() -> void:
 	Simulated.command(debug_set_hour).with_sender().dev()
 	Simulated.command(debug_set_air).with_sender().dev()
 	Simulated.command(debug_teleport).with_sender().dev()
+	Simulated.command(debug_put).with_sender().dev()
+	Simulated.command(debug_tough).with_sender().dev()
 	Simulated.command(debug_break_machine).with_sender().dev()
 	Simulated.command(debug_spawn_soldier).with_sender().dev()
 	Simulated.command(debug_plant_pipe).with_sender().dev()
@@ -805,6 +807,12 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 	var rocket := rocket_scene.instantiate() as Rocket
 	rocket.slot = mlrs.slot
 	rocket.start = mlrs.position + Vector3(0.0, 2.8, 0.0)
+	if mlrs.high:
+		# In the cloud that hides the spot from its own player, who looks at it from the side.
+		var seat := FocusHead.seat(mlrs.slot)
+		land = land.lerp(seat, Rules.ROCKET_HIGH / seat.y)
+		land.y = Rules.ROCKET_HIGH
+		rocket.high = true
 	rocket.target = land
 	rocket.flight = maxf(0.4, rocket.start.distance_to(rocket.target) / Rules.ROCKET_SPEED)
 	rocket.position = rocket.start
@@ -904,7 +912,7 @@ func tick_deaths() -> void:
 		soldier.queue_free()
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.hp <= 0:
-			leave_goods(worker.position, worker.carry_metal, 0)
+			leave_goods(worker.position, worker.carry_metal, worker.carry_oil)
 			var fell := worker.position
 			var side := worker.team_slot
 			var faced := worker.quaternion
@@ -913,6 +921,7 @@ func tick_deaths() -> void:
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if humvee.hp <= 0:
 			humvee.drop()
+			leave_goods(humvee.position, humvee.cargo, 0)
 			var wreck := humvee.position
 			var turn := humvee.quaternion
 			var big := humvee is Mlrs
@@ -1059,6 +1068,7 @@ func tick_supply() -> void:
 			var load := mini(mlrs.hold() - mlrs.arms, humvee.arms)
 			mlrs.arms += load
 			humvee.arms -= load
+			humvee.loads += 1
 			var at := mlrs.position
 			Simulated.view(func(): Fx.live.play("thud", at, -8.0))
 	for humvee: Humvee in Simulated.find_all(Humvee):
@@ -1066,6 +1076,12 @@ func tick_supply() -> void:
 			continue
 		if humvee is Mlrs and not (humvee as Mlrs).built():
 			continue
+		if humvee.cargo > 0:
+			store(humvee.slot, humvee.cargo, 0)
+			humvee.cargo = 0
+			humvee.loads += 1
+			var at := humvee.position
+			Simulated.view(func(): Fx.live.play("thud", at, -8.0))
 		load_up(humvee, humvee.hold())
 		refuel(humvee)
 	for soldier: Soldier in Simulated.find_all(Soldier):
@@ -1267,6 +1283,20 @@ func debug_teleport(sender: int, soldier: Soldier, at: Vector3) -> void:
 		return
 	soldier.position = at
 	Simulated.snap(soldier)
+
+
+func debug_tough(sender: int, soldier: Soldier) -> void:
+	if sender != host_player or soldier == null:
+		return
+	soldier.hp = 9999
+	soldier.helmet = true
+
+
+func debug_put(sender: int, worker: Worker, at: Vector3) -> void:
+	if sender != host_player or worker == null:
+		return
+	worker.position = at
+	Simulated.snap(worker)
 
 
 func debug_break_machine(sender: int, machine: Machine) -> void:

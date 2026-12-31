@@ -49,6 +49,14 @@ const LAUNCH: Array[float] = [14.0, 18.0, 10.0]
 # How many workers build a bridge, and where along the river it may lie.
 const BUILDERS := 2
 const CROSSINGS: Array[float] = [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0]
+# Seconds between two rockets into the clouds, and how long a hole in them lasts.
+const BURST_GAP := 8.0
+# The steam of a pond is a cloud after so many seconds, and useful until so many. It has to pass this near a line of sight to
+# block it, and this far from one to leave it open.
+const STEAM_FROM := 8.0
+const STEAM_TO := 26.0
+const STEAM_NEAR := 22.0
+const STEAM_CLEAR := 45.0
 # Whether matches on this machine are against the bot. It outlives the match, so New match is a rematch.
 static var on := false
 
@@ -68,6 +76,7 @@ var says := ""
 var _hunters: Array = []
 # The soldier that operates the forge while there is no worker, or null.
 var _clerk: Variant = null
+var _burst_at := -100.0
 var _wait := 0.0
 # Until it looks at something else.
 var _look_left := 0.0
@@ -93,6 +102,7 @@ func _process(delta: float) -> void:
 				knowledge = BotKnowledge.new()
 				army = BotArmy.new()
 				strategist = BotStrategist.new()
+				_burst_at = -100.0
 			knowledge.delay = how.delay
 			army.fear = how.fear
 			knowledge.look(me)
@@ -136,7 +146,7 @@ static func side(slot := -1) -> Commander:
 
 # The next order as [command, values], or [] when all is well.
 func think(me: Commander, director: MatchDirector) -> Array:
-	for part: Callable in [_recall, _man_line, _defend, _operate, _put_to_work, _pipe, _bridge, _train, _dig, _attack, _siege, _hunt, _line_up]:
+	for part: Callable in [_recall, _man_line, _defend, _operate, _put_to_work, _pipe, _bridge, _train, _dig, _clear_sky, _attack, _siege, _steam, _hunt, _line_up]:
 		var order: Array = part.call(me, director)
 		if not order.is_empty():
 			return order
@@ -330,6 +340,66 @@ func _builder(me: Commander, kind: String, most: int) -> Array:
 	return []
 
 
+# A rocket into the clouds that hide its raid.
+func _clear_sky(me: Commander, director: MatchDirector) -> Array:
+	var plan := director.built_mlrs(me.slot)
+	var at := _overcast(me, plan)
+	if at == Vector3.INF or plan.due > 0 or Match.time - _burst_at < BURST_GAP:
+		return []
+	if not plan.high:
+		return [me.send_fuse, [plan, true]]
+	if not plan.aimed or Vector2(plan.aim.x - at.x, plan.aim.z - at.z).length() > 6.0:
+		return [me.order_aim, [at]]
+	_burst_at = Match.time
+	return [me.send_fire, [plan, false]]
+
+
+# Where its launcher has to open the sky, or INF.
+func _overcast(me: Commander, plan: Mlrs) -> Vector3:
+	if plan == null or plan.driver == null or not plan.rooted() or plan.left <= 0 and plan.arms < Rules.ROCKET_ARMS:
+		return Vector3.INF
+	var at := army.hidden(me)
+	return at if at != Vector3.INF and plan.in_range(at) else Vector3.INF
+
+
+# Burns oil at a pond when the wind will take the steam between its launcher and the other player, and not in its own way.
+func _steam(me: Commander, director: MatchDirector) -> Array:
+	for worker in workers(me):
+		if worker.task == "S":
+			# One can, and then back to the metal.
+			return [me.send_rest, [worker]] if worker.loads > 0 and worker.job != Worker.Job.BOIL else []
+	var plan := director.built_mlrs(me.slot)
+	if not LEVELS[level if skill < 0 else skill].digs or plan == null or not plan.rooted() or int(director.oil_bank.get(me.slot, 0)) < Rules.CAN:
+		return []
+	var hands := workers(me).filter(func(one: Worker) -> bool: return one.task == "O" and one.belt <= 0.0 and one.carry_metal == 0)
+	if hands.size() < 2:
+		return []
+	var air: Air = Simulated.find_all(Air)[0]
+	for spot in Air.pond_spots():
+		var pond := Vector3(spot.x if me.slot == 0 else -spot.x, 0.0, spot.z)
+		if air.brim(Air.pond_near(pond)) > 0.5 and _shades(air, pond, plan.position, me.slot):
+			hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(pond) < b.flat(pond))
+			return [me.send_boil, [hands[0], pond]]
+	return []
+
+
+# Whether a cloud from this pond comes between a spot and the enemy's seat, but not between it and the own one.
+static func _shades(air: Air, pond: Vector3, spot: Vector3, slot: int) -> bool:
+	var theirs := FocusHead.seat(1 - slot)
+	var ours := FocusHead.seat(slot)
+	theirs = spot.lerp(theirs, Rules.ROCKET_HIGH / theirs.y) * Vector3(1.0, 0.0, 1.0)
+	ours = spot.lerp(ours, Rules.ROCKET_HIGH / ours.y) * Vector3(1.0, 0.0, 1.0)
+	var at := pond
+	var after := 0.0
+	while after < STEAM_TO:
+		var push := air.wind(at)
+		at += Vector3(push.x, 0.0, push.y) * 2.0
+		after += 2.0
+		if after >= STEAM_FROM and at.distance_to(theirs) < STEAM_NEAR and at.distance_to(ours) > STEAM_CLEAR:
+			return true
+	return false
+
+
 func _attack(me: Commander, _director: MatchDirector) -> Array:
 	return army.order(me, knowledge, soldiers(me), strategist.posture == BotStrategist.Posture.RAID)
 
@@ -358,6 +428,13 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 		return [Callable(me, "send_drive"), [plan, home]] if plan.duty != Humvee.Duty.MOVE and plan.flat(home) > 4.0 else []
 	if plan.in_range(target.position):
 		if plan.driver == null and called == 0 and not free.is_empty() or plan.driver != null and not plan.rooted() and plan.duty == Humvee.Duty.HOLD:
+			return [me.order_aim, [target.position]]
+		# The clouds first, then the heart again.
+		if _overcast(me, plan) != Vector3.INF:
+			return []
+		if plan.driver != null and plan.high:
+			return [me.send_fuse, [plan, false]]
+		if plan.driver != null and plan.rooted() and plan.due == 0 and plan.aim.distance_to(target.position) > 5.0:
 			return [me.order_aim, [target.position]]
 		# All at once is more than the dome can take. The last few go too when no more are coming.
 		if plan.can_fire() and plan.due == 0 and (plan.left >= Rules.SALVO or plan.left > 0 and plan.arms < Rules.ROCKET_ARMS):

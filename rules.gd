@@ -122,16 +122,23 @@ const DOME_WAY := Vector3(0.0, 0.77, -0.64)
 const RAIN_SLOW := 0.8
 # Units wade through a pond.
 const POND_SLOW := 0.6
-const SOLDIER_SPEED := 7.0
+# Slow on foot, soldiers and workers alike. Whatever has to go far goes by humvee, four times as fast.
+const SOLDIER_SPEED := 3.5
 # How fast a possessed one gains and loses speed. It glides a little.
 const SOLDIER_ACCEL := 48.0
-# Forge humvee. One seat. Driving spends no fuel. Speed is twice a walking soldier.
+# Forge humvee. Speed is four times a walking soldier.
 const HUMVEE_METAL := 3
 const HUMVEE_SPEED := 14.0
 # A possessed driver steers: speed gained per second, and radians turned per second at speed.
 const HUMVEE_ACCEL := 12.0
 const HUMVEE_TURN := 1.8
 const HUMVEE_BOARD := 3.0
+# A soldier at the wheel and three more, soldiers or workers.
+const HUMVEE_SEATS := 4
+# How much metal it hauls, how near a worker has to be to put some in, and how near metal lies to where it waits for that.
+const HUMVEE_CARGO := 12
+const LOAD_REACH := 3.0
+const HAUL_REACH := 6.0
 # Two rockets or 12 shots. The driver steps out alive.
 const HUMVEE_HP := 12
 const SOLDIER_HP := 3
@@ -148,6 +155,8 @@ const AI_RANGE := 18.0
 const AI_RELOAD := 1.2
 const AI_WIND := 0.45
 const MINE_RANGE := 2.5
+# How long a worker digs for one metal.
+const MINE_SEC := 2.0
 # From the middle of the base. Wide enough to deliver from behind a machine.
 const BASE_RANGE := 30.0
 const GUN_DAMAGE := 1
@@ -223,7 +232,12 @@ const SALVO := 6
 const SALVO_GAP := 0.35
 const ROCKET_SPEED := 40.0
 const ROCKET_ARC := 30.0
+# How high one goes off that is set to burst in the clouds.
+const ROCKET_HIGH := 48.0
 const ROCKET_RADIUS := 5.0
+# A worker burns one can of oil at a pond in this time, and it boils this much of the water away. A full pond has 40.
+const BOIL_SEC := 10.0
+const BOIL_WATER := 5.0
 const ROCKET_SOLDIER := 2
 const ROCKET_HEAVY := 8
 # Munitions. Each side has one stock of arms for everything that shoots, and the forge presses more by itself out of spare metal.

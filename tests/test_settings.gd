@@ -20,7 +20,7 @@ func _run() -> void:
 			await process_frame
 		var sheet := (menu.get("_sheet") as Control).get_global_rect()
 		_check(root.get_visible_rect().encloses(sheet), "the settings panel and its Close button fit in %s" % size)
-		_check(root.get_visible_rect().encloses((current_scene.get_node("Hud")._top as Control).get_global_rect()), "the top bar fits in %s" % size)
+		_check(root.get_visible_rect().encloses((current_scene.get_node("Hud")._top as Control).get_global_rect()), "the top bar fits in %s: %s" % [size, (current_scene.get_node("Hud")._top as Control).size])
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	var yaw: float = rig.get("_yaw")

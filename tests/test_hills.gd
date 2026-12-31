@@ -77,7 +77,7 @@ func _run() -> void:
 	var goal := soldier.goal
 	var off := 0.0
 	var against := 0.0
-	var until := Match.tick + 500
+	var until := Match.tick + 1000
 	while Match.tick < until and soldier.duty == Soldier.Duty.MOVE:
 		off = maxf(off, absf(soldier.position.y - rules.floor_y(soldier.position)))
 		# Which way the jet blows, against the way to go.
