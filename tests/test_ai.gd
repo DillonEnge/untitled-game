@@ -90,8 +90,8 @@ func _run() -> void:
 	Simulated.send_command(me.send_walk, [worker, spot])
 	await _until(func() -> bool: return worker.idle() and worker.flat(spot) < 1.0, 6.0)
 	_check(worker.idle() and worker.flat(spot) < 1.0, "it walks where it is sent and waits there")
-	# A new plan sends nobody, not even the worker that is selected. Sent to it, it builds, and waits again when it is done.
-	orders.selected = [worker]
+	# A new plan sends nobody who is not selected. Sent to it, a worker builds it, and waits again when it is done.
+	orders.selected = []
 	current_scene.get_node("MacroRig").look_at_table(Vector3(60.0 * signf(near.position.x), 0.0, 0.0))
 	await _ticks(20)
 	var ditch := Vector3(50.0 * signf(near.position.x), 0.0, 0.0)

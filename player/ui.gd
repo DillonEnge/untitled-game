@@ -14,6 +14,7 @@ const ORANGE := Color(1.0, 0.66, 0.2)
 const TEXT := 15
 const SMALL := 12
 const EDGE := 10.0
+const CARD := Vector2(66.0, 46.0)
 
 
 # The second player is orange and not red. Prefs sets it.
@@ -90,23 +91,59 @@ static func button(parent: Node, text: String, pressed: Callable, tip := "") -> 
 	return made
 
 
-# A command: its name, and a small line below for the key, the cost or the state. Returns the button, and the line is its child "Sub".
-static func card(parent: Node, text: String, pressed: Callable, tip := "") -> Button:
-	var made := button(parent, text, pressed, tip)
-	made.custom_minimum_size = Vector2(84, 44)
+# The pictures of the game, see assets/icons/build_icons.py.
+static func icon(name: String) -> Texture2D:
+	return load("res://assets/icons/%s.svg" % name)
+
+
+# A picture in a row, in this color.
+static func picture(parent: Node, name: String, color := INK, size := 18.0) -> TextureRect:
+	var made := TextureRect.new()
+	made.texture = icon(name)
+	made.modulate = color
+	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	made.custom_minimum_size = Vector2.ONE * size
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(made)
+	return made
+
+
+# A command: its picture, a small line below it, "Sub", and in the corners its key, "Key", and what it costs, "Cost".
+static func card(parent: Node, art: String, pressed: Callable, tip := "") -> Button:
+	var made := button(parent, "", pressed, tip)
+	made.custom_minimum_size = CARD
+	made.icon = icon(art)
+	made.expand_icon = true
+	made.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var style := made.get_theme_stylebox(state).duplicate() as StyleBoxFlat
-		style.content_margin_bottom = 18
-		style.content_margin_left = 6
-		style.content_margin_right = 6
+		style.content_margin_bottom = 16
+		style.content_margin_top = 5
+		style.content_margin_left = 4
+		style.content_margin_right = 4
 		made.add_theme_stylebox_override(state, style)
-	var sub := label(made, "", MUTED, SMALL)
+	for corner: Array in [["Key", ACCENT, HORIZONTAL_ALIGNMENT_LEFT], ["Cost", INK, HORIZONTAL_ALIGNMENT_RIGHT]]:
+		var mark := label(made, "", corner[1], 11)
+		mark.name = corner[0]
+		mark.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		mark.offset_left = 4
+		mark.offset_right = -4
+		mark.offset_top = 1
+		mark.horizontal_alignment = corner[2]
+	var sub := label(made, "", MUTED, 11)
 	sub.name = "Sub"
 	sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	sub.offset_top = -20
-	sub.offset_bottom = -3
+	sub.offset_top = -17
+	sub.offset_bottom = -2
+	sub.clip_text = true
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return made
+
+
+# How wide the player sees the table. On a narrower screen it is wider, so both bases and the monitor stay in view.
+static func table_fov(view: Vector2) -> float:
+	return clampf(rad_to_deg(2.0 * atan(tan(deg_to_rad(Rules.CAM_FOV * 0.5)) * 16.0 / 9.0 * view.y / maxf(view.x, 1.0))), Rules.CAM_FOV, 66.0)
 
 
 static func row(parent: Node) -> HBoxContainer:

@@ -81,10 +81,11 @@ func _run() -> void:
 	var early: float = fade.lost
 	var far := 0.0
 	var turned := 0.0
-	var faced := cam.global_basis.z
+	# All of the turn: a head that only rolls onto its side still looks the same way.
+	var faced := cam.global_basis.get_rotation_quaternion()
 	while me.mode == Commander.Mode.SPECTATING:
 		far = maxf(far, cam.global_position.distance_to(died))
-		turned = maxf(turned, cam.global_basis.z.angle_to(faced))
+		turned = maxf(turned, cam.global_basis.get_rotation_quaternion().angle_to(faced))
 		_check(cam.global_position.y < Rules.GLASS_H, "the view stays with the head") if cam.global_position.y >= Rules.GLASS_H else null
 		early = minf(early, fade.lost)
 		await process_frame
@@ -186,4 +187,4 @@ func _fly_back(what: String) -> void:
 	_check(most_turn < TURN_PER_FRAME and most_fov < 6.0, "%s: no jump in aim or zoom" % what)
 	_check(landing < 0.1, "%s: the landing is not a cut" % what)
 	_check(not backward, "%s: the camera only gets closer to the seat" % what)
-	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Rules.CAM_FOV), "%s: it ends at the seat" % what)
+	_check(cam.global_position.distance_to(seat) < 0.2 and is_equal_approx(cam.fov, Ui.table_fov(root.get_visible_rect().size)), "%s: it ends at the seat" % what)

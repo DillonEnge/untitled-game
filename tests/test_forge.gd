@@ -13,11 +13,9 @@ func _run() -> void:
 	await _dismiss_workers()
 	var soldiers := Simulated.find_all(Soldier).size()
 	var hud := current_scene.get_node("Hud")
-	var worker_button: Button = null
-	for node in hud.find_children("*", "Button", true, false):
-		if (node as Button).text == "Worker":
-			worker_button = node
-	_check(worker_button != null, "the table shows a Worker order")
+	await _press(KEY_A)
+	var worker_button := hud._cards["worker"] as Button
+	_check(worker_button.is_visible_in_tree(), "the table shows a Worker order")
 	worker_button.pressed.emit()
 	await _ticks(4)
 	_check(str(director.forge_queue.get(me.slot, "")) == "W", "the Worker button queues a worker")

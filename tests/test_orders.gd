@@ -49,15 +49,17 @@ func _run() -> void:
 		to *= side
 		Simulated.send_command(director.debug_teleport, [walker, from + Vector3(0.0, 0.05, 0.0)])
 		await _ticks(4)
-		await _send(walker, to)
-		await _until(func() -> bool: return walker.flat(to) < 1.5, 12.0)
+		# By command: the buttons may lie over a spot.
+		Simulated.send_command(me.send_move, [walker, to])
+		await _ticks(6)
+		await _until(func() -> bool: return walker.flat(to) < 1.5, 24.0)
 		_check(walker.flat(to) < 1.5, "a soldier gets past %s" % walk[2])
 
 	# Down in a trench, out of sight along the ground, but not from above, from close by, or once it shoots.
 	Simulated.send_command(director.debug_teleport, [walker, pit + Vector3(0.0, 0.05, 8.0)])
 	await _ticks(4)
 	await _send(walker, pit + Vector3(0.0, 0.0, 0.7))
-	await _until(func() -> bool: return walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, 12.0)
+	await _until(func() -> bool: return walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, 24.0)
 	await _until(func() -> bool: return walker.gun_wait < -Soldier.SHOWS, 6.0)
 	await _ticks(10)
 	_check(walker.position.y < -0.7 and walker.duty == Soldier.Duty.HOLD, "a soldier sent to a trench stands down in it")
@@ -93,6 +95,9 @@ func _run() -> void:
 	await _until(func() -> bool: return rider.ride != null, 5.0)
 	_check(rider.ride == humvee, "a soldier sent to the humvee boards it")
 	var past := Vector3(100.0 * side, 0.0, -54.0 * side)
+	# A click beside metal would mean the metal.
+	Simulated.send_command(director.debug_dry, [past, 60.0])
+	await _ticks(4)
 	await _drive(humvee, Vector3(140.0 * side, 0.0, -54.0 * side))
 	await _until(func() -> bool: return humvee.flat(Vector3(140.0 * side, 0.0, -54.0 * side)) < 2.0, 20.0)
 	await _drive(humvee, past)

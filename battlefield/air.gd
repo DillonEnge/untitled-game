@@ -24,7 +24,7 @@ const POND_HALF := 12.0
 # How deep the bowl of a pond is.
 const POND_DEEP := 1.2
 # How long it is from one spell of clouds to the next, in seconds. Between them the sky clears.
-const SPELL := 100.0
+const SPELL := 160.0
 # The part of the fog that turns to dew each second.
 const DEW := 0.03
 const RAIN_START := 0.95
@@ -56,6 +56,8 @@ const WIND := 14.0
 const CLOUD_BLUR := 0.04
 # How much of the slope inside a cell a moving cloud keeps. 0 smears it on the way, and 1 breaks it into crumbs.
 const CRISP := 0.5
+# How far a rocket that goes off in the clouds reaches.
+const BURST := 55.0
 # How much sight one meter takes away, for each unit of cloud or fog. A line that loses HIDES sees nothing.
 # air.gdshader has the same numbers and heights, so what is drawn as solid is what blocks.
 const CLOUD_THICK := 0.48
@@ -312,8 +314,8 @@ func fill_air() -> void:
 func react() -> void:
 	var at := lamp()
 	var full := POND_FULL / float(POND_COUNT)
-	# A match starts in a clear spell.
-	var brewing := smoothstep(-0.1, 0.7, sin(TAU * (hour - NOON) / SPELL - 0.3))
+	# A match starts at the beginning of a clear spell, so both players see their bases for the first 80 seconds.
+	var brewing := smoothstep(-0.1, 0.7, sin(TAU * (hour - NOON) / SPELL - 3.4))
 	var gain: PackedFloat32Array = []
 	gain.resize(POND_COUNT)
 	for i in COLS * ROWS:
@@ -393,6 +395,31 @@ func react() -> void:
 		store[i] = maxf(0.0, store[i] + off)
 
 
+# Boils this much of a pond away. The steam is hot, so it rises straight up and is cloud at once.
+func boil(pond: int, much: float) -> void:
+	if store.is_empty():
+		return
+	var spot := pond_spots()[pond / 2]
+	var at := Vector3(spot.x if pond % 2 == 0 else -spot.x, 0.0, spot.z)
+	var lifted := minf(much, store[pond])
+	store[pond] -= lifted
+	cloud[cell_at(at)] += lifted
+
+
+# A blast up in the clouds. Its heat turns part of them back to vapor, and it shakes the rain out of the rest.
+func burst(at: Vector3) -> void:
+	for i in cloud.size():
+		var x := (float(i % COLS) + 0.5) * CELL - Rules.TABLE_HX - at.x
+		var z := (float(i / COLS) + 0.5) * CELL - Rules.TABLE_HZ - at.z
+		var near := 1.0 - smoothstep(BURST * 0.5, BURST, sqrt(x * x + z * z))
+		if near > 0.0:
+			var gone := cloud[i] * 0.6 * near
+			cloud[i] -= gone
+			vapor[i] += gone
+			raining[i] = 1
+			pour[i] = maxf(pour[i], near)
+
+
 func bolt_at() -> Vector3:
 	return Vector3(float(bolt_spot.x) * 0.1, 0.0, float(bolt_spot.y) * 0.1)
 
@@ -425,14 +452,15 @@ func discharge() -> void:
 
 
 # How hard each swirl of the wind turns now, -1 to 1. Their beats never line up, so the wind never repeats.
+# They are slow, minutes long: whoever makes a cloud can count on where the wind takes it.
 func swirl(kind: int) -> float:
-	var beat := 0.061
+	var beat := 0.0122
 	if kind == 1:
-		beat = 0.083
+		beat = 0.0166
 	elif kind == 2:
-		beat = 0.047
+		beat = 0.0094
 	elif kind == 3:
-		beat = 0.107
+		beat = 0.0214
 	return sin(hour * beat + luck * (1.0 + 0.61 * float(kind)))
 
 

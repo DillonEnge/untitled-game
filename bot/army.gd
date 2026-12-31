@@ -18,7 +18,7 @@ const ENOUGH := 6
 const CAMP := 20.0
 const THERE := 9.0
 # It waits this long for stragglers, and for clouds to pass.
-const PATIENCE := 45.0
+const PATIENCE := 90.0
 # Places to shoot at the heart from, seen from the heart: toward the river, and along it. The best comes first.
 const NEAR: Array[float] = [28.0, 24.0, 32.0]
 const ASIDE: Array[float] = [14.0, -14.0, 7.0, -7.0, 20.0, -20.0, 0.0]
@@ -119,6 +119,18 @@ func _go_on(me: Commander, knowledge: BotKnowledge) -> Array:
 		fail()
 		return []
 	return _step_in(me)
+
+
+# Where its raid stands while clouds hide all of it, so it cannot step into anyone. INF when nothing is in the way.
+func hidden(me: Commander) -> Vector3:
+	var bridge := way_over()
+	if bridge == null or not state in [State.GATHER, State.RAID]:
+		return Vector3.INF
+	var camp := bridge.position + Vector3(CAMP if me.slot == 0 else -CAMP, 0.0, 0.0)
+	var fit := _squad.filter(func(one: Variant) -> bool: return is_instance_valid(one) and one.hp > 0 and one.rounds > 0 and one.ride == null)
+	if fit.is_empty() or fit.any(func(one: Soldier) -> bool: return not me.in_fog(one) or state == State.GATHER and one.flat(camp) > THERE):
+		return Vector3.INF
+	return fit[0].position
 
 
 func _step_in(me: Commander) -> Array:

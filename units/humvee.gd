@@ -1,7 +1,7 @@
 class_name Humvee
 extends SimulatedCharacterBody3D
 
-# HOLD waits. MOVE drives to a table point. Only a seated soldier of this side can drive.
+# HOLD waits. MOVE drives to a table point. Only a seated soldier of this side can drive. Whoever has it as their ride sits in it.
 # While a player possesses the driver, that player owns the humvee and steers it.
 enum Duty { HOLD, MOVE }
 
@@ -24,6 +24,12 @@ var arms := 0
 var tank: float = Rules.TANK
 # The launcher it brings arms to, back and forth, until it is sent somewhere else.
 var serves: Humvee
+# Where it hauls metal from, zero for nowhere. Workers aboard get out there, dig one each and get back in, and it takes them home and
+# comes back. Workers who came on foot load what they dig as cargo. Without a crew of its own it waits until that is full.
+var cargo := 0
+var haul := Vector3.ZERO
+# How many loads it has brought since its last order.
+var loads := 0
 var duty: Duty = Duty.HOLD
 var goal := Vector3.ZERO
 # Forward speed while a player steers. The engine sound follows it.
@@ -47,8 +53,46 @@ func order_drive(at: Vector3) -> void:
 	duty = Duty.MOVE
 
 
+func seats() -> int:
+	return Rules.HUMVEE_SEATS
+
+
+func people() -> int:
+	var count := 0
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == self:
+			count += 1
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self:
+			count += 1
+	return count
+
+
+# Those on their way to get in.
+func coming() -> int:
+	var count := 0
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.board_for == self:
+			count += 1
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.board_for == self:
+			count += 1
+	return count
+
+
 func boardable() -> bool:
-	return driver == null and hp > 0
+	return hp > 0 and people() < seats()
+
+
+# Whether there is metal to fetch beside this spot.
+func metal_near(at: Vector3) -> bool:
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.remaining > 0 and deposit.position.distance_to(at) <= Rules.HAUL_REACH:
+			return true
+	for drop: Pickup in Simulated.find_all(Pickup):
+		if drop.metal > 0 and drop.position.distance_to(at) <= Rules.HAUL_REACH:
+			return true
+	return false
 
 
 func top_speed() -> float:
@@ -87,33 +131,114 @@ func prepare(_delta: float) -> bool:
 
 
 func take(soldier: Soldier) -> void:
-	if soldier == null or driver != null or belt > 0.0:
+	if soldier == null or belt > 0.0 or not boardable():
 		return
-	driver = soldier
-	if rolls:
-		rolls = false
-		duty = Duty.HOLD
 	soldier.ride = self
 	soldier.board_for = null
 	soldier.change_duty(Soldier.Duty.HOLD)
+	if rolls:
+		rolls = false
+		duty = Duty.HOLD
+	if driver == null:
+		seat_driver(soldier)
+
+
+func take_worker(worker: Worker) -> void:
+	if belt > 0.0 or not boardable():
+		return
+	worker.ride = self
+	worker.board_for = null
+
+
+# Metal in its bed and in the hands of those aboard.
+func hauled() -> int:
+	var sum := cargo
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self:
+			sum += worker.carry_metal
+	return sum
+
+
+# Those who got out to dig, and are not back yet.
+func hands_out() -> int:
+	var count := 0
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.truck == self and worker.ride == null:
+			count += 1
+	return count
+
+
+# Whether those who dig should get back in, with metal or without.
+func done_here() -> bool:
+	return haul == Vector3.ZERO or duty == Duty.MOVE or not metal_near(haul)
+
+
+# Whether somebody aboard could still dig.
+func idle_hands() -> bool:
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self and worker.carry_metal == 0:
+			return true
+	return false
+
+
+func send_hands() -> void:
+	# On the side of the metal, next to each other, so that the humvee is not in their way.
+	var to := haul - position
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.remaining > 0 and deposit.position.distance_to(haul) <= Rules.HAUL_REACH:
+			to = deposit.position - position
+	to.y = 0.0
+	to = to.normalized() if to.length() > 0.1 else quaternion * Vector3(0.0, 0.0, -1.0)
+	var next := 0
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self and worker.carry_metal == 0:
+			worker.ride = null
+			var along := 1.2 * float(next % 3 - 1)
+			worker.position = position + to * 1.9 + Vector3(-to.z * along, 0.0, to.x * along)
+			worker.give_task("O")
+			worker.truck = self
+			next += 1
+
+
+func seat_driver(soldier: Soldier) -> void:
+	driver = soldier
 	if soldier.owner_id != 0:
 		give_ownership(soldier.owner_id)
 
 
-func drop() -> void:
-	if owner_id != 0:
-		remove_ownership()
-	if driver == null or not is_instance_valid(driver):
+# Lets one out. The next soldier aboard takes the wheel, see _step().
+func let_out(soldier: Soldier, spot: Vector3) -> void:
+	soldier.ride = null
+	soldier.position = position + spot
+	soldier.change_duty(Soldier.Duty.HOLD)
+	if driver == soldier:
+		if owner_id != 0:
+			remove_ownership()
 		driver = null
 		duty = Duty.HOLD
-		return
-	var seat := driver
+		velocity = Vector3.ZERO
+
+
+# Everybody gets out, each on a side of their own.
+func drop() -> void:
+	var spots: Array[Vector3] = [Vector3(0.0, 0.0, 2.2), Vector3(0.0, 0.0, -2.2), Vector3(2.2, 0.0, 0.0), Vector3(-2.2, 0.0, 0.0)]
+	var next := 0
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == self:
+			let_out(soldier, spots[next % 4])
+			next += 1
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self:
+			worker.ride = null
+			worker.position = position + spots[next % 4]
+			worker.give_task("")
+			if worker.carry_metal > 0:
+				worker.change_job(Worker.Job.TO_BANK)
+			next += 1
+	if owner_id != 0:
+		remove_ownership()
 	driver = null
-	seat.ride = null
-	seat.position = position + Vector3(0.0, 0.0, 2.2)
-	seat.change_duty(Soldier.Duty.HOLD)
 	duty = Duty.HOLD
-	velocity = Vector3.ZERO
 
 
 func _step(delta: float, input: PlayInput) -> void:
@@ -127,11 +252,16 @@ func _step(delta: float, input: PlayInput) -> void:
 		duty = Duty.HOLD
 		if owner_id != 0:
 			remove_ownership()
+	if driver == null:
+		for soldier: Soldier in Simulated.find_all(Soldier):
+			if soldier.ride == self and driver == null:
+				seat_driver(soldier)
 	if rooted():
 		stand(delta)
 		return
 	if driver != null and owner_id != 0:
 		serves = null
+		haul = position if metal_near(position) else Vector3.ZERO
 		steer(input.move, delta)
 		return
 	if driver != null and duty == Duty.HOLD:
@@ -142,7 +272,12 @@ func _step(delta: float, input: PlayInput) -> void:
 	if rolls and onward != Vector3.ZERO and flat(goal) <= 1.6:
 		goal = onward
 		onward = Vector3.ZERO
-	if flat(goal) <= 1.6:
+	if hands_out() > 0 or haul != Vector3.ZERO and coming() > 0:
+		# It leaves nobody behind.
+		stand(delta)
+		return
+	# Beside the metal, not on top of it.
+	if flat(goal) <= (3.2 if haul != Vector3.ZERO and goal == haul else 1.6):
 		duty = Duty.HOLD
 		rolls = false
 		stand(delta)
@@ -152,6 +287,9 @@ func _step(delta: float, input: PlayInput) -> void:
 
 # Between its base, where the crate fills, and the launcher it serves. Both fill by themselves, see MatchDirector.tick_supply().
 func supply() -> void:
+	if haul != Vector3.ZERO:
+		fetch()
+		return
 	if serves == null:
 		return
 	if not is_instance_valid(serves) or serves.hp <= 0:
@@ -164,6 +302,22 @@ func supply() -> void:
 		stop = serves.position + Vector3(5.0 * home, 0.0, 0.0)
 	if flat(stop) > 3.0:
 		order_drive(stop)
+
+
+# Between the metal and its base. Workers load it, and MatchDirector.tick_supply() unloads it.
+func fetch() -> void:
+	var left := metal_near(haul)
+	if hauled() <= 0 and hands_out() == 0 and not left:
+		haul = Vector3.ZERO
+		return
+	var stop := haul
+	if cargo >= Rules.HUMVEE_CARGO or not left or hauled() > cargo and not idle_hands():
+		stop = Vector3((Rules.BASE_X - 32.0) * (1.0 if slot == 0 else -1.0), 0.0, 12.0)
+	if flat(stop) > 3.5:
+		if hands_out() == 0:
+			order_drive(stop)
+	elif stop == haul:
+		send_hands()
 
 
 # On the belt of its forge. Orders wait until it stands on the ground.

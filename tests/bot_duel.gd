@@ -3,7 +3,7 @@ extends "res://tests/harness.gd"
 # Bot against bot, for tuning. One match, and a line with the winner and how long it took:
 #   godot --headless --fixed-fps 30 --script res://tests/bot_duel.gd -- 2 1
 # The numbers are the levels of the host's seat and the other one, 0 to 2. Two more, 0 to 4 as in BotStrategist.Posture, hold each
-# side to one plan from LOCK_FROM to LOCK_TO. Before and after that both choose freely.
+# side to one plan from LOCK_FROM to LOCK_TO. Before and after that both choose freely. tools/sims.sh runs many, to watch at /sims/.
 
 const LONGEST := 1000.0
 const LOCK_FROM := 120.0
@@ -59,6 +59,12 @@ func _run() -> void:
 			var held := Held.new()
 			held.plan = int(levels[2 + i])
 			seats[i].strategist = held
+	var feed: Node = null
+	if OS.get_environment("SIM_FEED") != "":
+		feed = preload("res://tests/match_feed.gd").new()
+		feed.path = OS.get_environment("SIM_FEED")
+		feed.bots = seats
+		current_scene.add_child(feed)
 	var locked := false
 	var told := 0
 	while not (current_scene.get_node("Menu").get("_again") as Button).visible and time < LONGEST:
@@ -80,6 +86,10 @@ func _run() -> void:
 		used[1][BotStrategist.Posture.keys()[theirs.strategist.posture]] = true
 	var left := int(hp[slot]) - int(hp[1 - slot])
 	print("DUEL %d %d %s at %.0f s, hearts %d %d, %s %s" % [ours, Bot.level, "none" if time >= LONGEST or left == 0 else "points1" if left > 0 and hp[1 - slot] > 5 else "points2" if left < 0 and hp[slot] > 5 else "first" if left > 0 else "second", time, hp[slot], hp[1 - slot], used[0].keys(), used[1].keys()])
+	if feed != null:
+		var end := "none" if left == 0 or time >= LONGEST else "blue" if (left > 0) == (slot == 0) else "red"
+		feed.finish(end)
+		print("RESULT %s %d %d %d" % [end, time, hp[0], hp[1]])
 	quit()
 
 

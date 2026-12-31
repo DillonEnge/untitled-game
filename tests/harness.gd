@@ -75,6 +75,17 @@ func _land() -> void:
 # Waits out the flight back to the table.
 func _land_table() -> void:
 	await _leave_mode(Commander.Mode.LEAVING)
+	# Keys are held back for 0.6 real seconds after stepping in. A fast machine plays the way in and out in less.
+	orders.stepping = 0
+
+
+# From inside a soldier back to the table, by a hop at its own head.
+func _go_home() -> void:
+	_look_at(FocusHead.seat(me.slot))
+	await _ticks(4)
+	await _press(KEY_Q)
+	await _land_table()
+	_check(me.mode == Commander.Mode.TABLE, "a hop at its own head leads home")
 
 
 func _leave_mode(mode: Commander.Mode) -> void:

@@ -49,7 +49,8 @@ func think(facts: Dictionary, skill: Dictionary) -> void:
 	# Facing a larger army with metal to spare, it goes past its usual limit. The weakest does not.
 	if skill.digs and facts.metal > 10:
 		soldiers = maxi(soldiers, facts.foes + 2)
-	humvees = 1 if posture == Posture.SIEGE and facts.launcher else 0
+	# To bring the launcher arms, or metal home once what lies near is gone.
+	humvees = 1 if posture == Posture.SIEGE and facts.launcher or facts.far and facts.hands >= 2 and facts.guns >= 2 else 0
 	pipe = facts.hands >= 3 and facts.guns >= int(skill.pipe)
 
 
@@ -57,11 +58,12 @@ func think(facts: Dictionary, skill: Dictionary) -> void:
 func rate(facts: Dictionary, skill: Dictionary) -> Dictionary:
 	var guns := float(facts.guns)
 	var full := clampf(guns / 9.0, 0.0, 1.0)
+	# Clouds are in the way of a raid, unless a launcher can open them.
 	var out := {
 		Posture.GROW: 0.9 - 0.3 * clampf(facts.hands / 4.0, 0.0, 1.0) - 0.45 * clampf(guns / 6.0, 0.0, 1.0),
 		Posture.PRESS: 0.2 + 0.1 * full + (0.2 if facts.prey > 0 else 0.0) if facts.bridge and guns >= 3 else 0.0,
 		Posture.SIEGE: 0.0,
-		Posture.RAID: 0.5 * full + 0.4 * clampf(1.0 - facts.foes / maxf(guns, 1.0), 0.0, 1.0) - 0.1 * mini(facts.failed, 2) - 0.2 * facts.fog if facts.bridge and guns >= 5 else 0.0,
+		Posture.RAID: 0.5 * full + 0.4 * clampf(1.0 - facts.foes / maxf(guns, 1.0), 0.0, 1.0) - 0.1 * mini(facts.failed, 2) - (0.05 if facts.launcher else 0.2) * facts.fog if facts.bridge and guns >= 5 else 0.0,
 		Posture.DEFEND: 0.9 * clampf(facts.near / maxf(guns, 1.0), 0.0, 1.0),
 	}
 	if skill.siege and guns >= 5:

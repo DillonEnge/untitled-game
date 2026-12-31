@@ -6,35 +6,98 @@ const KINDS := {"W": "Worker", "S": "Soldier", "H": "Humvee", "A": "Arms"}
 const REFUSED := "Thick cloud or fog cuts the signal to that soldier"
 const PLANS := {"B": "Bridge", "P": "Pipe", "M": "MLRS", "T": "Trench"}
 const PLAN_COSTS := {"B": Rules.BRIDGE_COST, "P": Rules.PIPE_COST, "M": Rules.MLRS_COST, "T": Rules.TRENCH_COST}
-# Which key each command has, shown on its button.
-const KEYS := {"W": "Z", "S": "X", "H": "C", "A": "J"}
+const PICTURES := {"W": "worker", "S": "soldier", "H": "humvee", "A": "arms", "B": "bridge", "P": "pipe", "M": "mlrs", "T": "trench"}
+# The commands: key, picture, name, and what has to be selected for it to show. The buttons lie as their keys do, five by three.
+# F itself looks closer, so its place holds the way back, which is Esc. Keys outside this block work without a button, see Orders.
+const GRID := "QWERTASDFGZXCVB"
+const CARDS := {
+	"back": ["F", "back", "Back", ["worker", "soldier", "humvee", "mlrs", "forge"]],
+	"add": ["R", "add", "Add", ["worker", "soldier", "humvee", "mlrs"]],
+	"army": ["Q", "army", "All", ["none", "soldier"]],
+	"idle": ["W", "idle", "Idle", ["none"]],
+	"rally": ["R", "rally", "Rally", ["none", "forge"]],
+	"forge": ["A", "forge", "Forge", ["none"]],
+	"trench": ["T", "trench", "Trench", ["none", "worker"]],
+	"mlrs": ["G", "mlrs", "MLRS", ["none", "worker"]],
+	"pipe": ["C", "pipe", "Pipe", ["none", "worker"]],
+	"bridge": ["B", "bridge", "Bridge", ["none", "worker"]],
+	"ping": ["V", "ping", "Ping", ["none", "worker", "soldier", "humvee", "mlrs"]],
+	"squad": ["W", "squad", "Squad", ["soldier"]],
+	"possess": ["E", "possess", "Step in", ["soldier", "humvee", "mlrs"]],
+	"hold": ["S", "hold", "Hold", ["soldier", "worker", "humvee", "mlrs"]],
+	"operate": ["D", "operate", "Operate", ["soldier", "worker"]],
+	"out": ["G", "out", "Get out", ["humvee", "mlrs"]],
+	"aim": ["A", "aim", "Aim", ["mlrs"]],
+	"deploy": ["D", "deploy", "Deploy", ["mlrs"]],
+	"one": ["Z", "fire", "Fire 1", ["mlrs"]],
+	"all": ["X", "fire_all", "Fire all", ["mlrs"]],
+	"fuse": ["W", "burst", "Airburst", ["mlrs"]],
+	"worker": ["Z", "worker", "Worker", ["forge"]],
+	"soldier": ["X", "soldier", "Soldier", ["forge"]],
+	"humvee": ["C", "humvee", "Humvee", ["forge"]],
+	"arms": ["V", "arms", "Arms", ["forge"]],
+}
+const TIPS := {
+	"back": "Back to all commands, or drop what you are placing.",
+	"add": "Taps add units to the selection, and orders come after the last one.",
+	"army": "Select every soldier.",
+	"idle": "The next worker with nothing to do. Also the . key.",
+	"rally": "Where new soldiers walk to.",
+	"forge": "Select the forge, to order units and arms.",
+	"trench": "Low cover on your side.",
+	"mlrs": "Fires rockets at any ground in reach, while deployed with a soldier in it. A humvee sent to it keeps bringing arms.",
+	"pipe": "Brings oil to the base. Oil becomes fuel, and fuel makes units faster.",
+	"bridge": "The only way over the river.",
+	"ping": "Mark a spot for both players.",
+	"squad": "Make these soldiers one squad, or break it up. A squad is picked, ordered and led as one.",
+	"possess": "Step into it and fight yourself. The rest of its squad follows.",
+	"hold": "Stop here. Soldiers shoot what comes near, workers drop their task.",
+	"operate": "Stand at the terminal of the forge. It makes nothing without an operator.",
+	"out": "Everybody gets out.",
+	"aim": "Pick the ground it fires at.",
+	"deploy": "Raise the pod to fire, or lower it to drive.",
+	"fuse": "Rockets go off up in the clouds: the rain falls out and the sky opens for a while. They hurt nobody.",
+	"one": "One rocket at the spot it is aimed at.",
+	"all": "Every rocket it has loaded.",
+	"worker": "Mines, builds and operates the forge. Shift queues 5.",
+	"soldier": "Fights, drives, and can be stepped into. Shift queues 5.",
+	"humvee": "Four seats, and room for 12 metal. A soldier drives. Send it to metal with workers aboard: they dig, ride home with it, and go again. Shift queues 5.",
+	"arms": "A box of 16 arms for the base. Shift queues 5.",
+}
+const PLAN_OF := {"trench": "T", "mlrs": "M", "pipe": "P", "bridge": "B"}
+const UNIT_OF := {"worker": "W", "soldier": "S", "humvee": "H", "arms": "A"}
+const PAGES := {"none": "", "worker": "Workers", "soldier": "Soldiers", "humvee": "Humvee", "mlrs": "MLRS", "forge": "Forge"}
+# More units than this are shown as a number.
+const PORTRAITS := 14
 const ALERT_SEC := 4.0
 # The same alert stays quiet this long after it was shown.
 const QUIET_SEC := 8.0
 
 var _root: Control
 var _top: PanelContainer
-var _bank: Label
-var _arms: Label
-var _army: Label
+# The numbers of the bar on top, by name.
+var _stock := {}
 var _sky: Label
 var _hearts := {}
 var _menu_button: Button
 var _map: Control
 var _bottom: HBoxContainer
-var _forge: PanelContainer
+var _info: PanelContainer
+var _title: Label
+var _face: TextureRect
+var _life: ProgressBar
 var _forge_line: Label
 var _forge_bar: ProgressBar
 var _queue: HBoxContainer
 var _queued := "-"
-var _train := {}
-var _build := {}
+var _faces: HFlowContainer
+var _faced := []
+var _cards := {}
+# Which of its pages the block of buttons shows.
+var _path: Label
 var _strip: PanelContainer
-var _picked: Label
-var _picks := {}
 var _groups: HBoxContainer
 var _grouped := ""
-var _idle: HBoxContainer
 # Whether the last soldier the player was in died there.
 var _died := false
 var _help: Label
@@ -76,11 +139,22 @@ func _build_top() -> void:
 	_root.add_child(_top)
 	var row := Ui.row(_top)
 	row.add_theme_constant_override("separation", 14)
-	_bank = Ui.label(row)
-	_arms = Ui.label(row)
-	_arms.mouse_filter = Control.MOUSE_FILTER_STOP
-	_arms.tooltip_text = "The stock at your base: rounds for guns, rockets, and shots for the dome.\nThe forge makes more by itself from any metal over %d, up to %d. Order a box for more.\nSoldiers get theirs on their own. An MLRS needs a humvee sent to it, which then keeps bringing arms." % [Rules.METAL_KEEP, Rules.ARMS_CAP]
-	_army = Ui.label(row, "", Ui.MUTED)
+	for name: String in ["metal", "oil", "fuel", "arms"]:
+		_count(row, name, name)
+	_gap(row)
+	for name: String in ["soldier", "mine", "build", "operate"]:
+		_count(row, name, name)
+	var rest := Ui.button(row, "", _orders.idle_worker)
+	rest.icon = Ui.icon("idle")
+	rest.add_theme_constant_override("icon_max_width", 18)
+	rest.tooltip_text = "Workers with nothing to do. Click or press . for the next one."
+	_stock["idle"] = rest
+	(_stock["metal"] as Label).get_parent().tooltip_text = "Metal at your base. It pays for units, and builders fetch it from here."
+	(_stock["oil"] as Label).get_parent().tooltip_text = "Oil at your base, in liters."
+	(_stock["fuel"] as Label).get_parent().tooltip_text = "Fuel, in liters. It makes the forge faster and drives humvees."
+	(_stock["arms"] as Label).get_parent().tooltip_text = "The stock at your base: rounds for guns, rockets, and shots for the dome.\nThe forge makes more by itself from any metal over %d, up to %d. Order a box for more.\nSoldiers get theirs on their own. An MLRS needs a humvee sent to it, which then keeps bringing arms." % [Rules.METAL_KEEP, Rules.ARMS_CAP]
+	for told: Array in [["soldier", "Soldiers."], ["mine", "Workers who mine."], ["build", "Workers who build."], ["operate", "At the terminal of the forge."]]:
+		(_stock[told[0]] as Label).get_parent().tooltip_text = told[1]
 	_gap(row)
 	for who: String in ["You", "Enemy"]:
 		var bar := ProgressBar.new()
@@ -102,6 +176,14 @@ func _build_top() -> void:
 	_menu_button = Ui.button(row, "Menu", func() -> void: _menu.toggle(), "Esc")
 
 
+func _count(row: HBoxContainer, name: String, art: String) -> void:
+	var pair := Ui.row(row)
+	pair.add_theme_constant_override("separation", 4)
+	pair.mouse_filter = Control.MOUSE_FILTER_STOP
+	Ui.picture(pair, art, {"metal": Color(0.75, 0.82, 0.92), "oil": Color(0.74, 0.5, 0.9), "fuel": Ui.ACCENT, "arms": Color(1.0, 0.8, 0.35)}.get(name, Ui.INK))
+	_stock[name] = Ui.label(pair)
+
+
 func _gap(row: HBoxContainer) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -114,73 +196,150 @@ func _build_bottom() -> void:
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom.add_theme_constant_override("separation", 8)
 	_root.add_child(_bottom)
-	_forge = Ui.panel()
-	_bottom.add_child(_forge)
-	var forge := VBoxContainer.new()
-	_forge.add_child(forge)
-	var head := Ui.row(forge)
-	Ui.label(head, "FORGE", Ui.ACCENT, Ui.SMALL)
-	_forge_line = Ui.label(head, "", Ui.MUTED, Ui.SMALL)
-	var units := Ui.row(forge)
-	for kind: String in KINDS:
-		var cost := Rules.HUMVEE_METAL if kind == "H" else Rules.BOX_METAL if kind == "A" else Rules.UNIT_METAL
-		_train[kind] = Ui.card(units, KINDS[kind], func() -> void: _orders.train(kind, 5 if Input.is_key_pressed(KEY_SHIFT) else 1),
-			("A box of %d arms for the base.\n" % Rules.BOX_ARMS if kind == "A" else "") + "Costs %d metal, taken when it is done. Fuel makes it faster. Shift queues 5." % cost)
-		(_train[kind].get_node("Sub") as Label).text = _key(KEYS[kind]) + "%d metal" % cost
-	_forge_bar = ProgressBar.new()
-	_forge_bar.max_value = 1.0
-	_forge_bar.show_percentage = false
-	_forge_bar.custom_minimum_size.y = 5
+	_info = Ui.panel()
+	_info.custom_minimum_size.x = 250
+	_bottom.add_child(_info)
+	var box := VBoxContainer.new()
+	_info.add_child(box)
+	var head := Ui.row(box)
+	_face = Ui.picture(head, "forge", Ui.ACCENT, 26.0)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(words)
+	_title = Ui.label(words)
+	_forge_line = Ui.label(words, "", Ui.MUTED, Ui.SMALL)
+	_life = _thin_bar(box)
+	_forge_bar = _thin_bar(box)
 	_forge_bar.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 2, 0, 0, Color.TRANSPARENT))
-	forge.add_child(_forge_bar)
-	_queue = Ui.row(forge)
-	_queue.custom_minimum_size.y = 24
+	_queue = Ui.row(box)
 	_queue.add_theme_constant_override("separation", 2)
+	_faces = HFlowContainer.new()
+	_faces.add_theme_constant_override("h_separation", 4)
+	_faces.add_theme_constant_override("v_separation", 4)
+	box.add_child(_faces)
 
 	var works := Ui.panel()
 	_bottom.add_child(works)
-	var build := VBoxContainer.new()
-	works.add_child(build)
-	Ui.label(build, "BUILD", Ui.ACCENT, Ui.SMALL)
-	var plans := Ui.row(build)
-	for kind: String in PLANS:
-		_build[kind] = Ui.card(plans, PLANS[kind], func() -> void: _orders.build(kind), {
-			"B": "The only way over the river.",
-			"P": "Brings oil to the base. Oil becomes fuel, and fuel makes units faster.",
-			"M": "Fires rockets at any ground in reach, one or all %d at once, while deployed with a soldier in it. That many cost %d arms from its own rack, which holds %d. Send a humvee to it, and it keeps bringing more. It drives when packed up." % [Rules.SALVO, Rules.SALVO_ARMS, Rules.MLRS_ARMS],
-			"T": "Low cover on your side.",
-		}[kind])
-	Ui.label(build, "Workers build and mine what you send them to", Ui.MUTED, Ui.SMALL)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 3)
+	works.add_child(stack)
+	_path = Ui.label(stack, "", Ui.ACCENT, 17)
+	stack.add_child(grid)
+	var cells := {}
+	for key in GRID:
+		var cell := Control.new()
+		cell.custom_minimum_size = Ui.CARD
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_child(cell)
+		cells[key] = cell
+	for name: String in CARDS:
+		var card := Ui.card(cells[CARDS[name][0]], CARDS[name][1], func() -> void: _run(name, Input.is_key_pressed(KEY_SHIFT) or _orders.adding), "%s. %s" % [CARDS[name][2], TIPS[name]])
+		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		(card.get_node("Sub") as Label).text = CARDS[name][2]
+		_cards[name] = card
 
 
-# The key in front of a button's small line. A touch screen has no keys.
+func _thin_bar(box: Container) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 5
+	box.add_child(bar)
+	return bar
 
-func _key(key: String) -> String:
-	return "" if _touching() else key + "  "
+
+# What a button does, whether it was clicked or its key pressed.
+func _run(name: String, shift: bool) -> void:
+	if PLAN_OF.has(name):
+		_orders.build(PLAN_OF[name])
+		return
+	if UNIT_OF.has(name):
+		_orders.train(UNIT_OF[name], 5 if shift else 1)
+		return
+	match name:
+		"back":
+			_orders.back()
+		"add":
+			_orders.adding = not _orders.adding
+		"army":
+			_orders.select_all()
+		"idle":
+			_orders.idle_worker()
+		"forge":
+			_orders.select_forge()
+		"rally", "ping", "aim":
+			_orders.start(name)
+		"squad":
+			_orders.squad()
+		"possess":
+			_orders.possess(_orders.hovered)
+		"hold":
+			_orders.chained(shift, _orders.hold)
+		"operate":
+			_orders.chained(shift, _orders.operate)
+		"out":
+			_orders.chained(shift, _orders.get_out)
+		"deploy":
+			_orders.chained(shift, _orders.deploy)
+		"fuse":
+			_orders.chained(shift, _orders.fuse)
+		"one":
+			_orders.chained(shift, _orders.fire.bind(false))
+		"all":
+			_orders.chained(shift, _orders.fire.bind(true))
 
 
+# Runs the button this key belongs to. False when none that shows has it.
+func press(code: Key, shift: bool) -> bool:
+	if code != KEY_E and Time.get_ticks_msec() < _orders.stepping:
+		return true
+	var pages := _pages()
+	for name: String in CARDS:
+		if name != "back" and OS.find_keycode_from_string(CARDS[name][0]) == code and _shows(name, pages):
+			if not (_cards[name] as Button).disabled:
+				_run(name, shift)
+			return true
+	return false
+
+
+func _shows(name: String, pages: Array) -> bool:
+	# With a keyboard that is Shift.
+	if name == "add" and not _touching():
+		return false
+	if name == "back" and _orders.placing != "":
+		return true
+	return pages.any(func(page: String) -> bool: return page in CARDS[name][3])
+
+
+# What is selected, as the names CARDS uses. Kinds whose buttons would share a place do not show together.
+func _pages() -> Array:
+	var pages := {}
+	for unit: Node3D in _orders.selected:
+		pages["mlrs" if unit is Mlrs else "humvee" if unit is Humvee else "worker" if unit is Worker else "soldier"] = true
+	if pages.is_empty():
+		return ["forge"] if _orders.building != null and _orders.building == _orders.forge() else ["none"]
+	if pages.has("mlrs"):
+		return ["mlrs"]
+	if pages.has("humvee"):
+		pages.erase("worker")
+	return pages.keys()
+
+
+# A strip of its own for what is not an order: groups, and gestures to the other player.
 func _build_strip() -> void:
 	_strip = Ui.panel()
 	_root.add_child(_strip)
 	var row := Ui.row(_strip)
 	_groups = Ui.row(row)
-	_picked = Ui.label(row)
-	_picks["possess"] = Ui.button(row, "Possess" + _hint("E"), func() -> void: _orders.possess(), "Step into it and fight yourself.")
-	_picks["hold"] = Ui.button(row, "Hold" + _hint("H"), _orders.hold, "Stop here. Soldiers shoot what comes near, workers drop their task.")
-	_picks["operate"] = Ui.button(row, "Run forge" + _hint("O"), _orders.operate, "Stand at the terminal of the forge. It makes nothing without an operator.")
-	_picks["out"] = Ui.button(row, "Get out" + _hint("G"), _orders.get_out)
-	_picks["deploy"] = Ui.button(row, "Deploy" + _hint("U"), _orders.deploy, "Raise the pod to fire, or lower it to drive.")
-	_picks["one"] = Ui.button(row, "Fire 1" + _hint("Y"), _orders.fire.bind(false), "One rocket at the spot it is aimed at.")
-	_picks["all"] = Ui.button(row, "Fire all" + _hint("Shift+Y"), _orders.fire.bind(true), "Every rocket it has loaded.")
-	_picks["clear"] = Ui.button(row, "Clear" + _hint("Esc"), _orders.back)
-	_idle = Ui.row(row)
-	Ui.button(_idle, "All soldiers" + _hint("Q"), _orders.select_all)
-	_picks["idle"] = Ui.button(_idle, "Idle worker" + _hint("I"), _orders.idle_worker, "The next worker with nothing to do.")
-	_picks["rally"] = Ui.button(_idle, "Rally" + _hint("R"), _orders.start.bind("rally"), "Where new soldiers walk to.")
-	_picks["ping"] = Ui.button(_idle, "Ping" + _hint("V"), _orders.start.bind("ping"), "Mark a spot for both players.")
-	Ui.button(_idle, "Nod" + _hint("N"), _orders.emote.bind(FocusHead.Emote.NOD))
-	Ui.button(_idle, "Shake" + _hint("K"), _orders.emote.bind(FocusHead.Emote.SHAKE))
-	Ui.button(_idle, "Laugh" + _hint("L"), _orders.emote.bind(FocusHead.Emote.LAUGH))
+	for told: Array in [["nod", "N", FocusHead.Emote.NOD], ["shake", "K", FocusHead.Emote.SHAKE], ["laugh", "L", FocusHead.Emote.LAUGH]]:
+		var button := Ui.button(row, "", _orders.emote.bind(told[2]), "%s%s" % [str(told[0]).capitalize(), _hint(told[1])])
+		button.icon = Ui.icon(told[0])
+		button.add_theme_constant_override("icon_max_width", 20)
 	_help = Ui.label(_root, "", Ui.INK, 14)
 	_help.add_theme_stylebox_override("normal", Ui.box(Color(Ui.PANEL, 0.75), 6, 10, 3, Color.TRANSPARENT))
 
@@ -252,9 +411,9 @@ func _process(delta: float) -> void:
 	_cross.visible = foot and me.possessed != null and is_instance_valid(me.possessed) and me.possessed.ride == null
 	_refresh_top(me, director)
 	if table:
-		_refresh_forge(me, director)
-		_refresh_build(me)
-		_refresh_strip()
+		_refresh_info(me, director)
+		_refresh_cards(me, director)
+		_refresh_groups()
 	_refresh_help(me)
 	_watch(me)
 	_age_alerts(delta)
@@ -270,20 +429,28 @@ func _place(foot: bool) -> void:
 	_top.size = Vector2(view.x - edge * 2.0, 0.0)
 	# A narrow screen keeps the banks, the hearts and the menu.
 	_sky.visible = view.x > 760.0
-	_army.visible = view.x > 1000.0
+	(_top.get_child(0) as HBoxContainer).add_theme_constant_override("separation", 14 if view.x > 760.0 else 4)
+	for name: String in ["soldier", "mine", "build", "operate"]:
+		(_stock[name] as Label).get_parent().visible = view.x > 1000.0
 	for who: String in _hearts:
 		_hearts[who].bar.custom_minimum_size.x = clampf(view.x * 0.15, 138.0, 170.0) if view.x > 760.0 else 100.0
 	var under := _top.position.y + _top.size.y + 6.0
 	_bottom.size = Vector2.ZERO
-	var tall := maxf(_bottom.size.y, Vector2(196, 104).y)
+	# On a phone the buttons would hide half of the table.
+	var small := clampf(view.y / 560.0, 0.72, 1.0)
+	_bottom.scale = Vector2.ONE * small
+	_strip.scale = _bottom.scale
+	var wide := _bottom.size.x * small
+	var tall := maxf(_bottom.size.y * small, 104.0)
 	_map.position = Vector2(edge, under) if foot else Vector2(edge, view.y - edge - _map.size.y)
-	_bottom.position = Vector2(edge * 2.0 + _map.size.x, view.y - edge - _bottom.size.y)
+	_bottom.position = Vector2(edge * 2.0 + _map.size.x, view.y - edge - _bottom.size.y * small)
 	# Too narrow for all of it: the map goes first, since the table shows the same.
-	_map.visible = foot or _bottom.position.x + _bottom.size.x <= view.x - edge
+	_map.visible = foot or _bottom.position.x + wide <= view.x - edge
 	if not _map.visible:
 		_bottom.position.x = edge
 	_strip.size = Vector2.ZERO
-	_strip.position = Vector2(edge, view.y - edge * 2.0 - tall - _strip.size.y)
+	# Over the map only, or the monitor on the table would be behind it.
+	_strip.position = Vector2(edge, view.y - edge - 6.0 - (_map.size.y if _map.visible else tall) - _strip.size.y * small)
 	_foot.size = Vector2.ZERO
 	_foot.position = Vector2((view.x - _foot.size.x) * 0.5, view.y - edge - _foot.size.y)
 	_cross.size = Vector2(40, 40)
@@ -291,7 +458,7 @@ func _place(foot: bool) -> void:
 	_cross.queue_redraw()
 	for text: Label in [_help, _prompts]:
 		text.size = Vector2.ZERO
-	_help.position = Vector2((view.x - _help.size.x) * 0.5, _strip.position.y - _help.size.y - 6.0 if _strip.visible else view.y * 0.5 + 40.0)
+	_help.position = Vector2((view.x - _help.size.x) * 0.5, minf(_strip.position.y, _bottom.position.y) - _help.size.y - 6.0 if _strip.visible else view.y * 0.5 + 40.0)
 	_prompts.position = Vector2((view.x - _prompts.size.x) * 0.5, view.y * 0.64)
 	_alerts.size = Vector2.ZERO
 	_alerts.position = Vector2((view.x - _alerts.size.x) * 0.5, under)
@@ -306,22 +473,31 @@ func _write(label: Label, text: String, color := Ui.INK) -> void:
 
 
 func _refresh_top(me: Commander, director: MatchDirector) -> void:
-	# A narrow screen leaves out the fuel, which the still shows too.
-	var narrow := _root.size.x < 700.0
-	_bank.text = "Metal %d   Oil %d L" % [director.metal_bank.get(me.slot, 0), director.oil_bank.get(me.slot, 0)] + ("" if narrow else "   Fuel %d L" % director.fuel_bank.get(me.slot, 0))
+	(_stock["fuel"] as Label).get_parent().visible = _root.size.x >= 700.0
+	for told: Array in [["metal", director.metal_bank], ["oil", director.oil_bank], ["fuel", director.fuel_bank], ["arms", director.arms_bank]]:
+		(_stock[told[0]] as Label).text = str(int((told[1] as Dictionary).get(me.slot, 0)))
 	var arms: int = director.arms_bank.get(me.slot, 0)
-	_write(_arms, "Arms %d" % arms, Ui.BAD if arms < Rules.ARMS_KEEP else Ui.INK)
+	_write(_stock["arms"], str(arms), Ui.BAD if arms < Rules.ARMS_KEEP else Ui.INK)
 	if arms < Rules.ARMS_KEEP and director.arms_bank.has(me.slot):
 		if not _low:
 			_alert("Arms are low. The forge needs spare metal", Ui.BAD)
 		_low = true
 	elif arms > Rules.ARMS_KEEP * 3 / 2:
 		_low = false
-	var soldiers := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot and s.hp > 0).size()
-	var workers := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.team_slot == me.slot and w.hp > 0)
-	var resting := workers.filter(func(w: Worker) -> bool: return w.idle()).size()
-	_army.text = "Soldiers %d   Workers %d" % [soldiers, workers.size()] + (" (%d idle)" % resting if resting > 0 else "")
-	_picks["idle"].visible = resting > 0
+	(_stock["soldier"] as Label).text = str(Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot and s.hp > 0).size())
+	var jobs := {"mine": 0, "build": 0, "operate": 0, "idle": 0}
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.team_slot == me.slot and worker.hp > 0:
+			var job := "mine" if worker.task == "O" else "operate" if worker.task == "F" else "build" if worker.task != "" else "idle" if worker.idle() else ""
+			if job != "":
+				jobs[job] += 1
+	for job: String in ["mine", "build", "operate"]:
+		(_stock[job] as Label).text = str(jobs[job])
+	var rest := _stock["idle"] as Button
+	rest.text = str(jobs["idle"])
+	rest.visible = jobs["idle"] > 0
+	# It breathes, so that somebody who waits is noticed.
+	rest.modulate = Color.WHITE.lerp(Ui.ACCENT, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005))
 	for heart: Heart in Simulated.find_all(Heart):
 		var who := "You" if heart.slot == me.slot else "Enemy"
 		var bar := _hearts[who].bar as ProgressBar
@@ -346,6 +522,118 @@ func _refresh_top(me: Commander, director: MatchDirector) -> void:
 		_sky.text = "%s %ds   %d:%02d%s" % ["Day" if light else "Night", ceili((Air.LIGHT if light else Air.DAY) - today), seconds / 60, seconds % 60, clock]
 
 
+# The panel in the middle: who is selected, or else the building that is, or else the forge.
+func _refresh_info(me: Commander, director: MatchDirector) -> void:
+	var units := _orders.selected
+	var at: Node3D = _orders.building if _orders.building != null else _orders.forge()
+	_refresh_forge(me, director)
+	var forge := units.is_empty() and at is Machine and (at as Machine).kind == 0
+	_forge_bar.visible = forge
+	_queue.visible = forge
+	# A squad is one unit, here as on the board.
+	var squad := _orders.one_squad() and units.size() > 1 and units.all(func(unit: Node3D) -> bool: return unit is Soldier)
+	_faces.visible = units.size() > 1 and not squad
+	_life.visible = squad or units.size() == 1 or units.is_empty() and at != null and not at is Dome
+	_show_faces(units)
+	if units.is_empty():
+		if at is Machine:
+			_describe("forge" if forge else "still", "Forge" if forge else "Still", _forge_line.text if forge else "Turns oil into fuel" if (at as Machine).hp > 0 else "Down", float((at as Machine).hp) / Rules.MACHINE_HP)
+		elif at is Dome:
+			_describe("dome", "Dome", "%d shots. It takes more from the arms of the base" % (at as Dome).ammo, 1.0)
+		elif at is Heart:
+			_describe("heart", "Your heart", "%d hp, %d glass" % [(at as Heart).hp, (at as Heart).glass_hp], float((at as Heart).hp) / Rules.HEART_HP)
+		return
+	_forge_line.add_theme_color_override("font_color", Ui.MUTED)
+	if units.size() == 1:
+		var unit: Node3D = units[0]
+		if unit is Soldier:
+			_describe("soldier", "Soldier", "%s, %d of %d rounds%s" % [_duty_word(unit), (unit as Soldier).rounds, Rules.ROUNDS, "" if (unit as Soldier).helmet else ", no helmet"], float(unit.hp) / Rules.SOLDIER_HP)
+		elif unit is Worker:
+			_describe("worker", "Worker", _task_word(unit) + (", with metal" if (unit as Worker).carry_metal > 0 else ""), float(unit.hp) / 3.0)
+		elif unit is Mlrs:
+			_describe("mlrs", "MLRS", "%s, %d arms, fuel %d%%" % [Ui.mlrs_status(unit), (unit as Mlrs).arms, ceili(100.0 * (unit as Humvee).tank / Rules.TANK)], float(unit.hp) / Rules.MLRS_HP)
+		else:
+			var ride := unit as Humvee
+			_describe("humvee", "Humvee", "%d of %d aboard, metal %d/%d, arms %d, fuel %d%%" % [ride.people(), ride.seats(), ride.hauled(), Rules.HUMVEE_CARGO, ride.arms, ceili(100.0 * ride.tank / Rules.TANK)], float(ride.hp) / Rules.HUMVEE_HP)
+		return
+	if squad:
+		var health := 0
+		var rounds := 0
+		for soldier: Soldier in units:
+			health += soldier.hp
+			rounds += soldier.rounds
+		_describe("squad", "Squad", "%d soldiers, %d of %d rounds" % [units.size(), rounds, Rules.ROUNDS * units.size()], float(health) / (Rules.SOLDIER_HP * units.size()))
+		return
+	var kinds := {}
+	for unit: Node3D in units:
+		var art := _art(unit)
+		kinds[art] = kinds.get(art, 0) + 1
+	var words: PackedStringArray = []
+	for art: String in kinds:
+		words.append("%d %s" % [kinds[art], "MLRS" if art == "mlrs" else art + ("s" if kinds[art] > 1 else "")])
+	_describe("army", "%d selected" % units.size(), ", ".join(words), 1.0)
+
+
+func _describe(art: String, title: String, line: String, health: float) -> void:
+	_face.texture = Ui.icon(art)
+	_title.text = title
+	_forge_line.text = line
+	_life.value = health
+	_life.modulate = Ui.GOOD if health > 0.5 else Ui.ACCENT if health > 0.25 else Ui.BAD
+
+
+func _art(unit: Node3D) -> String:
+	return "mlrs" if unit is Mlrs else "humvee" if unit is Humvee else "worker" if unit is Worker else "soldier"
+
+
+# One picture for each unit, with its health. A click keeps only that one, and Shift takes it out. A squad is one picture.
+func _show_faces(units: Array) -> void:
+	var shown: Array = []
+	for unit: Node3D in units:
+		if not shown.any(func(other: Node3D) -> bool: return _orders.mates(other).has(unit)):
+			shown.append(unit)
+	if units.size() > 1 and shown != _faced:
+		_faced = shown.duplicate()
+		_empty(_faces)
+		for unit: Node3D in shown.slice(0, PORTRAITS):
+			var face := _chip(_faces, "", func() -> void:
+				if is_instance_valid(unit):
+					_orders._select(unit, Input.is_key_pressed(KEY_SHIFT) or _orders.adding), "Click: only this one. Shift: take it out.")
+			face.icon = Ui.icon("squad" if _orders.mates(unit).size() > 1 else _art(unit))
+			face.expand_icon = true
+			face.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			face.custom_minimum_size = Vector2(38, 32)
+			var number := Ui.label(face, "", Ui.INK, 13)
+			number.name = "Count"
+			number.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			number.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			number.offset_right = -3
+			number.add_theme_color_override("font_outline_color", Color.BLACK)
+			number.add_theme_constant_override("outline_size", 5)
+			var bar := _thin_bar(_faces)
+			bar.reparent(face)
+			bar.name = "Life"
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			bar.offset_top = -4
+		if shown.size() > PORTRAITS:
+			Ui.label(_faces, "+%d" % (shown.size() - PORTRAITS), Ui.MUTED)
+	for i in mini(_faced.size(), PORTRAITS):
+		var unit: Variant = _faced[i]
+		if units.size() < 2 or not is_instance_valid(unit) or i >= _faces.get_child_count():
+			continue
+		var health := 0.0
+		var most := 0.0
+		var count := _orders.mates(unit).size()
+		(_faces.get_child(i).get_node("Count") as Label).text = str(count) if count > 1 else ""
+		for mate: Node3D in _orders.mates(unit):
+			health += mate.hp
+			most += Rules.MLRS_HP if mate is Mlrs else Rules.HUMVEE_HP if mate is Humvee else Rules.SOLDIER_HP
+		var bar := _faces.get_child(i).get_node("Life") as ProgressBar
+		bar.value = health / maxf(most, 1.0)
+		bar.modulate = Ui.GOOD if bar.value > 0.5 else Ui.ACCENT if bar.value > 0.25 else Ui.BAD
+
+
 func _refresh_forge(me: Commander, director: MatchDirector) -> void:
 	var queue := str(director.forge_queue.get(me.slot, ""))
 	var left: float = director.gen_left.get(me.slot, 0.0)
@@ -367,8 +655,6 @@ func _refresh_forge(me: Commander, director: MatchDirector) -> void:
 	elif left > 0.0:
 		_write(_forge_line, "%s in %ds" % [KINDS[queue[0]], ceili(left)], Ui.INK)
 		_forge_bar.value = 1.0 - left / (Rules.GEN_SOLID if director.solid_only.get(me.slot, false) else Rules.GEN_BOTH)
-	for kind: String in _train:
-		(_train[kind] as Button).disabled = queue.length() >= Rules.FORGE_MAX
 	if queue == _queued:
 		return
 	_queued = queue
@@ -376,8 +662,10 @@ func _refresh_forge(me: Commander, director: MatchDirector) -> void:
 	if queue == "":
 		Ui.label(_queue, "Queue is empty", Ui.MUTED, Ui.SMALL)
 	for i in queue.length():
-		var chip := _chip(_queue, queue[i], func() -> void: Simulated.send_command(Ui.me().cancel_unit, [i]), "Cancel this %s" % KINDS[queue[i]].to_lower())
-		chip.custom_minimum_size.x = 24
+		var chip := _chip(_queue, "", func() -> void: Simulated.send_command(Ui.me().cancel_unit, [i]), "Cancel this %s" % KINDS[queue[i]].to_lower())
+		chip.custom_minimum_size.x = 30
+		chip.icon = Ui.icon(PICTURES[queue[i]])
+		chip.add_theme_constant_override("icon_max_width", 18)
 
 
 func _chip(row: Control, text: String, pressed: Callable, tip: String) -> Button:
@@ -400,24 +688,21 @@ func _empty(row: Container) -> void:
 		child.queue_free()
 
 
-# Each plan shows its key and cost, then how far the workers are, then that it stands.
-func _refresh_build(me: Commander) -> void:
+# The buttons for what is selected. Each shows its key, what it costs in red when that is too much, and how far it is.
+func _refresh_cards(me: Commander, director: MatchDirector) -> void:
+	var pages := _pages()
+	var metal: int = director.metal_bank.get(me.slot, 0)
 	var states := {}
-	for kind: String in PLANS:
-		states[kind] = "%d metal" % PLAN_COSTS[kind]
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		if bridge.slot == me.slot:
-			states["B"] = "Built" if bridge.built() else "%d/%d metal" % [bridge.metal, Rules.BRIDGE_COST]
+			states["bridge"] = "Built" if bridge.built() else "%d/%d" % [bridge.metal, Rules.BRIDGE_COST]
 	for pipe: Pipe in Simulated.find_all(Pipe):
 		if pipe.slot == me.slot:
-			states["P"] = (("%d L/s" % roundi(Rules.PIPE_LITERS / Rules.PIPE_FLOW) if pipe.oil >= pipe.holds() else "Filling") if pipe.flowing() else "Leaks") if pipe.built() else "%d/%d metal" % [pipe.metal, Rules.PIPE_COST]
-	var mlrs_up := false
+			states["pipe"] = (("%d L/s" % roundi(Rules.PIPE_LITERS / Rules.PIPE_FLOW) if pipe.oil >= pipe.holds() else "Filling") if pipe.flowing() else "Leaks") if pipe.built() else "%d/%d" % [pipe.metal, Rules.PIPE_COST]
+	var mlrs_up := director.built_mlrs(me.slot)
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		if mlrs.slot == me.slot:
-			mlrs_up = mlrs.built()
-			states["M"] = "%d/%d metal" % [mlrs.metal, Rules.MLRS_COST]
-			if mlrs_up:
-				states["M"] = Ui.mlrs_status(mlrs)
+			states["mlrs"] = "Aim" if mlrs.built() else "%d/%d" % [mlrs.metal, Rules.MLRS_COST]
 	var digging := 0
 	var dug := 0
 	for trench: Trench in Simulated.find_all(Trench):
@@ -425,44 +710,34 @@ func _refresh_build(me: Commander) -> void:
 			digging += trench.metal
 			dug += Rules.TRENCH_COST
 	if dug > 0:
-		states["T"] = "%d/%d metal" % [digging, dug]
-	for kind: String in _build:
-		var button := _build[kind] as Button
-		(button.get_node("Sub") as Label).text = ("" if kind == "M" and mlrs_up else _key(kind)) + states[kind]
-		button.toggle_mode = true
-		button.set_pressed_no_signal(_orders.placing == kind or (kind == "M" and _orders.placing == "aim"))
-	(_build["M"] as Button).text = "Aim MLRS" if mlrs_up else "MLRS"
+		states["trench"] = "%d/%d" % [digging, dug]
+	if mlrs_up != null:
+		states["deploy"] = _deploy_word(mlrs_up)
+	if _orders.one_squad():
+		states["squad"] = "Split"
+	var names: Array = pages.map(func(page: String) -> String: return PAGES[page])
+	_path.text = "Commands" + ("" if pages == ["none"] else " › " + " + ".join(names)) + (" › Place: " + _placing() if _orders.placing != "" else "")
+	var full := str(director.forge_queue.get(me.slot, "")).length() >= Rules.FORGE_MAX
+	for name: String in CARDS:
+		var card := _cards[name] as Button
+		card.visible = _shows(name, pages)
+		if not card.visible:
+			continue
+		(card.get_node("Key") as Label).text = "" if _touching() else "Esc" if name == "back" else CARDS[name][0]
+		(card.get_node("Sub") as Label).text = states.get(name, CARDS[name][2])
+		var cost: int = director.unit_cost(UNIT_OF[name]) if UNIT_OF.has(name) else PLAN_COSTS[PLAN_OF[name]] if PLAN_OF.has(name) and not states.has(name) else 0
+		_write(card.get_node("Cost"), str(cost) if cost > 0 else "", Ui.INK if metal >= cost else Ui.BAD)
+		card.disabled = UNIT_OF.has(name) and full or name == "squad" and _orders.selected.size() < 2 or name == "idle" and not (_stock["idle"] as Button).visible
+		card.toggle_mode = true
+		card.set_pressed_no_signal(name == "add" and _orders.adding or name == "fuse" and mlrs_up != null and mlrs_up.high or _orders.placing != "" and (_orders.placing == PLAN_OF.get(name, name) or name == "mlrs" and _orders.placing == "aim"))
+	(_cards["squad"] as Button).icon = Ui.icon("split" if states.has("squad") else "squad")
 
 
-func _refresh_strip() -> void:
-	var units := _orders.selected
-	var soldiers := units.filter(func(unit: Node3D) -> bool: return unit is Soldier).size()
-	var launchers := units.filter(func(unit: Node3D) -> bool: return unit is Mlrs)
-	var workers := _orders.workers()
-	var rides := units.size() - soldiers - workers.size() - launchers.size()
-	var words: PackedStringArray = []
-	if soldiers > 0:
-		words.append("1 soldier" if soldiers == 1 else "%d soldiers" % soldiers)
-	if not workers.is_empty():
-		words.append(_task_word(workers[0]) if workers.size() == 1 else "%d workers" % workers.size())
-	if rides > 0:
-		words.append("1 humvee" if rides == 1 else "%d humvees" % rides)
-	if not launchers.is_empty():
-		words.append("MLRS: " + Ui.mlrs_status(launchers[0]))
-		(_picks["deploy"] as Button).text = _deploy_word(launchers[0]) + _hint("U")
-	for name: String in ["deploy", "one", "all"]:
-		_picks[name].visible = not launchers.is_empty()
-	_picked.text = ", ".join(words)
-	_picked.visible = not units.is_empty()
-	for name: String in ["possess", "hold", "clear"]:
-		_picks[name].visible = not units.is_empty()
-	_picks["operate"].visible = not workers.is_empty()
-	_picks["possess"].visible = units.size() > workers.size()
-	_picks["out"].visible = rides > 0 or not launchers.is_empty()
-	_idle.visible = units.is_empty()
-	for name: String in ["rally", "ping"]:
-		_picks[name].toggle_mode = true
-		_picks[name].set_pressed_no_signal(_orders.placing == name)
+func _placing() -> String:
+	return PLANS.get(_orders.placing, _orders.placing.capitalize())
+
+
+func _refresh_groups() -> void:
 	var tabs := ""
 	for number in range(1, 10):
 		var count: int = _orders.groups.get(number, []).filter(func(unit: Variant) -> bool: return is_instance_valid(unit) and unit.hp > 0).size()
@@ -476,14 +751,24 @@ func _refresh_strip() -> void:
 		_chip(_groups, tab, _orders.recall.bind(int(tab.get_slice(":", 0))), "Group %s" % tab.get_slice(":", 0))
 
 
+func _duty_word(soldier: Soldier) -> String:
+	if soldier.operates():
+		return "At the forge"
+	if soldier.board_for != null:
+		return "Getting in"
+	return {Soldier.Duty.MOVE: "Walking", Soldier.Duty.ATTACK: "Attacking", Soldier.Duty.FOLLOW: "Following", Soldier.Duty.FETCH: "Fetching rounds"}.get(soldier.duty, "Holding")
+
+
 func _task_word(worker: Worker) -> String:
 	if worker.task == "O":
-		return "Worker, mining"
+		return "Mining"
 	if worker.task == "F":
-		return "Forge operator"
+		return "Operates the forge"
+	if worker.task == "S":
+		return "Boils a pond" if worker.job == Worker.Job.BOIL else "Brings oil to a pond" if worker.carry_oil > 0 else "Waits for oil" if worker.oil_left() < Rules.CAN else "Fetches oil"
 	if worker.task != "":
-		return "Worker, building: %s" % PLANS[worker.task]
-	return "Worker, idle" if worker.idle() else "Worker, walking"
+		return "Building: %s" % PLANS[worker.task]
+	return "Idle" if worker.idle() else "Walking"
 
 
 func _deploy_word(mlrs: Mlrs) -> String:
@@ -543,15 +828,21 @@ func _table_help() -> String:
 			return "%s where new soldiers should go.%s" % [pick, cancel]
 		"ping":
 			return "%s a spot to mark it for both players." % pick
+	if _orders.adding:
+		return "Add: tap more units to select them too, or ground for the next order"
+	if _orders.selected.is_empty() and _orders.building != null and _orders.building == _orders.forge():
+		return "%s where new soldiers should go." % ("Tap Rally, then" if _touching() else "Right-click")
 	if not _orders.workers().is_empty() and _orders.workers().size() == _orders.selected.size():
-		return "%s metal to mine it, a plan to build it, or the forge to run it." % ("Tap" if _touching() else "Right-click")
-	if _orders.selected.is_empty() and _picks["idle"].visible:
+		return "%s metal to mine it, a plan to build it, a pond to boil it into cloud, or the forge to run it.%s" % (["Tap", ""] if _touching() else ["Right-click", " Shift adds it after the last."])
+	if _orders.selected.is_empty() and (_stock["idle"] as Button).visible:
 		return "Your worker is idle. %s it, then %s metal or a plan." % ([pick, "tap"] if _touching() else [pick, "right-click"])
 	if _touching():
-		return "Tap a soldier to select it" if _orders.selected.is_empty() else "Tap ground to move, or an enemy to attack"
+		return "Tap a soldier to select it" if _orders.selected.is_empty() else "Tap ground to move, an enemy to attack, or a humvee to get in"
 	if _orders.selected.is_empty():
-		return "Click a soldier or drag a box to select. Wheel or hold F zooms, WASD looks around."
-	return "Right-click to move or attack. E steps into the soldier."
+		return "Click a soldier or drag a box to select. Wheel or hold F zooms, arrows look around."
+	if _orders.selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
+		return "Right-click ground to drive, metal to haul it with the workers aboard, or an MLRS to bring it arms. Shift adds the order after the last."
+	return "Right-click to move or attack, Shift adds the order after the last. E steps into the soldier."
 
 
 # Only what would work right now.
@@ -618,6 +909,7 @@ func _refresh_body(me: Commander) -> void:
 	elif body.ride != null:
 		words.append("Humvee %d/%d" % [body.ride.hp, Rules.HUMVEE_HP])
 		words.append("Arms %d/%d" % [body.ride.arms, Rules.HUMVEE_ARMS])
+		words.append("Metal %d/%d" % [body.ride.hauled(), Rules.HUMVEE_CARGO])
 	if body.ride != null:
 		words.append("Fuel %d%%" % ceili(100.0 * body.ride.tank / Rules.TANK))
 	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 else Ui.INK)

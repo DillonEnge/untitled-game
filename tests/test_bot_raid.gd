@@ -27,7 +27,10 @@ func _run() -> void:
 	await _ticks(10)
 	_check(bot.mode == Commander.Mode.TABLE and mine.duty == Soldier.Duty.HOLD, "steering does nothing from the table, or for a player")
 
-	await _until(func() -> bool: return bot.mode == Commander.Mode.POSSESSED, 120.0)
+	# It calls a raid off while clouds hide its soldiers.
+	for i in 24:
+		Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+		await _until(func() -> bool: return bot.mode == Commander.Mode.POSSESSED, 5.0)
 	var body := bot.possessed
 	_check(body != null and body.team_slot == bot.slot, "it steps into one of its own soldiers")
 	if body == null:
@@ -41,8 +44,8 @@ func _run() -> void:
 	var glass := BotArmy.heart(me.slot)
 	# Whole glass takes more than one raid.
 	Simulated.send_command(director.debug_hurt_heart, [glass, Rules.GLASS_HP - 24])
-	# A cloud that drifts by would cut the bot off.
-	for i in 24:
+	# A cloud that drifts by would cut the bot off. If the first raid falls, the next one has to walk there as well.
+	for i in 40:
 		Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 		await _until(func() -> bool: return glass.glass_hp <= 0, 5.0)
 	_check(glass.glass_hp <= 0, "the raid breaks the glass")

@@ -20,6 +20,14 @@ var selected: Array = []
 var groups := {}
 # The unit under the pointer.
 var hovered: Node3D
+# The own machine, dome or heart that was clicked, while no unit is selected.
+# Until when a key pressed at the table is meant for the soldier the player is stepping into.
+var stepping := 0
+var building: Node3D
+# What Shift does, for a finger: taps add units to the selection, and orders come after the last one.
+var adding := false
+# How far around the humvee a group was sent to it looks for others with free seats.
+const OVERFLOW := 40.0
 # "" while selecting. Else a plan kind (B P M T), or "aim", "rally" or "ping": the next click on the table places it.
 var placing := "":
 	set(what):
@@ -70,6 +78,10 @@ func _process(delta: float) -> void:
 		flash.left -= delta
 	flashes = flashes.filter(func(flash: Dictionary) -> bool: return flash.left > 0.0)
 	_prune()
+	if selected.is_empty():
+		adding = false
+	if not selected.is_empty() or not is_instance_valid(building):
+		building = null
 	if not at_table():
 		placing = ""
 		box_from = Vector2.INF
@@ -95,7 +107,9 @@ func _now(unit: Variant) -> Variant:
 		return null
 	if unit is Soldier and unit.ride != null:
 		return unit.ride
-	if unit is Humvee and unit.driver == null:
+	if unit is Worker and unit.ride != null:
+		return unit.ride
+	if unit is Humvee and unit.people() == 0:
 		return null
 	return unit
 
@@ -112,7 +126,10 @@ func _input(event: InputEvent) -> void:
 		if box_from.distance_to(to) > DRAG:
 			_select_box(Rect2(box_from, Vector2.ZERO).expand(to), button.shift_pressed)
 		else:
-			_select(pick(to), button.shift_pressed)
+			var unit := pick(to)
+			_select(unit, button.shift_pressed)
+			if selected.is_empty():
+				building = building_at(to)
 		box_from = Vector2.INF
 
 
@@ -135,7 +152,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if placing != "":
 			placing = ""
 		else:
-			order(button.position)
+			order(button.position, button.shift_pressed)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -148,6 +165,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif code == KEY_V:
 		ping(_rig.pointer())
 	if not at_table():
+		return
+	# The buttons on screen come first. Their keys lie as they do, see Hud.CARDS.
+	if not key.ctrl_pressed and get_node("../Hud").call("press", code, key.shift_pressed):
 		return
 	if BUILDS.has(code):
 		build(BUILDS[code])
@@ -163,16 +183,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			possess(pick(get_viewport().get_mouse_position()))
 		KEY_Q:
 			select_all()
-		KEY_I:
+		KEY_I, KEY_PERIOD:
 			idle_worker()
 		KEY_H:
-			hold()
+			chained(key.shift_pressed, hold)
 		KEY_O:
-			operate()
+			chained(key.shift_pressed, operate)
 		KEY_G:
-			get_out()
+			chained(key.shift_pressed, get_out)
 		KEY_U:
-			deploy()
+			chained(key.shift_pressed, deploy)
 		KEY_Y:
 			fire(key.shift_pressed)
 		KEY_R:
@@ -188,12 +208,13 @@ func tap(at: Vector2) -> void:
 	var unit := pick(at, PICK_TOUCH)
 	if placing != "":
 		place(at)
-	elif _commands(unit):
-		_select(unit, false)
+	# An own unit that the selected ones can do something with, like a humvee to get in, is an order.
+	elif _commands(unit) and verb(unit) == "":
+		_select(unit, adding)
 	elif selected.is_empty():
-		return
+		building = building_at(at)
 	else:
-		order(at)
+		order(at, adding)
 
 
 # Esc undoes one step. False when there was nothing to undo.
@@ -202,6 +223,8 @@ func back() -> bool:
 		placing = ""
 	elif not selected.is_empty():
 		selected = []
+	elif building != null:
+		building = null
 	else:
 		return false
 	return true
@@ -215,7 +238,7 @@ func _commands(unit: Node3D) -> bool:
 		return (unit as Soldier).team_slot == me.slot
 	if unit is Worker:
 		return (unit as Worker).team_slot == me.slot
-	return unit is Humvee and (unit as Humvee).slot == me.slot and (unit as Humvee).driver != null
+	return unit is Humvee and (unit as Humvee).slot == me.slot and (unit as Humvee).people() > 0
 
 
 # Nobody can pick out a unit that thick cloud or fog hides from the seat. One picked before that stays picked.
@@ -225,32 +248,110 @@ func _seen(unit: Node3D) -> bool:
 
 func _own() -> Array:
 	var all: Array = Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.hp > 0 and s.ride == null and _commands(s))
-	all += Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w))
+	all += Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and w.ride == null and _commands(w))
 	all += Simulated.find_all(Humvee).filter(func(h: Humvee) -> bool: return _commands(h))
 	return all.filter(_seen)
 
 
+# A soldier comes and goes with its whole squad.
 func _select(unit: Node3D, add: bool) -> void:
 	if not _commands(unit):
 		if not add:
 			selected = []
 	elif not add:
-		selected = [unit]
+		selected = mates(unit)
 	elif selected.has(unit):
-		selected.erase(unit)
+		var gone := mates(unit)
+		selected = selected.filter(func(other: Node3D) -> bool: return not gone.has(other))
 	else:
-		selected.append(unit)
+		for mate: Node3D in mates(unit):
+			if not selected.has(mate):
+				selected.append(mate)
+
+
+# The squad of this unit, or only itself.
+func mates(unit: Node3D) -> Array:
+	if not unit is Soldier or (unit as Soldier).squad == 0:
+		return [unit]
+	return Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.hp > 0 and s.ride == null and s.squad == (unit as Soldier).squad and s.team_slot == (unit as Soldier).team_slot)
+
+
+# Where the one icon of its squad is, or where it is itself.
+func middle(unit: Node3D) -> Vector3:
+	var all := mates(unit)
+	var sum := Vector3.ZERO
+	for mate: Node3D in all:
+		sum += mate.global_position
+	return sum / all.size() if all.size() > 1 else unit.global_position
+
+
+# Makes the selected soldiers one squad, or breaks up the one that is selected.
+func squad() -> void:
+	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
+	if soldiers.is_empty():
+		_refuse("Select soldiers first")
+		return
+	adding = false
+	var number := 0
+	if not one_squad():
+		if soldiers.size() < 2:
+			_refuse("A squad takes two or more")
+			return
+		for soldier: Soldier in Simulated.find_all(Soldier):
+			number = maxi(number, soldier.squad)
+		number = number % 999 + 1
+	for soldier: Soldier in soldiers:
+		Simulated.send_command(Ui.me().send_squad, [soldier, number])
+
+
+# Whether the selected soldiers are one squad already.
+func one_squad() -> bool:
+	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
+	return not soldiers.is_empty() and soldiers[0].squad != 0 and soldiers.all(func(s: Soldier) -> bool: return s.squad == soldiers[0].squad)
+
+
+func forge() -> Machine:
+	for machine: Machine in Simulated.find_all(Machine):
+		if machine.slot == Ui.me().slot and machine.kind == 0:
+			return machine
+	return null
+
+
+func select_forge() -> void:
+	selected = []
+	building = forge()
+
+
+# The own building under this spot on screen.
+func building_at(at: Vector2) -> Node3D:
+	var cam := get_viewport().get_camera_3d()
+	var best: Node3D = null
+	var near := 1000.0
+	for kind: Script in [Machine, Dome, Heart]:
+		for one: Node3D in Simulated.find_all(kind):
+			if one.slot != Ui.me().slot:
+				continue
+			var half := Rules.HEART_HALF.y if one is Heart else 4.0
+			var middle := one.global_position + Vector3(0.0, half, 0.0)
+			var on_screen := cam.unproject_position(middle)
+			var wide := cam.unproject_position(middle + cam.global_basis.x * (Rules.HEART_HALF.x if one is Heart else 5.0)).distance_to(on_screen)
+			var d := on_screen.distance_to(at)
+			if d < maxf(wide, 14.0) and d < near:
+				near = d
+				best = one
+	return best
 
 
 func _select_box(box: Rect2, add: bool) -> void:
 	if not add:
 		selected = []
-	var inside := _own().filter(func(unit: Node3D) -> bool: return box.has_point(_on_screen(unit)))
+	var inside := _own().filter(func(unit: Node3D) -> bool: return box.has_point(_on_screen(unit)) or box.has_point(get_viewport().get_camera_3d().unproject_position(middle(unit))))
 	# A box around fighters leaves the workers among them to their tasks.
 	var fighters := inside.filter(func(unit: Node3D) -> bool: return not unit is Worker)
 	for unit: Node3D in inside if fighters.is_empty() else fighters:
-		if not selected.has(unit):
-			selected.append(unit)
+		for mate: Node3D in mates(unit):
+			if not selected.has(mate):
+				selected.append(mate)
 
 
 # Every unit of the same kind in view.
@@ -310,11 +411,11 @@ func pick(at: Vector2, reach := PICK) -> Node3D:
 	var best: Node3D = null
 	for kind: Script in [Soldier, Worker, Humvee]:
 		for unit: Node3D in Simulated.find_all(kind):
-			if not unit.visible or (unit is Soldier and (unit as Soldier).ride != null) or unit.hp <= 0:
+			if not unit.visible or (unit is Soldier and (unit as Soldier).ride != null) or (unit is Worker and (unit as Worker).ride != null) or unit.hp <= 0:
 				continue
 			if unit is Mlrs and not (unit as Mlrs).built():
 				continue
-			var d := _on_screen(unit).distance_to(at)
+			var d := minf(_on_screen(unit).distance_to(at), get_viewport().get_camera_3d().unproject_position(middle(unit)).distance_to(at) if _commands(unit) else INF)
 			# An enemy in cloud or fog is not shown at all.
 			if d < reach and (not _commands(unit) or _seen(unit)):
 				reach = d
@@ -376,31 +477,59 @@ func verb(target: Node3D) -> String:
 	var walkers := selected.any(func(unit: Node3D) -> bool: return unit is Soldier)
 	if walkers and ((target is Soldier and (target as Soldier).team_slot != me.slot) or (target is Worker and (target as Worker).team_slot != me.slot)):
 		return "Attack"
-	if walkers and target is Humvee and (target as Humvee).slot == me.slot and (target as Humvee).boardable():
+	if target is Humvee and (target as Humvee).slot == me.slot and (target as Humvee).boardable() and (walkers or not target is Mlrs and not workers().is_empty()):
 		return "Get in"
+	if target is Mlrs and (target as Mlrs).slot == me.slot and selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
+		return "Supply"
 	return ""
 
 
-func order(at: Vector2) -> void:
+# Whatever this sends is added to what the units have to do, if later is true.
+func chained(later: bool, what: Callable) -> void:
+	if later:
+		Simulated.send_command(Ui.me().send_chain, [true])
+	what.call()
+	if later:
+		Simulated.send_command(Ui.me().send_chain, [false])
+
+
+func order(at: Vector2, later := false) -> void:
+	chained(later, _order.bind(at))
+
+
+func _order(at: Vector2) -> void:
 	if selected.is_empty():
+		if building != null and building == forge():
+			var spot: Vector3 = _rig.ground(at)
+			Simulated.send_command(Ui.me().order_rally, [spot])
+			_flash(spot, Ui.GOOD)
+			return
 		_refuse("Select units first")
 		return
 	var target := pick(at)
 	var what := verb(target)
 	var ground: Vector3 = _rig.ground(at)
-	if what == "":
+	if what == "" or what == "Supply":
 		var hands := workers()
 		var work := site(at)
 		if work is Machine:
 			operate()
 			return
+		if work == null and not hands.is_empty() and _pond(ground) != Vector3.INF:
+			_boil(hands, _pond(ground))
+			return
 		if hands.is_empty() or work == null:
+			if work_verb(work) == "Haul":
+				# A tap beside the metal means the metal.
+				ground = work.position
+				if not Simulated.find_all(Worker).any(func(w: Worker) -> bool: return w.team_slot == Ui.me().slot and (w.task == "O" or selected.has(w.ride) or selected.has(w.board_for))):
+					_refuse("Workers have to load it: let some ride along, or send them to the metal")
 			_move(selected, ground)
 			return
 		_assign(hands, work, ground)
 		var others := selected.filter(func(unit: Node3D) -> bool: return not unit is Worker)
 		if not others.is_empty():
-			_move(others, ground)
+			_move(others, work.position if work is Deposit or work is Pickup else ground)
 		return
 	var me := Ui.me()
 	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
@@ -409,9 +538,33 @@ func order(at: Vector2) -> void:
 		for soldier: Soldier in soldiers:
 			Simulated.send_command(me.send_attack if target is Soldier else me.send_attack_worker, [soldier, target])
 		return
-	# One seat: the nearest goes and the others stay as they are.
-	soldiers.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(target.position) < b.flat(target.position))
-	Simulated.send_command(me.send_board, [soldiers[0], target])
+	_board(target)
+
+
+# Fills the seats of this one with the nearest, a soldier for the wheel first. Those left over go to the next humvees around it.
+func _board(target: Humvee) -> void:
+	var me := Ui.me()
+	var rides: Array = [target]
+	if not target is Mlrs:
+		var others: Array = Simulated.find_all(Humvee).filter(func(h: Humvee) -> bool: return h != target and not h is Mlrs and h.slot == me.slot and h.belt <= 0.0 and h.flat(target.position) <= OVERFLOW)
+		others.sort_custom(func(a: Humvee, b: Humvee) -> bool: return a.flat(target.position) < b.flat(target.position))
+		rides += others
+	var left: Array = selected.filter(func(unit: Node3D) -> bool: return unit is Soldier or unit is Worker and not target is Mlrs)
+	left.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.flat(target.position) < b.flat(target.position))
+	for ride: Humvee in rides:
+		var free := ride.seats() - ride.people() - ride.coming()
+		if ride.driver == null and ride.coming() == 0:
+			var first := left.find_custom(func(unit: Node3D) -> bool: return unit is Soldier)
+			if first > 0:
+				left.push_front(left.pop_at(first))
+			elif first < 0 and ride == target:
+				_refuse("Only a soldier can drive it")
+		while free > 0 and not left.is_empty():
+			var one: Node3D = left.pop_front()
+			Simulated.send_command(me.send_board if one is Soldier else me.send_board_worker, [one, ride])
+			free -= 1
+	if not left.is_empty():
+		_refuse("No seat for %d" % left.size())
 
 
 func workers() -> Array:
@@ -419,9 +572,40 @@ func workers() -> Array:
 
 
 # What a right click puts the selected workers to there. "" where there is no work.
+# The middle of the pond at this spot, or INF.
+func _pond(at: Vector3) -> Vector3:
+	if Air.pond_at(at) > 1.0:
+		return Vector3.INF
+	var near := Air.pond_near(at)
+	var spot := Air.pond_spots()[near / 2]
+	return Vector3(spot.x if near % 2 == 0 else -spot.x, 0.0, spot.z)
+
+
+func _boil(hands: Array, pond: Vector3) -> void:
+	if int(_director().oil_bank.get(Ui.me().slot, 0)) < Rules.CAN and hands.all(func(hand: Worker) -> bool: return hand.carry_oil == 0):
+		_refuse("Boiling a pond burns oil, and the base has none")
+		return
+	for hand: Worker in hands:
+		Simulated.send_command(Ui.me().send_boil, [hand, pond])
+	_flash(pond, Ui.GOOD)
+
+
+# Has the rockets of the launcher go off in the clouds, or on the ground again.
+func fuse() -> void:
+	var mlrs := _director().built_mlrs(Ui.me().slot)
+	if mlrs != null and mlrs.driver != null:
+		Simulated.send_command(Ui.me().send_fuse, [mlrs, not mlrs.high])
+	else:
+		_refuse("The MLRS has no crew")
+
+
 func work_verb(work: Node3D) -> String:
+	if work == null and not workers().is_empty() and _pond(_rig.pointer()) != Vector3.INF:
+		return "Boil"
 	if work is Machine and selected.any(func(unit: Node3D) -> bool: return unit is Worker or unit is Soldier):
 		return "Operate"
+	if (work is Deposit or work is Pickup) and workers().is_empty() and selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
+		return "Haul"
 	if work == null or workers().is_empty():
 		return ""
 	if work is Pipe and (work as Pipe).built():
@@ -517,6 +701,10 @@ func possess(unit: Node3D = null) -> void:
 	if unit == null:
 		_refuse("Point at a soldier")
 		return
+	if unit is Humvee and (unit as Humvee).driver == null:
+		_refuse("Nobody drives it")
+		return
+	stepping = Time.get_ticks_msec() + 600
 	Simulated.send_command(Ui.me().take_unit, [(unit as Humvee).driver if unit is Humvee else unit])
 
 
@@ -557,9 +745,17 @@ func place(at: Vector2) -> void:
 			ping(spot)
 		_:
 			Simulated.send_command(me.order_plan, [placing, spot])
+			_build_it()
 	if placing != "ping":
 		_flash(spot, Ui.GOOD)
 	placing = ""
+
+
+# The workers that are selected go and build what is planned. Without any the plan waits, and nobody leaves what they do.
+func _build_it() -> void:
+	for hand: Worker in workers():
+		if hand.task != placing or placing != "T":
+			Simulated.send_command(Ui.me().send_build, [hand, placing])
 
 
 # The first click starts a line. Each one after it plans trenches up to there, and goes on from the end of them.
@@ -578,6 +774,7 @@ func _place_trench(at: Vector3) -> void:
 		_refuse(trench_why)
 		return
 	Simulated.send_command(me.order_trench, [trench_from, at])
+	_build_it()
 	trench_from = spots[-1] + Vector3(facing.x, 0.0, facing.y) * Rules.TRENCH_STEP * 0.5
 	_flash(trench_from, Ui.GOOD)
 

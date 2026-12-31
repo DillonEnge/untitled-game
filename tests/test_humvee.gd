@@ -8,11 +8,9 @@ func _run() -> void:
 		return
 	await _dismiss_workers()
 	var hud := current_scene.get_node("Hud")
-	var humvee_button: Button = null
-	for node in hud.find_children("*", "Button", true, false):
-		if (node as Button).text == "Humvee":
-			humvee_button = node
-	_check(humvee_button != null, "the table shows a Humvee order")
+	await _press(KEY_A)
+	var humvee_button := hud._cards["humvee"] as Button
+	_check(humvee_button.is_visible_in_tree(), "the table shows a Humvee order")
 	humvee_button.pressed.emit()
 	await _ticks(4)
 	_check(str(director.forge_queue.get(me.slot, "")) == "H", "the Humvee button queues a humvee")

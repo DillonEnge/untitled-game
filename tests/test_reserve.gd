@@ -13,6 +13,8 @@ func _run() -> void:
 	# Behind the base, far from every deposit.
 	var at := Vector3((Rules.BASE_X + 45.0) * side, 0.0, 50.0)
 	Simulated.send_command(director.debug_clear_trees, [at, 40.0])
+	# They stand until the end of the tick.
+	await _ticks(4)
 	Simulated.send_command(me.order_trench, [at, at + Vector3(0.0, 0.0, 8.0)])
 	await _ticks(6)
 	_check(Simulated.find_all(Trench).size() >= 1, "a trench is planned behind the base")

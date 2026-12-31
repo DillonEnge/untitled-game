@@ -25,7 +25,7 @@ func _run() -> void:
 	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Metal")), "deposits show their metal")
 	_check(marks.shown.any(func(text: String) -> bool: return text.begins_with("Soldier") and "holding" in text), "a soldier that holds says so")
 	# Thin cloud dims a mark, thick cloud takes it away.
-	var ore := func() -> Array: return marks._items.filter(func(item: Dictionary) -> bool: return item.shape == "ore").map(func(item: Dictionary) -> float: return item.clear)
+	var ore := func() -> Array: return marks._items.filter(func(item: Dictionary) -> bool: return item.shape == "metal").map(func(item: Dictionary) -> float: return item.clear)
 	var clouds := func(much: float) -> void:
 		for i in 12:
 			Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, much, 0.0])
@@ -55,7 +55,7 @@ func _run() -> void:
 	for start: String in ["Heart", "Forge", "Still", "Dome", "Soldier"]:
 		_check(marks.shown.any(func(text: String) -> bool: return text.begins_with(start)), "%s is named up close" % start)
 	var hud := current_scene.get_node("Hud")
-	_check(str(hud._help.text) != "" and str(hud._bank.text).begins_with("Metal"), "help and the bank are on screen")
+	_check(str(hud._help.text) != "" and (hud._stock["metal"] as Label).text.is_valid_int(), "help and the bank are on screen")
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(844, 390)]:
 		root.size = size
 		for i in 4:

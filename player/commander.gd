@@ -18,6 +18,8 @@ class Spoken:
 	var drop: Pickup
 	var trench: Trench
 	var kind := ""
+	# Waits until the unit is done with what it does now.
+	var after := false
 	var at := Vector3.ZERO
 
 	func _init(order: String) -> void:
@@ -28,6 +30,9 @@ var slot := 0
 # Orders spoken and not yet heard, oldest first, and how long one takes. Tests set it to 0.
 var spoken: Array[Spoken] = []
 var hear_sec: float = Rules.HEAR_SEC
+# Orders the units have heard and do one after the other. While chains is true, a new one goes to the end of these.
+var waiting: Array[Spoken] = []
+var chains := false
 # The player whose machine plays this side as a bot, or 0. See bot/bot.gd.
 var bot_of := 0
 # How far the shots of a bot stray at most, in radians.
@@ -92,6 +97,11 @@ func _ready() -> void:
 	Simulated.command(send_dig).with_sender()
 	Simulated.command(send_walk).with_sender()
 	Simulated.command(send_operate).with_sender()
+	Simulated.command(send_boil).with_sender()
+	Simulated.command(send_fuse).with_sender()
+	Simulated.command(send_chain).with_sender()
+	Simulated.command(send_squad).with_sender()
+	Simulated.command(send_board_worker).with_sender()
 	Simulated.command(send_rest).with_sender()
 	Simulated.command(send_board).with_sender()
 	Simulated.command(send_drive).with_sender()
@@ -128,6 +138,7 @@ func _tick(delta: float, input: PlayInput) -> void:
 		order.left -= delta
 	while not spoken.is_empty() and spoken[0].left <= 0.0:
 		carry_out(spoken.pop_front())
+	tick_waiting()
 	if possessed != null and (not is_instance_valid(possessed) or possessed.hp <= 0):
 		lose_body()
 		return
@@ -190,7 +201,7 @@ func change_mode(next: Mode) -> void:
 	if mode == Mode.POSSESSED:
 		if possessed != null and is_instance_valid(possessed):
 			possessed.remove_ownership()
-			if possessed.ride != null and is_instance_valid(possessed.ride):
+			if possessed.ride != null and is_instance_valid(possessed.ride) and possessed.ride.driver == possessed:
 				possessed.ride.remove_ownership()
 		if (carry_metal > 0 or carry_oil > 0) and possessed != null and is_instance_valid(possessed):
 			for director: MatchDirector in Simulated.find_all(MatchDirector):
@@ -208,8 +219,9 @@ func change_mode(next: Mode) -> void:
 				do_squad()
 			else:
 				possessed.give_ownership(owner_id)
-				if possessed.ride != null and is_instance_valid(possessed.ride):
+				if possessed.ride != null and is_instance_valid(possessed.ride) and possessed.ride.driver == possessed:
 					possessed.ride.give_ownership(owner_id)
+				lead_squad()
 			use_held = true
 			squad_held = true
 			deploy_held = true
@@ -323,7 +335,31 @@ func send_attack_worker(sender: int, soldier: Soldier, foe: Worker) -> void:
 		speak(order)
 
 
+# The orders after this one are added to what the units have to do, until it is sent again with false.
+func send_chain(sender: int, on: bool) -> void:
+	if sender == owner_id or bot_of != 0 and sender == bot_of:
+		chains = on
+
+
+# Puts a soldier into a squad, or with 0 out of it.
+func send_squad(sender: int, soldier: Soldier, number: int) -> void:
+	if can_order(sender, soldier) and number >= 0 and number < 1000:
+		soldier.squad = number
+
+
+# The rest of the squad goes with the one the player steps into.
+func lead_squad() -> void:
+	if possessed.squad == 0 or possessed.ride != null:
+		return
+	var count := 0
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier != possessed and soldier.team_slot == slot and soldier.squad == possessed.squad and soldier.hp > 0 and soldier.ride == null and soldier.belt <= 0.0:
+			soldier.follow(possessed, (1.0 if count % 2 == 0 else -1.0) * Rules.SQUAD_GAP * float(count / 2 + 1))
+			count += 1
+
+
 func speak(order: Spoken) -> void:
+	order.after = chains
 	order.left = hear_sec
 	if hear_sec <= 0.0:
 		carry_out(order)
@@ -331,8 +367,87 @@ func speak(order: Spoken) -> void:
 		spoken.append(order)
 
 
-# The unit hears it. Meanwhile it or its target may have died, or the player may have stepped into it.
+# The unit hears it. An order that does not wait takes the place of all that did.
 func carry_out(order: Spoken) -> void:
+	var unit := who(order)
+	if unit != null:
+		if order.after:
+			if waiting.size() < 400:
+				waiting.append(order)
+			return
+		forget(unit)
+	act(order)
+
+
+func who(order: Spoken) -> Node3D:
+	if is_instance_valid(order.worker):
+		return order.worker
+	if is_instance_valid(order.soldier):
+		return order.soldier
+	if is_instance_valid(order.humvee):
+		return order.humvee
+	return null
+
+
+func forget(unit: Node3D) -> void:
+	for i in range(waiting.size() - 1, -1, -1):
+		if who(waiting[i]) == unit:
+			waiting.remove_at(i)
+
+
+# Gives each unit that is done its next order.
+func tick_waiting() -> void:
+	if waiting.is_empty():
+		return
+	var asked: Array[Node3D] = []
+	var next: Array[int] = []
+	for i in range(waiting.size() - 1, -1, -1):
+		if who(waiting[i]) == null:
+			waiting.remove_at(i)
+	for i in waiting.size():
+		var unit := who(waiting[i])
+		if asked.has(unit):
+			continue
+		asked.append(unit)
+		# All are asked before one of them goes, or a squad would break up.
+		if done(unit):
+			next.append(i)
+	for i in range(next.size() - 1, -1, -1):
+		act(waiting.pop_at(next[i]))
+
+
+func done(unit: Node3D) -> bool:
+	if unit is Worker:
+		var worker := unit as Worker
+		# Mining never ends, so it counts as done once a load is home.
+		return worker.belt <= 0.0 and worker.ride == null and (worker.idle() or (worker.task == "O" or worker.task == "S") and worker.loads > 0 and worker.carry_metal == 0)
+	if unit is Humvee:
+		return parked(unit as Humvee)
+	var soldier := unit as Soldier
+	if soldier.squad == 0:
+		return at_ease(soldier)
+	for mate: Soldier in Simulated.find_all(Soldier):
+		if mate.team_slot == slot and mate.squad == soldier.squad and mate.hp > 0 and mate.possessed_by == 0 and mate.ride == null and mate.belt <= 0.0 and not at_ease(mate):
+			return false
+	return at_ease(soldier)
+
+
+func at_ease(soldier: Soldier) -> bool:
+	return soldier.belt <= 0.0 and soldier.ride == null and soldier.possessed_by == 0 and soldier.board_for == null and soldier.duty == Soldier.Duty.HOLD
+
+
+# It waits for those who are on their way to get in, and ends a run of supplies with a load brought.
+func parked(humvee: Humvee) -> bool:
+	if humvee.driver == null or humvee.belt > 0.0 or humvee.duty != Humvee.Duty.HOLD or humvee.coming() > 0 or humvee.driver.possessed_by != 0:
+		return false
+	if humvee is Mlrs:
+		var mlrs := humvee as Mlrs
+		return mlrs.due == 0 and mlrs.state != Mlrs.State.DEPLOYING and mlrs.state != Mlrs.State.PACKING
+	return humvee.serves == null and humvee.haul == Vector3.ZERO or humvee.loads > 0
+
+
+# Meanwhile the unit or its target may have died, or the player may have stepped into it.
+func act(order: Spoken) -> void:
 	if order.what == "aim":
 		for director: MatchDirector in Simulated.find_all(MatchDirector):
 			if director.aim_mlrs(slot, order.at):
@@ -369,9 +484,12 @@ func tell_soldier(order: Spoken, soldier: Soldier) -> void:
 
 
 func tell_worker(order: Spoken, worker: Worker) -> void:
-	if worker.hp <= 0:
+	if worker.hp <= 0 or worker.ride != null:
 		return
 	match order.what:
+		"board":
+			if is_instance_valid(order.humvee) and order.humvee.boardable():
+				worker.order_board(order.humvee)
 		"mine":
 			if is_instance_valid(order.deposit) and order.deposit.remaining > 0:
 				worker.order_mine(order.deposit)
@@ -392,27 +510,37 @@ func tell_worker(order: Spoken, worker: Worker) -> void:
 				worker.order_dig(order.trench)
 		"walk":
 			worker.order_walk(order.at)
+		"boil":
+			worker.order_boil(order.at)
 
 
 func tell_driver(order: Spoken, humvee: Humvee) -> void:
+	if order.what == "leave":
+		humvee.drop()
 	if humvee.driver == null:
 		return
 	match order.what:
 		"deploy":
 			if humvee is Mlrs:
 				(humvee as Mlrs).toggle()
+		"fuse":
+			if humvee is Mlrs:
+				(humvee as Mlrs).high = order.kind == "high"
 		"fire":
 			if humvee is Mlrs:
 				(humvee as Mlrs).fire(order.kind == "all")
-		"leave":
-			humvee.drop()
 		"drive":
 			humvee.order_drive(order.at)
 			humvee.serves = null
+			humvee.haul = Vector3.ZERO
+			humvee.loads = 0
 			# Sent to a launcher, it keeps bringing it arms.
 			if not humvee is Mlrs and humvee.flat(order.at) > 1.0:
 				for director: MatchDirector in Simulated.find_all(MatchDirector):
 					humvee.serves = director.launcher_at(slot, order.at)
+			# Sent to metal, it hauls that home for the workers who mine it.
+			if not humvee is Mlrs and humvee.serves == null and humvee.metal_near(order.at):
+				humvee.haul = order.at
 
 
 # Worker tasks.
@@ -467,6 +595,24 @@ func send_operate(sender: int, worker: Worker) -> void:
 		speak(order)
 
 
+# At is the middle of a pond.
+func send_boil(sender: int, worker: Worker, at: Vector3) -> void:
+	if can_task(sender, worker) and Air.pond_at(at) < 0.1:
+		var order := Spoken.new("boil")
+		order.worker = worker
+		order.at = at
+		speak(order)
+
+
+# Whether its rockets go off in the clouds or on the ground.
+func send_fuse(sender: int, mlrs: Mlrs, high: bool) -> void:
+	if can_drive(sender, mlrs):
+		var order := Spoken.new("fuse")
+		order.humvee = mlrs
+		order.kind = "high" if high else "low"
+		speak(order)
+
+
 func send_rest(sender: int, worker: Worker) -> void:
 	if can_task(sender, worker):
 		var order := Spoken.new("task")
@@ -499,6 +645,14 @@ func send_board(sender: int, soldier: Soldier, humvee: Humvee) -> void:
 		speak(order)
 
 
+func send_board_worker(sender: int, worker: Worker, humvee: Humvee) -> void:
+	if can_task(sender, worker) and humvee != null and humvee.slot == slot and humvee.boardable():
+		var order := Spoken.new("board")
+		order.worker = worker
+		order.humvee = humvee
+		speak(order)
+
+
 func send_drive(sender: int, humvee: Humvee, at: Vector3) -> void:
 	if can_drive(sender, humvee):
 		var order := Spoken.new("drive")
@@ -508,7 +662,7 @@ func send_drive(sender: int, humvee: Humvee, at: Vector3) -> void:
 
 
 func send_leave_ride(sender: int, humvee: Humvee) -> void:
-	if can_drive(sender, humvee):
+	if humvee != null and humvee.slot == slot and humvee.people() > 0 and hears(sender):
 		var order := Spoken.new("leave")
 		order.humvee = humvee
 		speak(order)
@@ -653,7 +807,7 @@ func do_deliver() -> void:
 		carry_metal = 0
 
 
-# The empty humvee of this side that the possessed soldier could get into. The prompts on foot read it too.
+# The humvee of this side with a free seat that the possessed soldier could get into. The prompts on foot read it too.
 func ride_near() -> Humvee:
 	var best: Humvee = null
 	var best_d := Rules.HUMVEE_BOARD + 1.0
@@ -667,12 +821,12 @@ func ride_near() -> Humvee:
 	return best
 
 
-# Gets into an empty humvee of this side, or out of the one being driven.
+# Gets into a humvee of this side with a free seat, or out of the one they are in.
 func do_ride() -> void:
 	if not can_act():
 		return
 	if possessed.ride != null:
-		possessed.ride.drop()
+		possessed.ride.let_out(possessed, Vector3(0.0, 0.0, 2.2))
 		return
 	var best := ride_near()
 	if best != null:
@@ -753,6 +907,7 @@ func take_soldier(soldier: Soldier) -> void:
 				other.leader = soldier
 		soldier.change_duty(Soldier.Duty.HOLD)
 		change_mode(Mode.TABLE)
+	forget(soldier)
 	possessed = soldier
 	soldier.possessed_by = player()
 	soldier.board_for = null
@@ -779,7 +934,7 @@ func hop_target(look: Vector3) -> Soldier:
 	var best: Soldier = null
 	var best_a := Rules.HOP_ANGLE
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		if soldier.team_slot != slot or soldier == possessed:
+		if soldier.team_slot != slot or soldier == possessed or soldier.ride != null and soldier.ride == possessed.ride:
 			continue
 		var a := look.angle_to(soldier.position + Vector3(0.0, 0.6 - Rules.EYE_H, 0.0) - possessed.position)
 		if a < best_a:

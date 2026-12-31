@@ -4,21 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Oil and Iron — match architecture</title>
+  <title>Oil and Iron — architecture</title>
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
   <div class="bar">
     <a class="name" href="/docs/">Oil and Iron</a>
     <nav aria-label="Code pages">
-      <a href="/docs/technical/" aria-current="page">Overview</a>
-      <a href="/docs/technical/split.html">Split</a>
-      <a href="/docs/technical/files.html">Files</a>
-      <a href="/docs/technical/tick.html">Tick</a>
-      <a href="/docs/technical/possess.html">Possession</a>
+      <a href="/docs/technical/" aria-current="page">Architecture</a>
       <a href="/docs/technical/units.html">Units</a>
-      <a href="/docs/technical/fight.html">Fight</a>
-      <a href="/docs/technical/sight.html">Sight</a>
+      <a href="/docs/technical/combat.html">Combat</a>
       <a href="/docs/technical/economy.html">Economy</a>
       <a href="/docs/technical/build.html">Build</a>
     </nav>
@@ -26,88 +21,201 @@
     <a class="play" href="/">Play</a>
   </div>
   <header class="plain">
-    <h1>Match architecture</h1>
-    <p>How the code is split.</p>
+    <h1>Architecture</h1>
+    <p>How the code is split, and what one step of a match does.</p>
   </header>
   <main>
+    <nav class="parts" aria-label="On this page">
+      <a href="#overview">Overview</a>
+      <a href="#simulated-and-local">Simulated and local</a>
+      <a href="#files">Files</a>
+      <a href="#one-tick">One tick</a>
+    </nav>
+    <h2 class="part" id="overview">Overview</h2>
     <div class="rows">
       <section>
-        <h2>Engine</h2>
+        <h3>Engine</h3>
         <div>
         <p>Godot 4.8, <span class="path">gl_compatibility</span>. Main scene is <span class="path">main.tscn</span>.</p>
         </div>
       </section>
       <section>
-        <h2>Match</h2>
+        <h3>Match</h3>
         <div>
         <p>Cheetah from PurrNet. Player-hosted, two seats. Simulated scripts compile into <span class="path">.godot/purr</span>.</p>
         </div>
       </section>
       <section>
-        <h2>Meshes</h2>
+        <h3>Meshes</h3>
         <div>
         <p>Sculta sources in <span class="path">assets/sculta</span>, Z-up meters, exported to Y-up glTF.</p>
         </div>
       </section>
     </div>
-    <div class="art" tabindex="0" role="group" aria-label="Diagram">
-        <svg viewBox="0 0 860 460" role="img" aria-label="Local view on the left, simulated match on the right, input and state between them">
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/>
-        </marker>
-      </defs>
-      <rect x="40" y="70" width="300" height="300" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="190" y="104" text-anchor="middle" font-size="18">local view</text>
-      <text x="190" y="150" text-anchor="middle" font-size="15">menu.gd · macro_rig.gd</text>
-      <text x="190" y="178" text-anchor="middle" font-size="15">board_view.gd · air_view.gd</text>
-      <text x="190" y="206" text-anchor="middle" font-size="15">touch_pad.gd · overlay.gd</text>
-      <text x="190" y="234" text-anchor="middle" font-size="15">prefs.gd · tracer.gd · fx.gd</text>
-      <text x="190" y="290" text-anchor="middle" font-size="14">reads match state</text>
-      <text x="190" y="314" text-anchor="middle" font-size="14">sends commands and input</text>
-      <rect x="520" y="70" width="300" height="300" fill="var(--d-glass)" stroke="var(--ink)" stroke-width="2"/>
-      <text x="670" y="104" text-anchor="middle" font-size="18">simulated match</text>
-      <text x="670" y="150" text-anchor="middle" font-size="15">rules.gd · match_director.gd</text>
-      <text x="670" y="178" text-anchor="middle" font-size="15">commander.gd · play_input.gd</text>
-      <text x="670" y="206" text-anchor="middle" font-size="15">soldier.gd · worker.gd</text>
-      <text x="670" y="234" text-anchor="middle" font-size="15">economy · combat · cover</text>
-      <text x="670" y="290" text-anchor="middle" font-size="14">owns hp and banks</text>
-      <text x="670" y="314" text-anchor="middle" font-size="14">host runs the tick</text>
-      <path d="M340 180 H520" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="430" y="168" text-anchor="middle" font-size="14">PlayInput</text>
-      <path d="M520 260 H340" stroke="var(--ink)" stroke-width="2" marker-end="url(#arrow)"/>
-      <text x="430" y="284" text-anchor="middle" font-size="14">state</text>
-      <text x="430" y="420" text-anchor="middle" font-size="15">numbers live in rules.gd · table size also lives in Sculta and main.tscn</text>
-    </svg>
-    </div>
+    <figure class="draw">
+      <div class="art" tabindex="0" role="group" aria-label="Diagram">
+        <svg viewBox="0 0 840 306" role="img" aria-label="The host, the guest and what passes between them">
+          <defs><marker id="d12-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>
+          <rect x="30" y="40" width="300" height="250" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="180.0" y="171.0" text-anchor="middle" font-size="17" font-weight="600"></text>
+          <rect x="510" y="40" width="300" height="250" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="660.0" y="171.0" text-anchor="middle" font-size="17" font-weight="600"></text>
+          <text x="180" y="68" text-anchor="middle" font-size="18" font-weight="600">Host</text>
+          <text x="660" y="68" text-anchor="middle" font-size="18" font-weight="600">Guest</text>
+          <rect x="50" y="90" width="260" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="180.0" y="121.0" text-anchor="middle" font-size="17" font-weight="600">The match</text>
+          <text x="180.0" y="141.0" text-anchor="middle" font-size="14" fill="var(--soft)">decides what happened</text>
+          <rect x="50" y="205" width="260" height="66" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="180.0" y="234.0" text-anchor="middle" font-size="17" font-weight="600">Views</text>
+          <text x="180.0" y="254.0" text-anchor="middle" font-size="14" fill="var(--soft)">camera, labels, sound, orders</text>
+          <rect x="530" y="90" width="260" height="70" rx="6" fill="var(--d-ground)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="660.0" y="121.0" text-anchor="middle" font-size="17" font-weight="600">The match</text>
+          <text x="660.0" y="141.0" text-anchor="middle" font-size="14" fill="var(--soft)">predicts, then is corrected</text>
+          <rect x="530" y="205" width="260" height="66" rx="6" fill="var(--d-box)" stroke="var(--ink)" stroke-width="2"/>
+          <text x="660.0" y="234.0" text-anchor="middle" font-size="17" font-weight="600">Views</text>
+          <text x="660.0" y="254.0" text-anchor="middle" font-size="14" fill="var(--soft)">camera, labels, sound, orders</text>
+          <path d="M100 160 V201" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="112" y="187" text-anchor="start" font-size="14">state</text>
+          <path d="M260 205 V164" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="250" y="187" text-anchor="end" font-size="14">commands</text>
+          <path d="M580 160 V201" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="592" y="187" text-anchor="start" font-size="14">state</text>
+          <path d="M740 205 V164" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="730" y="187" text-anchor="end" font-size="14">commands</text>
+          <path d="M330 112 H506" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="418" y="102" text-anchor="middle" font-size="15">state</text>
+          <path d="M510 144 H334" stroke="var(--ink)" stroke-width="2.5" fill="none" marker-end="url(#d12-ink)"/>
+          <text x="420" y="162" text-anchor="middle" font-size="15">input, commands</text>
+        </svg>
+      </div>
+      <figcaption>Both machines run the same match code. Only the host’s result counts. Views read the match and never write it. They ask for changes with commands.</figcaption>
+    </figure>
     <div class="rows">
       <section>
-        <h2>Pages</h2>
+        <h3>Pages</h3>
         <div>
         <ul>
-        <li><a href="/docs/technical/split.html">Split</a> — simulated and local</li>
-        <li><a href="/docs/technical/files.html">Files</a> — who owns what</li>
-        <li><a href="/docs/technical/tick.html">Tick</a> — one match step</li>
-        <li><a href="/docs/technical/possess.html">Possess</a> — commander modes</li>
-        <li><a href="/docs/technical/units.html">Units</a> — worker and soldier</li>
-        <li><a href="/docs/technical/fight.html">Fight</a> — gun and rocket</li>
-        <li><a href="/docs/technical/sight.html">Sight</a> — lines and layers</li>
-        <li><a href="/docs/technical/economy.html">Economy</a> — banks and forge</li>
-        <li><a href="/docs/technical/build.html">Build</a> — compile, test, serve</li>
+        <li><a href="/docs/technical/units.html">Units</a> — jobs, duties, moving and possession</li>
+        <li><a href="/docs/technical/combat.html">Combat</a> — weapons, sight and weather</li>
+        <li><a href="/docs/technical/economy.html">Economy</a> — banks, forge and plans</li>
+        <li><a href="/docs/technical/build.html">Build</a> — compile, test, simulate, serve</li>
         </ul>
         </div>
       </section>
       <section>
-        <h2>Absent</h2>
+        <h3>Absent</h3>
         <div>
         <p>Lumber, lake plumbing, and buried pipes are not in this match.</p>
         </div>
       </section>
     </div>
+    <h2 class="part" id="simulated-and-local">Simulated and local</h2>
+    <div class="rows">
+      <section>
+        <h3>Simulated</h3>
+        <div>
+        <p>A script that extends a Simulated base is match code. It ticks on the host and is rebuilt before a test.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Local</h3>
+        <div>
+        <p>Menus, cameras, labels, weather paint, and the tracer stay on each machine. They never write banks or hp. The bot is local too: <span class="path">bot/bot.gd</span> sends the same commands as <span class="path">orders.gd</span>, through its own Commander.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Input</h3>
+        <div>
+        <p><span class="path">PlayInput</span> carries yaw, pitch, move, focus, and the button flags. Yaw, pitch, and focus are absolute.</p>
+        </div>
+      </section>
+    </div>
+    <div class="rows"><table><thead><tr><th scope="col">Runs in the match, same on both machines</th><th scope="col">Runs on one machine only</th></tr></thead><tbody><tr><td>Rules, MatchDirector, Commander</td><td><span class="path">hud.gd</span>, <span class="path">orders.gd</span>, <span class="path">minimap.gd</span>, <span class="path">marks.gd</span></td></tr><tr><td>Soldier, Worker, Humvee, Mlrs</td><td>MacroRig and the hands, cab and signal views</td></tr><tr><td>Heart, Dome, Rocket, Machine, Pipe, Bridge, Trench</td><td>BoardView, WarView, <span class="path">fx.gd</span> and all sound</td></tr><tr><td>Air: heat, water, wind and charge</td><td>SkyView, AirView, Storm</td></tr><tr><td>Deposits, pickups, arms boxes</td><td>The bot, the menu, Prefs</td></tr></tbody></table></div>
+    <div class="rows">
+      <section>
+        <h3>Rules that bite</h3>
+        <div>
+        <p>Simulated code cannot call a command. Call a helper, or send the command from local code.</p>
+        <p>A method whose name starts with _ cannot be called from simulated code.</p>
+        <p>move_and_slide does not update position until after the step.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Host</h3>
+        <div>
+        <p>hosting_mode 0, max_players 2. Debug commands on MatchDirector accept only the host player.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="files">Files</h2>
+    <div class="rows">
+      <section>
+        <h3>Constants</h3>
+        <div>
+        <p><span class="path">rules.gd</span> holds the working numbers. Change a table size there and in Sculta and <span class="path">main.tscn</span>.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Scene</h3>
+        <div>
+        <p><span class="path">main.tscn</span> instances the table, glass, bases, Rules, MatchDirector, and the local views. <span class="path">fx.gd</span> plays every sound and flash. Simulated code calls it only inside Simulated.view.</p>
+        <p><span class="path">orders.gd</span> holds the selection and sends orders, and none of it is in the match. <span class="path">hud.gd</span>, <span class="path">minimap.gd</span> and <span class="path">marks.gd</span> only draw. <span class="path">ui.gd</span> is their shared look, and <span class="path">Hud.CARDS</span> lists every button with its key, icon and pages. <span class="path">monitor_view.gd</span> draws the small monitor with the alerts.</p>
+        </div>
+      </section>
+    </div>
+    <div class="rows"><table><thead><tr><th scope="col">Folder</th><th scope="col">In the match</th><th scope="col">Local</th></tr></thead><tbody><tr><td><span class="path">battlefield/</span></td><td>MatchDirector, Air, Building, BoardTree, Trench</td><td>BoardView, WarView, SkyView, AirView, Storm, HallView, marks, fx</td></tr><tr><td><span class="path">units/</span></td><td>Soldier, Worker, Humvee</td><td>—</td></tr><tr><td><span class="path">combat/</span></td><td>Mlrs, Rocket, Heart, Dome</td><td>Tracer</td></tr><tr><td><span class="path">economy/</span></td><td>Machine, Pipe, Bridge, Deposit, Pickup, ArmsBox</td><td>MachineView, PipeView</td></tr><tr><td><span class="path">player/</span></td><td>Commander, FocusHead, PlayInput</td><td>MacroRig, hud, orders, minimap, menu, prefs, ambience</td></tr><tr><td><span class="path">bot/</span></td><td>—</td><td>Bot, BotStrategist, BotArmy, BotKnowledge</td></tr><tr><td><span class="path">tests/</span>, <span class="path">tools/</span>, <span class="path">debug/</span></td><td>—</td><td>Tests and the build, deploy and simulated matches, the overlay</td></tr></tbody></table></div>
+    <div class="rows">
+      <section>
+        <h3>Seats</h3>
+        <div>
+        <p>Slot 0 base is at +X, 150. Slot 1 is at −X. Each camera sits so that player's base is on the left.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Cover</h3>
+        <div>
+        <p>Six buildings and up to 52 trees. MatchDirector mirrors them through the middle, and picks new places for the trees every match. Every trench comes from a plan.</p>
+        </div>
+      </section>
+    </div>
+    <h2 class="part" id="one-tick">One tick</h2>
+    <div class="rows">
+      <section>
+        <h3>Once</h3>
+        <div>
+        <p><span class="path">ensure_board</span> runs until Rules.setup_done. It places cover, deposits, the river, and both bases.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Join</h3>
+        <div>
+        <p>A joining player gets the free slot, a commander, a head, two soldiers, and two workers. Its bank starts with 3 metal and 40 arms.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Requests</h3>
+        <div>
+        <p>A Commander flag becomes a store. Table orders arrive as commands, one for each unit, and <span class="path">plan_error</span> says why a plan is refused. The preview asks the same function. A ready MLRS fires from tick_mlrs.</p>
+        </div>
+      </section>
+      <section>
+        <h3>Deaths</h3>
+        <div>
+        <p>A soldier at 0 frees. If a commander held that body, the commander loses it.</p>
+        </div>
+      </section>
+      <section>
+        <h3>End</h3>
+        <div>
+        <p>Glass at 0 does not end the match. The heart then loses 1 hp each second. A heart at 0 sets the winner and finishes the match. <span class="path">tick_clock</span> ends it after 15 minutes, on points.</p>
+        </div>
+      </section>
+    </div>
+    <div class="rows"><table><thead><tr><th scope="col"></th><th scope="col">Call</th><th scope="col">What it settles</th></tr></thead><tbody><tr><td>1</td><td><span class="path">ensure_board</span></td><td>Puts up the board on the first tick</td></tr><tr><td>2</td><td><span class="path">tick_mlrs</span></td><td>Rockets loaded and fired</td></tr><tr><td>3</td><td><span class="path">tick_domes</span></td><td>Interceptors sent to meet rockets</td></tr><tr><td>4</td><td><span class="path">tick_deaths</span></td><td>Units at 0 hp leave, and drop what they carried</td></tr><tr><td>5</td><td><span class="path">tick_bridges</span></td><td>Bridges that were shot down fall</td></tr><tr><td>6</td><td><span class="path">tick_pipes</span></td><td>Oil flows from finished pipes to the bank</td></tr><tr><td>7</td><td><span class="path">tick_requests</span></td><td>Players who asked for a new match</td></tr><tr><td>8</td><td><span class="path">tick_generation</span></td><td>The forge works on its queue</td></tr><tr><td>9</td><td><span class="path">tick_press</span></td><td>The forge turns spare metal into arms</td></tr><tr><td>10</td><td><span class="path">tick_supply</span></td><td>Arms, fuel and cargo change hands near a base or a humvee</td></tr><tr><td>11</td><td><span class="path">tick_stage</span></td><td>The walk in and the handshake</td></tr><tr><td>12</td><td><span class="path">tick_resign</span></td><td>A resigned match ends</td></tr><tr><td>13</td><td><span class="path">tick_hearts</span></td><td>A heart without glass bleeds, and at 0 its side loses</td></tr><tr><td>14</td><td><span class="path">tick_clock</span></td><td>Time runs out, and points decide</td></tr></tbody></table></div>
   </main>
   <footer>
-    <a href="/docs/technical/split.html">Next: Split</a>
-    <span>Checked against the game on 2026-12-29</span>
+    <a href="/docs/technical/units.html">Next: Units</a>
+    <span>Checked against the game on 2026-12-31</span>
   </footer>
 </body>
 </html>

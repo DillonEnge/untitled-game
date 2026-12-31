@@ -92,28 +92,37 @@ func _letter(text: String, tall: float, turn: float, at: Vector3) -> void:
 
 func _seat_audience() -> void:
 	var seats: Array[Transform3D] = []
+	# Who whispers with whom, see hall.gdshader. An odd one at the end of a row has nobody.
+	var ways: Array[Color] = []
 	for side: float in [1.0, -1.0]:
 		for row in ROWS:
 			for seat in SEATS:
 				# Every row sits half a seat over from the one in front, and everyone looks at the table.
 				var at := Vector3(side * (ROW_X + ROW_STEP * row), FLOOR + RISE * (row + 1), (seat - (SEATS - 1) * 0.5 + 0.25 * (1 if row % 2 == 0 else -1)) * SEAT_STEP)
 				seats.append(Transform3D(Basis.looking_at(Vector3(-at.x, 0.0, -at.z * 0.5)), at))
+				var next := (1.0 if seat % 2 == 0 else -1.0) if seat < SEATS - 1 or SEATS % 2 == 0 else 0.0
+				ways.append(Color(-side * next, randf(), fposmod((side * (row + 1) * 20.0 + seat / 2) * 0.618, 1.0)))
 	# The arbiter, at the desk on the stage.
 	seats.append(Transform3D(Basis.looking_at(Vector3.RIGHT), Vector3(-800.0, STAGE, 0.0)))
+	ways.append(Color(0.0, randf(), 0.0))
 	var person := (load("res://assets/sculta/spectator.glb") as PackedScene).instantiate()
 	for part: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		var crowd := MultiMesh.new()
 		crowd.transform_format = MultiMesh.TRANSFORM_3D
 		crowd.use_colors = true
+		crowd.use_custom_data = true
 		crowd.mesh = part.mesh
 		crowd.instance_count = seats.size()
 		for i in seats.size():
 			crowd.set_instance_transform(i, seats[i])
+			crowd.set_instance_custom_data(i, ways[i])
 			var tone := 0.75 + 0.1 * float((i * 7) % 5)
 			crowd.set_instance_color(i, SUITS[(i * 3 + i / 4) % SUITS.size()] if part.name == "suit" else Color(tone, tone, tone) if part.name == "skin" else Color.WHITE)
 		var show := MultiMeshInstance3D.new()
 		show.multimesh = crowd
-		show.material_override = _shade(String(part.name))
+		var mat := _shade(String(part.name))
+		mat.set_shader_parameter("alive", 0.0 if part.name == "chair" else 1.0)
+		show.material_override = mat
 		show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(show)
 	person.free()

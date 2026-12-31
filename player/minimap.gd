@@ -32,7 +32,7 @@ func _gui_input(event: InputEvent) -> void:
 	if (button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT) or (motion != null and motion.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		_rig.look_at_table(_world((event as InputEventMouse).position))
 	elif button != null and button.pressed and button.button_index == MOUSE_BUTTON_RIGHT and not _orders.selected.is_empty():
-		_orders._move(_orders.selected, _world(button.position))
+		_orders.chained(button.shift_pressed or _orders.adding, _orders._move.bind(_orders.selected, _world(button.position)))
 	accept_event()
 
 
@@ -83,6 +83,16 @@ func _draw() -> void:
 			draw_set_transform(size, 0.0, -Vector2.ONE)
 		draw_texture_rect(AirView.cover, Rect2(Vector2.ZERO, size), false)
 		draw_set_transform(Vector2.ZERO)
+	# The wind, which is where the clouds go.
+	for air: Air in skies:
+		for i in 18:
+			var at := Vector3((i % 6 - 2.5) / 3.0 * Rules.TABLE_HX, 0.0, (i / 6 - 1) * 0.6 * Rules.TABLE_HZ)
+			var push := air.wind(at)
+			var way := (_map(at + Vector3(push.x, 0.0, push.y)) - _map(at)).normalized() * clampf(push.length(), 0.0, 10.0)
+			if way.length() > 2.0:
+				var tip := _map(at) + way
+				draw_line(_map(at), tip, Color(1, 1, 1, 0.45), 1.0, true)
+				draw_polyline([tip - way.normalized().rotated(0.6) * 3.5, tip, tip - way.normalized().rotated(-0.6) * 3.5], Color(1, 1, 1, 0.45), 1.0, true)
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		if deposit.remaining > 0:
 			_dot(deposit.position, Color(0.75, 0.82, 0.92), 2.5)

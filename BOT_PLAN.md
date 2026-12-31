@@ -112,7 +112,7 @@ Each match also draws a temper (bold, careful or greedy) that shifts the scores,
 | `bot/strategist.gd` | Scores the postures and holds the plan |
 | `bot/knowledge.gd` | What is seen and remembered |
 | `bot/army.gd` | The raid, from the table and from inside a soldier |
-| `tests/bot_duel.gd` | Bot against bot, for tuning |
+| `tests/bot_duel.gd` | Bot against bot, for tuning. `tools/sims.sh` runs many, and `/sims/` on the live site shows them |
 
 ## How it holds its base
 
@@ -122,9 +122,18 @@ With metal to spare, the bot always keeps the next unit waiting in the forge. No
 
 The bot keeps one worker at the terminal of its forge, and sends the nearest one when that worker dies. With no worker left, it sends a soldier. Its last worker leaves the forge to mine when the bank is empty, and goes back for the next unit.
 
+## How it uses the weather
+
+Only Normal and Hard do this, with the same commands a player has. It costs them the same oil, arms and time.
+
+- **Clearing the sky.** When clouds hide its raid from its seat, it sets its launcher to Airburst and fires one rocket over the raid. A hole lasts about 8 s, so it waits between shots. With a launcher, fog lowers the score of a raid less: 0.05 instead of 0.2.
+- **Making a screen.** With its launcher deployed, 20 L of oil to spare and at least two miners, it looks for a pond more than half full whose steam the wind will carry between the launcher and the other player. A worker boils one can there and goes back to mining.
+
+In 44 matches, bots that do this won 18 against bots that do not, lost 16 and drew 10. It makes them no stronger, only more varied.
+
 ## How the levels compare
 
-Bot against bot, 20 matches for each pair, half of them with the seats swapped. A match that ran out of time is decided on points.
+Bot against bot, 20 matches for each pair, half of them with the seats swapped. A match that ran out of time is decided on points. These matches were played before the bot learned to guard its base from trenches and to use the weather.
 
 | | Wins | Losses |
 |---|---|---|

@@ -75,8 +75,8 @@ func _run() -> void:
 			map_looks += 1
 			if (real >= Air.HIDES) != (air.cover(c) >= Air.HIDES):
 				map_wrong += 1
-		if i == 0:
-			_check(blocked == 0, "the first moments leave the whole table in view")
+		if i == 40:
+			_check(most == 0, "the first minute leaves the whole table in view")
 		most = maxi(most, blocked)
 		for c in Air.COLS * Air.ROWS:
 			fair = fair and is_finite(air.warm[c]) and minf(minf(air.wet[c], air.vapor[c]), minf(air.cloud[c], air.fog[c])) >= 0.0

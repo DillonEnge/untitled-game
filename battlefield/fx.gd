@@ -64,11 +64,19 @@ const MUZZLE := Vector3(0.26, 0.89, -0.8)
 const REACH := 9.0
 const OLIVE := Color(0.29, 0.33, 0.18)
 
+# The light of a shot on what stands around it. Seconds, meters and strength.
+const FLARE_SEC := 0.09
+const FLARE_REACH := 14.0
+const FLARE := 6.0
+# At most this many burn at once. The renderer lets eight reach one thing, and lightning is one of them.
+const FLARES := 6
+
 # How hard the view shakes now, 0 to 1. MacroRig reads it.
 var shake := 0.0
 # How often each effect played. Tests read it.
 var played := {}
 
+var _flares: Array[OmniLight3D] = []
 var _rings := {}
 # What each head's ping and gesture clocks last read.
 var _clocks := {}
@@ -215,6 +223,10 @@ func _show_landings() -> void:
 			add_child(ring)
 			_rings[id] = ring
 			_count("landing")
+		if rocket.high:
+			# Nothing lands.
+			ring.visible = false
+			continue
 		ring.position = Vector3(rocket.target.x, 0.1, rocket.target.z)
 		var left := rocket.flight - rocket.age
 		# It beats faster as the rocket gets near.
@@ -294,6 +306,7 @@ func leaves(soldier: Node3D, muzzle: Vector3, shooter: int) -> Vector3:
 func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
 	var mine := _own(shooter)
 	_bang(from, mine)
+	_flare(from + Vector3(0.0, 0.25, 0.0), 1.0)
 	if mine:
 		_hands().call("fired")
 	else:
@@ -375,6 +388,7 @@ func boom(at: Vector3, ground: bool) -> void:
 	if ground:
 		(get_node("../WarView") as WarView).crater(at)
 	_flash(at, Rules.ROCKET_RADIUS if ground else 2.5, Color(1.0, 0.6, 0.2, 0.7), 0.22)
+	_flare(at + Vector3(0.0, 2.0, 0.0), 3.0)
 	_burst(at, Color(0.35, 0.3, 0.25) if ground else hot(Color(1.0, 0.7, 0.3), 2.0), 26, 11.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
@@ -387,6 +401,43 @@ func airburst(at: Vector3) -> void:
 	boom(at, false)
 	_flash(at, 6.0, Color(1.0, 0.35, 0.08, 0.7), 0.45)
 	_burst(at, Color(0.16, 0.15, 0.14), 18, 7.0)
+
+
+# A pond on the boil: steam climbs from the water to the clouds, and oil burns at its edge.
+func steam(pond: Vector3, fire: Vector3) -> void:
+	play("splash", pond, -14.0)
+	_flash(fire + Vector3(0.0, 0.5, 0.0), 0.9, Color(1.0, 0.5, 0.12, 0.8), 0.9)
+	if get_child_count() > MOST:
+		return
+	var puffs := CPUParticles3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 2.6
+	ball.height = 5.2
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = _glow(Color(0.86, 0.9, 0.94, 0.16))
+	(ball.material as StandardMaterial3D).vertex_color_use_as_albedo = true
+	puffs.mesh = ball
+	puffs.amount = 12
+	puffs.one_shot = true
+	puffs.explosiveness = 0.1
+	puffs.lifetime = 4.5
+	puffs.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puffs.emission_sphere_radius = 7.0
+	puffs.direction = Vector3.UP
+	puffs.spread = 6.0
+	puffs.gravity = Vector3.ZERO
+	puffs.initial_velocity_min = 7.0
+	puffs.initial_velocity_max = 10.0
+	puffs.scale_amount_min = 0.7
+	puffs.scale_amount_max = 1.6
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	puffs.color_ramp = fade
+	puffs.finished.connect(puffs.queue_free)
+	puffs.position = Vector3(pond.x, 1.0, pond.z)
+	add_child(puffs)
 
 
 func wreck(at: Vector3, turn: Quaternion, big: bool, slot: int) -> void:
@@ -534,6 +585,28 @@ func _hit_mark(text: String, color: Color) -> void:
 	_mark.text = text
 	_mark.add_theme_color_override("font_color", color)
 	_mark_left = 0.16
+
+
+# Lights up the ground, walls and units round it for a moment. The longest lit one gives way to the next.
+func _flare(at: Vector3, times: float) -> void:
+	_count("flare")
+	var light: OmniLight3D = _flares.pop_front() if _flares.size() >= FLARES else OmniLight3D.new()
+	_flares.append(light)
+	if light.get_parent() == null:
+		light.light_color = Color(1.0, 0.72, 0.36)
+		light.light_specular = 0.3
+		light.light_cull_mask = 1 | MirrorView.HIDDEN
+		add_child(light)
+	else:
+		(light.get_meta("fade") as Tween).kill()
+	light.global_position = at
+	light.omni_range = FLARE_REACH * times
+	light.light_energy = FLARE * times * (1.0 if bool(get_node("/root/Prefs").get("flashes")) else 0.3)
+	light.visible = true
+	var fade := light.create_tween()
+	light.set_meta("fade", fade)
+	fade.tween_property(light, "light_energy", 0.0, FLARE_SEC * times).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fade.tween_callback(light.hide)
 
 
 func _flash(at: Vector3, radius: float, color: Color, seconds: float) -> void:

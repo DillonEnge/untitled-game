@@ -84,9 +84,10 @@ const TREE_LOOK := Vector3(2.6, 4.8, 2.6)
 const HOUSE_LOOK := Vector3(4.4, 4.0, 3.5)
 # No tree stands this near the line between the bases, so there is always a way through.
 const TREE_LANE := 36.0
-# A deposit holds this much, plus more the farther it sits from its bank's base.
-const DEPOSIT_NEAR := 24
-const DEPOSIT_STEP := 0.5
+# A deposit holds this much, plus the cube of how far it sits from its bank's base over DEPOSIT_RISE. Those by the base pay for a
+# humvee and a crew, about 8 at 35 m, and the riches lie by the river: 59 at 110 m, 141 at 150 m.
+const DEPOSIT_NEAR := 6
+const DEPOSIT_RISE := 25000.0
 const CARRY_CAP := 1
 const MACHINE_HP := 50
 # How near the terminal of a forge somebody has to stand to operate it.
@@ -122,16 +123,27 @@ const DOME_WAY := Vector3(0.0, 0.77, -0.64)
 const RAIN_SLOW := 0.8
 # Units wade through a pond.
 const POND_SLOW := 0.6
-const SOLDIER_SPEED := 7.0
+# Slow on foot. Whatever has to go far goes by humvee, over three times as fast.
+const SOLDIER_SPEED := 4.2
+# No gun and no rounds to carry.
+const WORKER_SPEED := 4.8
+# What is left of the speed of whoever carries metal or oil. A loaded worker is slower than a soldier.
+const LOADED := 0.8
 # How fast a possessed one gains and loses speed. It glides a little.
 const SOLDIER_ACCEL := 48.0
-# Forge humvee. One seat. Driving spends no fuel. Speed is twice a walking soldier.
+# Forge humvee. Speed is over three times that of a soldier on foot.
 const HUMVEE_METAL := 3
 const HUMVEE_SPEED := 14.0
 # A possessed driver steers: speed gained per second, and radians turned per second at speed.
 const HUMVEE_ACCEL := 12.0
 const HUMVEE_TURN := 1.8
 const HUMVEE_BOARD := 3.0
+# A soldier at the wheel and three more, soldiers or workers.
+const HUMVEE_SEATS := 4
+# How much metal it hauls, how near a worker has to be to put some in, and how near metal lies to where it waits for that.
+const HUMVEE_CARGO := 12
+const LOAD_REACH := 3.0
+const HAUL_REACH := 6.0
 # Two rockets or 12 shots. The driver steps out alive.
 const HUMVEE_HP := 12
 const SOLDIER_HP := 3
@@ -148,6 +160,8 @@ const AI_RANGE := 18.0
 const AI_RELOAD := 1.2
 const AI_WIND := 0.45
 const MINE_RANGE := 2.5
+# How long a worker digs for one metal.
+const MINE_SEC := 2.0
 # From the middle of the base. Wide enough to deliver from behind a machine.
 const BASE_RANGE := 30.0
 const GUN_DAMAGE := 1
@@ -223,7 +237,12 @@ const SALVO := 6
 const SALVO_GAP := 0.35
 const ROCKET_SPEED := 40.0
 const ROCKET_ARC := 30.0
+# How high one goes off that is set to burst in the clouds.
+const ROCKET_HIGH := 48.0
 const ROCKET_RADIUS := 5.0
+# A worker burns one can of oil at a pond in this time, and it boils this much of the water away. A full pond has 40.
+const BOIL_SEC := 10.0
+const BOIL_WATER := 5.0
 const ROCKET_SOLDIER := 2
 const ROCKET_HEAVY := 8
 # Munitions. Each side has one stock of arms for everything that shoots, and the forge presses more by itself out of spare metal.
@@ -624,6 +643,14 @@ func crossing(from: Vector3, next: Vector3, over: Vector3, pad: float) -> Vector
 	return Vector3.ZERO
 
 
+# How near a walk has to get to a spot. Where a vehicle stands, beside it is as near as anybody gets.
+func arrives(at: Vector3, close: float) -> float:
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.flat(at) < 1.2 and humvee.velocity.length() < 0.1:
+			return maxf(close, 2.5)
+	return close
+
+
 # Watches a walk that gets nowhere, as when two ways round something look equally short. The answer goes back in as rest at the next step:
 # where the unit was in x and y, and in z the seconds it has been about there. It starts over once the unit gets away or arrives.
 func rested(rest: Vector3, from: Vector3, to: Vector3, delta: float) -> Vector3:
@@ -660,7 +687,7 @@ func round_pipe(pipe: Pipe, from: Vector3, to: Vector3, legs: Array[int], pad: f
 	return best
 
 
-# Straight walks stick on trees, buildings, bases, and MLRS launchers. Head for a corner of the nearest one in the way.
+# Straight walks stick on trees, buildings, bases, MLRS launchers and parked humvees. Head for a corner of the nearest one in the way.
 # Vehicles keep out of trenches with drive_route().
 # pad is half the walker's width plus a little room. Cover that holds the goal is walked up to, not around.
 func detour(from: Vector3, goal: Vector3, pad: float) -> Vector3:
@@ -727,6 +754,13 @@ func detour(from: Vector3, goal: Vector3, pad: float) -> Vector3:
 		if mlrs.built() and mlrs.state != Mlrs.State.DRIVING and mlrs.flat(from) > 0.5 and from.distance_to(mlrs.position) < near and in_way(from, to, mlrs.position, size):
 			near = from.distance_to(mlrs.position)
 			center = mlrs.position
+			half = size
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		# One that stands. Whoever wants to get in walks up to it.
+		var size := Vector3(1.35 + pad, 1.0, 1.35 + pad)
+		if not humvee is Mlrs and humvee.belt <= 0.0 and humvee.velocity.length() < 0.1 and humvee.flat(from) > 0.5 and from.distance_to(humvee.position) < near and in_way(from, to, humvee.position, size):
+			near = from.distance_to(humvee.position)
+			center = humvee.position
 			half = size
 	if near >= 1000.0:
 		return to
@@ -1245,7 +1279,7 @@ func dry_velocity(at: Vector3, speed: Vector3, delta: float) -> Vector3:
 # Metal in a deposit. Farther from the nearer base holds more.
 func deposit_metal(at: Vector3) -> int:
 	var base := Vector3(BASE_X if at.x >= 0.0 else -BASE_X, 0.0, 0.0)
-	return DEPOSIT_NEAR + int(Vector2(at.x - base.x, at.z).length() * DEPOSIT_STEP)
+	return DEPOSIT_NEAR + int(pow(Vector2(at.x - base.x, at.z).length(), 3.0) / DEPOSIT_RISE)
 
 
 # True when nothing solid and no thick cloud or fog stands between the two points.

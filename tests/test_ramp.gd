@@ -30,7 +30,7 @@ func _run() -> void:
 		await _ticks(4)
 		var top := 0.0
 		_key(KEY_W, true)
-		var until := Match.tick + 60
+		var until := Match.tick + 120
 		while Match.tick < until:
 			top = maxf(top, walker.position.y - rules.ground(walker.position))
 			await process_frame

@@ -18,6 +18,9 @@ const GLANCE := 0.25
 # More workers than this at one deposit get in each other's way, and none goes to one with an enemy this near.
 const CREW := 2
 const DANGER := 25.0
+# Metal farther from its base than this is fetched with a humvee, and so many workers ride along.
+const HAUL_FROM := 65.0
+const HAULERS := 3
 # It orders a box of arms when the stock is under this. A siege needs more.
 const ARMS_LOW := 24
 const ARMS_SIEGE := 48
@@ -49,6 +52,14 @@ const LAUNCH: Array[float] = [14.0, 18.0, 10.0]
 # How many workers build a bridge, and where along the river it may lie.
 const BUILDERS := 2
 const CROSSINGS: Array[float] = [-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0]
+# Seconds between two rockets into the clouds, and how long a hole in them lasts.
+const BURST_GAP := 8.0
+# The steam of a pond is a cloud after so many seconds, and useful until so many. It has to pass this near a line of sight to
+# block it, and this far from one to leave it open.
+const STEAM_FROM := 8.0
+const STEAM_TO := 26.0
+const STEAM_NEAR := 22.0
+const STEAM_CLEAR := 45.0
 # Whether matches on this machine are against the bot. It outlives the match, so New match is a rematch.
 static var on := false
 
@@ -68,6 +79,7 @@ var says := ""
 var _hunters: Array = []
 # The soldier that operates the forge while there is no worker, or null.
 var _clerk: Variant = null
+var _burst_at := -100.0
 var _wait := 0.0
 # Until it looks at something else.
 var _look_left := 0.0
@@ -93,6 +105,7 @@ func _process(delta: float) -> void:
 				knowledge = BotKnowledge.new()
 				army = BotArmy.new()
 				strategist = BotStrategist.new()
+				_burst_at = -100.0
 			knowledge.delay = how.delay
 			army.fear = how.fear
 			knowledge.look(me)
@@ -136,7 +149,7 @@ static func side(slot := -1) -> Commander:
 
 # The next order as [command, values], or [] when all is well.
 func think(me: Commander, director: MatchDirector) -> Array:
-	for part: Callable in [_recall, _man_line, _defend, _operate, _put_to_work, _pipe, _bridge, _train, _dig, _attack, _siege, _hunt, _line_up]:
+	for part: Callable in [_recall, _man_line, _defend, _operate, _haul, _put_to_work, _pipe, _bridge, _train, _dig, _clear_sky, _attack, _siege, _steam, _hunt, _line_up]:
 		var order: Array = part.call(me, director)
 		if not order.is_empty():
 			return order
@@ -159,6 +172,7 @@ func facts(me: Commander, director: MatchDirector) -> Dictionary:
 		"arms": int(director.arms_bank.get(me.slot, 0)),
 		"hands": workers(me).size() - 1,
 		"guns": guns,
+		"far": _is_far(me, _metal(me)),
 		"foes": known.filter(func(foe: Node3D) -> bool: return foe is Soldier).size(),
 		"prey": known.filter(func(foe: Node3D) -> bool: return foe is Worker).size(),
 		"near": near.size(),
@@ -258,7 +272,7 @@ func _defend(me: Commander, _director: MatchDirector) -> Array:
 
 # Keeps somebody at the forge. The last worker leaves it to mine when the bank is empty, and comes back for the next unit.
 func _operate(me: Commander, director: MatchDirector) -> Array:
-	var hands := workers(me).filter(func(worker: Worker) -> bool: return worker.belt <= 0.0)
+	var hands := workers(me).filter(func(worker: Worker) -> bool: return worker.belt <= 0.0 and worker.ride == null)
 	var broke := int(director.metal_bank.get(me.slot, 0)) < 1
 	if not workers(me).is_empty():
 		_clerk = null
@@ -286,20 +300,59 @@ func _send_clerk(me: Commander) -> Array:
 
 func _put_to_work(me: Commander, _director: MatchDirector) -> Array:
 	for worker in workers(me):
-		if not worker.idle() or worker.belt > 0.0:
+		if not worker.idle() or worker.belt > 0.0 or worker.board_for != null:
 			continue
-		var best: Deposit = null
-		var least := 1000.0
-		for deposit: Deposit in Simulated.find_all(Deposit):
-			if deposit.remaining <= 0 or not worker.can_reach(deposit.position) or not knowledge.near(deposit.position, DANGER).filter(func(foe: Node3D) -> bool: return foe is Soldier).is_empty():
-				continue
-			var crew := workers(me).filter(func(other: Worker) -> bool: return other.ore == deposit).size()
-			var far := deposit.position.distance_to(me.base_position()) + (1000.0 if crew >= CREW else 0.0)
-			if best == null or far < least:
-				least = far
-				best = deposit
+		var best := _metal(me, worker)
 		if best != null:
 			return [me.send_mine, [worker, best]]
+	return []
+
+
+# The nearest metal to its base with no enemy soldier about, for this worker or for anybody who stays on this side of the river.
+func _metal(me: Commander, worker: Worker = null) -> Deposit:
+	var best: Deposit = null
+	var least := 10000.0
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		var there := worker.can_reach(deposit.position) if worker != null else (Rules.bank(deposit.position) >= 0.0) == (me.slot == 0)
+		if deposit.remaining <= 0 or not there or knowledge.near(deposit.position, DANGER).any(func(foe: Node3D) -> bool: return foe is Soldier):
+			continue
+		var crew := 0 if worker == null else workers(me).filter(func(other: Worker) -> bool: return other.ore == deposit).size()
+		var far := deposit.position.distance_to(me.base_position()) + (1000.0 if crew >= CREW else 0.0)
+		if far < least:
+			least = far
+			best = deposit
+	return best
+
+
+func _is_far(me: Commander, metal: Deposit) -> bool:
+	return metal != null and metal.position.distance_to(me.base_position()) > HAUL_FROM
+
+
+# Metal that is far off comes home by humvee: a soldier for the wheel, then workers, then off to the metal.
+func _haul(me: Commander, _director: MatchDirector) -> Array:
+	for ride: Humvee in Simulated.find_all(Humvee):
+		if ride is Mlrs or ride.slot != me.slot or ride.hp <= 0 or ride.belt > 0.0 or ride.rolls:
+			continue
+		var crew := workers(me).filter(func(one: Worker) -> bool: return one.ride == ride or one.truck == ride or one.board_for == ride)
+		if ride.serves != null:
+			# It brings arms now, and has no use for them.
+			return [me.send_leave_ride, [ride]] if not crew.is_empty() else []
+		var metal := _metal(me)
+		if not _is_far(me, metal) or ride.haul != Vector3.ZERO:
+			return []
+		if ride.driver == null:
+			var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.board_for == null)
+			if free.is_empty() or ride.coming() > 0:
+				return []
+			free.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(ride.position) < b.flat(ride.position))
+			return [me.send_board, [free[0], ride]]
+		var hands := workers(me).filter(func(one: Worker) -> bool: return not one in crew and one.belt <= 0.0 and one.carry_metal == 0 and (one.task == "O" or one.idle()))
+		if crew.size() < HAULERS and not hands.is_empty():
+			hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(ride.position) < b.flat(ride.position))
+			return [me.send_board_worker, [hands[0], ride]]
+		if not crew.is_empty() and ride.duty == Humvee.Duty.HOLD:
+			return [Callable(me, "send_drive"), [ride, metal.position]]
+		return []
 	return []
 
 
@@ -325,9 +378,69 @@ func _builder(me: Commander, kind: String, most: int) -> Array:
 	if hands.filter(func(worker: Worker) -> bool: return worker.task == kind).size() >= most:
 		return []
 	for worker in hands:
-		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0:
+		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0 and worker.ride == null:
 			return [me.send_build, [worker, kind]]
 	return []
+
+
+# A rocket into the clouds that hide its raid.
+func _clear_sky(me: Commander, director: MatchDirector) -> Array:
+	var plan := director.built_mlrs(me.slot)
+	var at := _overcast(me, plan)
+	if at == Vector3.INF or plan.due > 0 or Match.time - _burst_at < BURST_GAP:
+		return []
+	if not plan.high:
+		return [me.send_fuse, [plan, true]]
+	if not plan.aimed or Vector2(plan.aim.x - at.x, plan.aim.z - at.z).length() > 6.0:
+		return [me.order_aim, [at]]
+	_burst_at = Match.time
+	return [me.send_fire, [plan, false]]
+
+
+# Where its launcher has to open the sky, or INF.
+func _overcast(me: Commander, plan: Mlrs) -> Vector3:
+	if plan == null or plan.driver == null or not plan.rooted() or plan.left <= 0 and plan.arms < Rules.ROCKET_ARMS:
+		return Vector3.INF
+	var at := army.hidden(me)
+	return at if at != Vector3.INF and plan.in_range(at) else Vector3.INF
+
+
+# Burns oil at a pond when the wind will take the steam between its launcher and the other player, and not in its own way.
+func _steam(me: Commander, director: MatchDirector) -> Array:
+	for worker in workers(me):
+		if worker.task == "S":
+			# One can, and then back to the metal.
+			return [me.send_rest, [worker]] if worker.loads > 0 and worker.job != Worker.Job.BOIL else []
+	var plan := director.built_mlrs(me.slot)
+	if not LEVELS[level if skill < 0 else skill].digs or plan == null or not plan.rooted() or int(director.oil_bank.get(me.slot, 0)) < Rules.CAN:
+		return []
+	var hands := workers(me).filter(func(one: Worker) -> bool: return one.task == "O" and one.belt <= 0.0 and one.carry_metal == 0)
+	if hands.size() < 2:
+		return []
+	var air: Air = Simulated.find_all(Air)[0]
+	for spot in Air.pond_spots():
+		var pond := Vector3(spot.x if me.slot == 0 else -spot.x, 0.0, spot.z)
+		if air.brim(Air.pond_near(pond)) > 0.5 and _shades(air, pond, plan.position, me.slot):
+			hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(pond) < b.flat(pond))
+			return [me.send_boil, [hands[0], pond]]
+	return []
+
+
+# Whether a cloud from this pond comes between a spot and the enemy's seat, but not between it and the own one.
+static func _shades(air: Air, pond: Vector3, spot: Vector3, slot: int) -> bool:
+	var theirs := FocusHead.seat(1 - slot)
+	var ours := FocusHead.seat(slot)
+	theirs = spot.lerp(theirs, Rules.ROCKET_HIGH / theirs.y) * Vector3(1.0, 0.0, 1.0)
+	ours = spot.lerp(ours, Rules.ROCKET_HIGH / ours.y) * Vector3(1.0, 0.0, 1.0)
+	var at := pond
+	var after := 0.0
+	while after < STEAM_TO:
+		var push := air.wind(at)
+		at += Vector3(push.x, 0.0, push.y) * 2.0
+		after += 2.0
+		if after >= STEAM_FROM and at.distance_to(theirs) < STEAM_NEAR and at.distance_to(ours) > STEAM_CLEAR:
+			return true
+	return false
 
 
 func _attack(me: Commander, _director: MatchDirector) -> Array:
@@ -358,6 +471,13 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 		return [Callable(me, "send_drive"), [plan, home]] if plan.duty != Humvee.Duty.MOVE and plan.flat(home) > 4.0 else []
 	if plan.in_range(target.position):
 		if plan.driver == null and called == 0 and not free.is_empty() or plan.driver != null and not plan.rooted() and plan.duty == Humvee.Duty.HOLD:
+			return [me.order_aim, [target.position]]
+		# The clouds first, then the heart again.
+		if _overcast(me, plan) != Vector3.INF:
+			return []
+		if plan.driver != null and plan.high:
+			return [me.send_fuse, [plan, false]]
+		if plan.driver != null and plan.rooted() and plan.due == 0 and plan.aim.distance_to(target.position) > 5.0:
 			return [me.order_aim, [target.position]]
 		# All at once is more than the dome can take. The last few go too when no more are coming.
 		if plan.can_fire() and plan.due == 0 and (plan.left >= Rules.SALVO or plan.left > 0 and plan.arms < Rules.ROCKET_ARMS):
@@ -445,12 +565,15 @@ func _train(me: Commander, director: MatchDirector) -> Array:
 	var hands := workers(me).size() - 1 + queue.count("W")
 	var guns := soldiers(me).size() + queue.count("S")
 	var kind := ""
-	if hands < 2 or hands < strategist.workers and guns >= hands:
+	if hands < 2:
+		kind = "W"
+	# It is worth more than another worker on foot.
+	elif Simulated.find_all(Humvee).filter(func(one: Humvee) -> bool: return one.slot == me.slot and not one is Mlrs).size() + queue.count("H") < strategist.humvees:
+		kind = "H"
+	elif hands < strategist.workers and guns >= hands:
 		kind = "W"
 	elif not "A" in queue and int(director.arms_bank.get(me.slot, 0)) < (ARMS_SIEGE if strategist.posture == BotStrategist.Posture.SIEGE and facts(me, director).launcher else ARMS_LOW):
 		kind = "A"
-	elif Simulated.find_all(Humvee).filter(func(one: Humvee) -> bool: return one.slot == me.slot and not one is Mlrs).size() + queue.count("H") < strategist.humvees:
-		kind = "H"
 	elif guns < strategist.soldiers:
 		kind = "S"
 	return [] if kind == "" else [me.order_unit, [kind]]

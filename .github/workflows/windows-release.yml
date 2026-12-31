@@ -1,10 +1,15 @@
+# A tag like v0.2.0 builds the game and publishes it as a release. The launcher finds it there. The message of the tag is what the
+# launcher shows as news: git tag -a v0.2.0 -m "What is new". Started by hand, it only builds.
 name: Windows release build
 
 on:
   workflow_dispatch:
   push:
     tags:
-      - "v*"
+      - "v[0-9]*"
+
+permissions:
+  contents: write
 
 jobs:
   windows:
@@ -37,6 +42,10 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path "builds\windows" | Out-Null
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $number = $env:GITHUB_REF_NAME.TrimStart("v")
+            (Get-Content export_presets.cfg) -replace '^application/product_version=.*', "application/product_version=`"$number`"" | Set-Content export_presets.cfg
+          }
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE -ne 0) { throw "Godot import failed: $LASTEXITCODE" }
           & $env:GODOT --headless --path . --script res://tests/build_game.gd
@@ -50,10 +59,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $version = "v0.1.5"
-          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") {
-            $version = $env:GITHUB_REF_NAME
-          }
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "test" }
           $zip = "OilAndIron-windows-x64-$version.zip"
           Compress-Archive -Path "builds\windows\*" -DestinationPath "builds\$zip" -Force
           Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_ZIP=builds/$zip"
@@ -62,3 +68,13 @@ jobs:
         with:
           name: OilAndIron-windows-x64
           path: ${{ env.WINDOWS_ZIP }}
+
+      # The launcher owns "latest", so that its download link never changes.
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" "$WINDOWS_ZIP" --verify-tag --latest=false --title "Oil and Iron $GITHUB_REF_NAME" --notes "$(git tag -l --format='%(contents:subject)%0a%(contents:body)' "$GITHUB_REF_NAME")"

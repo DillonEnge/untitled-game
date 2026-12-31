@@ -1,0 +1,5 @@
+# What carries monitor.sculta: a foot on the rim of the table, left of the player who sits at -Y, and two bent rods. The origin is the middle of the table. Z-up meters.
+_base = revolve([(0, -1.2), (11, -1.2), (11, 0.8), (8.5, 3), (3, 4), (0, 4)], segs=14) | move(-108, -160, 0)
+_rod = tube([(-108, -160, 3), (-109, -159, 40), (-103, -156, 72), (-93, -151, 93)], r=1.6)
+_joint = sphere(2.8, segs=10) | move(-109, -159, 40)
+iron = _base | add(_rod) | add(_joint)

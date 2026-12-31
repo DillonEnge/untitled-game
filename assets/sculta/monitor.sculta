@@ -1,0 +1,6 @@
+# The small monitor left of each player, that shows what is wrong on their side. Built around the middle of its screen, which faces -Y. monitor_view.gd turns it to the player. Z-up meters.
+_case = box(36, 5, 25) | add(box(28, 9, 18, at=(0, 5, 0)))
+_brow = box(37, 5, 2, at=(0, -2, 12)) | add(box(2, 5, 25, at=(-17.5, -2, 0))) | add(box(2, 5, 25, at=(17.5, -2, 0))) | add(box(37, 5, 3, at=(0, -2, -11.5)))
+iron = _case | add(_brow) | add(sphere(3.4, segs=10) | move(0, 9.5, -3))
+glass_dark = box(33, 0.6, 21.4, at=(0, -2.6, 0.4))
+tally = cyl(0.8, 0.8, segs=10, axis=y, at=(14.6, -4.8, -11.5))
