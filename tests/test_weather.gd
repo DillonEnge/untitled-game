@@ -48,6 +48,19 @@ func _run() -> void:
 	_check(most > Air.HIDES * 0.6, "and there is a cloud over it that hides: %.1f" % most)
 	_check(hud._task_word(worker) == "Waits for oil", "then it waits for more oil: %s" % hud._task_word(worker))
 
+	# Less than a full can is worth a trip too, and burns for as much shorter.
+	Simulated.send_command(director.debug_store, [me.slot, 0, 9])
+	await _until(func() -> bool: return worker.carry_oil > 0, 30.0)
+	_check(worker.carry_oil == 9 and int(director.oil_bank[me.slot]) == 0, "it takes the last 9 L: %d, %d left" % [worker.carry_oil, int(director.oil_bank[me.slot])])
+	orders.refusal = ""
+	await _order(pond)
+	_check(orders.refusal == "", "with oil in hand nobody is told that there is none")
+	Simulated.send_command(director.debug_put, [worker, pond + Vector3(26.0 * side, 0.0, 0.0)])
+	await _until(func() -> bool: return worker.job == Worker.Job.BOIL, 15.0)
+	began = Match.time
+	await _until(func() -> bool: return worker.job != Worker.Job.BOIL, 12.0)
+	_check(absf(Match.time - began - 4.5) < 0.4, "and they burn for 4.5 s: %.1f" % (Match.time - began))
+
 	# A rocket up in the clouds.
 	Simulated.send_command(director.debug_plant_mlrs, [me.slot])
 	await _until(func() -> bool: return Simulated.find_all(Mlrs).size() == 1, 3.0)

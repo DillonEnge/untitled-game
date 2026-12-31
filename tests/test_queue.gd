@@ -51,6 +51,9 @@ func _run() -> void:
 	_check(orders.selected.size() == 2, "a click on that icon, between them, selects both")
 	await _order(Vector3(70.0 * side, 0.0, 0.0))
 	await _later(Vector3(70.0 * side, 0.0, 10.0))
+	await process_frame
+	await process_frame
+	_check(marks.ways == 2, "the squad has one line to its goal and one on to the next: %d lines" % marks.ways)
 	# One that is late holds the others up.
 	Simulated.send_command(director.debug_teleport, [b, Vector3(95.0 * side, 0.05, 0.0)])
 	await _ticks(4)

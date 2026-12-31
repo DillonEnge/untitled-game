@@ -54,7 +54,7 @@ var stray := 0.0
 
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
-@export var _tracer: PackedScene
+@export var bullet_scene: PackedScene
 
 
 func _ready() -> void:
@@ -259,7 +259,7 @@ func think(delta: float) -> void:
 				return
 			var aim := prey_at() if prey_alive() else mark
 			face_at(aim)
-			try_shot(aim, Rules.GUN_RANGE, delta)
+			try_shot(aim, Rules.AI_REACH, delta)
 		Duty.FETCH:
 			if rounds > 0:
 				goal = post
@@ -352,7 +352,7 @@ func prey_at() -> Vector3:
 func try_hold_shot(delta: float) -> void:
 	var found := false
 	var at := position
-	var best := Rules.GUN_RANGE
+	var best := Rules.AI_REACH
 	for foe: Soldier in Simulated.find_all(Soldier):
 		if foe.team_slot == team_slot or foe.hp <= 0:
 			continue
@@ -373,7 +373,7 @@ func try_hold_shot(delta: float) -> void:
 		wind = 0.0
 		return
 	face_at(at)
-	try_shot(at, Rules.GUN_RANGE, delta)
+	try_shot(at, Rules.AI_REACH, delta)
 
 
 func try_shot(at: Vector3, reach: float, delta: float) -> void:
@@ -391,13 +391,15 @@ func try_shot(at: Vector3, reach: float, delta: float) -> void:
 	var eye := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var to := at + Vector3(0.0, 0.6, 0.0) - eye
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
-	shoot(quaternion, pitch)
+	# It fires toward the enemy, with hands that are never quite still.
+	var off := scatter() * Rules.AI_STRAY
+	shoot(Quaternion(Vector3.UP, off.x) * quaternion, pitch + off.y)
 
 
-# A shot at an exact spot, as fast and as far as a player shoots, but never quite true.
+# A shot at an exact spot, as fast as a player shoots, but never quite true.
 func snipe(at: Vector3) -> void:
 	face_at(at)
-	if gun_wait > 0.0 or rounds <= 0 or flat(at) > Rules.GUN_RANGE:
+	if gun_wait > 0.0 or rounds <= 0:
 		return
 	gun_wait = Rules.GUN_RELOAD
 	var to := at - position - Vector3(0.0, Rules.EYE_H, 0.0)
@@ -475,90 +477,32 @@ func step_body(delta: float) -> void:
 		position.y = rules.floor_y(position)
 
 
-# The first thing on the crosshair's line stops the shot: an enemy is hurt, anything else is cover.
+# Sends a round that way. Each drifts off to a side of its own.
 func shoot(facing: Quaternion, pitch: float) -> void:
-	# The world as the shooter saw it, so a moving target is hit where it was aimed at.
-	var space := Simulated.rewind_3d()
-	if space == null:
-		return
 	rounds -= 1
-	var from := position + Vector3(0.0, Rules.EYE_H, 0.0)
-	var to := from + facing * Quaternion(Vector3.RIGHT, pitch) * Vector3(0.0, 0.0, -Rules.GUN_RANGE)
-	var query := PhysicsRayQueryParameters3D.create(from, to, 3)
-	query.exclude = [self]
-	var hit := space.intersect_ray(query)
-	var met := Hit.NOTHING
-	var on := On.METAL
-	if not hit.is_empty():
-		to = hit.position
-	# Neither has the ground.
-	var dug := 2.0
-	for rules: Rules in Simulated.find_all(Rules):
-		dug = rules.ground_hit(from, to)
-	if dug <= 1.0:
-		to = from.lerp(to, dug)
-	# A pipe has no body, because it lies at any angle.
-	var pipe: Pipe = null
-	var nearest := 1.0
-	for one: Pipe in Simulated.find_all(Pipe):
-		var part := one.struck(from, to)
-		if part <= nearest:
-			nearest = part
-			pipe = one
-	if pipe != null:
-		to = from.lerp(to, nearest)
-		pipe.hurt(Rules.GUN_DAMAGE, to)
-		met = Hit.COVER if pipe.slot == team_slot else Hit.HURT
-		on = On.GLASS
-	elif dug <= 1.0:
-		met = Hit.COVER
-		on = On.DIRT
-	elif not hit.is_empty():
-		met = Hit.COVER
-		var foe: Soldier = null
-		var hand: Worker = null
-		if hit.collider is Building or hit.collider is Deposit:
-			on = On.STONE
-		elif hit.collider is BoardTree or hit.collider is Bridge or hit.collider is Pickup:
-			on = On.WOOD
-		elif hit.collider is Heart:
-			on = On.GLASS
-		if hit.collider is Soldier:
-			if (hit.collider as Soldier).team_slot != team_slot:
-				foe = hit.collider as Soldier
-				met = foe.take_shot(to.y - foe.position.y)
-		elif hit.collider is Worker:
-			if (hit.collider as Worker).team_slot != team_slot:
-				hand = hit.collider as Worker
-				hand.apply_hurt(Rules.GUN_DAMAGE)
-				met = Hit.HURT
-		elif hit.collider is Machine:
-			if (hit.collider as Machine).slot != team_slot:
-				(hit.collider as Machine).hurt(Rules.GUN_DAMAGE)
-				met = Hit.HURT
-		elif hit.collider is Heart:
-			if (hit.collider as Heart).slot != team_slot:
-				(hit.collider as Heart).hurt(Rules.GUN_DAMAGE, to)
-				met = Hit.HURT
-		elif hit.collider is Humvee:
-			if (hit.collider as Humvee).slot != team_slot:
-				(hit.collider as Humvee).hurt(Rules.GUN_DAMAGE)
-				met = Hit.HURT
-		elif hit.collider is Bridge:
-			(hit.collider as Bridge).hurt(Rules.GUN_DAMAGE)
-			if (hit.collider as Bridge).slot != team_slot:
-				met = Hit.HURT
-		if possessed_by != 0 and (met == Hit.HURT or met == Hit.HELMET):
-			call_target(foe, hand, to)
+	var turned := facing * Quaternion(Vector3.RIGHT, pitch)
+	var side := scatter()
+	var bullet := bullet_scene.instantiate() as Bullet
+	bullet.slot = team_slot
+	bullet.gunner = self
+	bullet.shooter = owner_id
+	bullet.start = position + Vector3(0.0, Rules.EYE_H, 0.0)
+	bullet.position = bullet.start
+	bullet.velocity = turned * Vector3(0.0, 0.0, -Rules.GUN_SPEED)
+	bullet.drift = turned * Vector3(side.x, side.y, 0.0) * Rules.GUN_DRIFT
+	bullet.barrel = facing * Vector3(0.26, 0.88 - Rules.EYE_H, -0.8)
+	add_sibling(bullet)
 	var muzzle := position + facing * Vector3(0.26, 0.88, -0.8)
 	var shooter := owner_id
 	Simulated.view(func():
-		var streak := _tracer.instantiate() as Tracer
-		get_tree().current_scene.add_child(streak)
-		streak.show_shot(Fx.live.leaves.bind(self, muzzle, shooter), to)
 		Fx.live._count("tracer")
-		Fx.live.shot(muzzle, to, met, shooter, on)
+		Fx.live.shot(muzzle, shooter)
 	)
+
+
+# A spot on a disc of radius 1, every part of it as likely as the next.
+func scatter() -> Vector2:
+	return Vector2.from_angle(randf() * TAU) * sqrt(randf())
 
 
 func _process(_delta: float) -> void:

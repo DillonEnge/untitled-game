@@ -138,6 +138,8 @@ const HUMVEE_SPEED := 14.0
 const HUMVEE_ACCEL := 12.0
 const HUMVEE_TURN := 1.8
 const HUMVEE_BOARD := 3.0
+# What a vehicle takes from the enemy's units and structures it runs into, for each meter a second of the speed it hits them with.
+const RAM := 0.5
 # A soldier at the wheel and three more, soldiers or workers.
 const HUMVEE_SEATS := 4
 # How much metal it hauls, how near a worker has to be to put some in, and how near metal lies to where it waits for that.
@@ -154,7 +156,7 @@ const HEAD_DAMAGE := 3
 const SQUAD_RANGE := 25.0
 const SQUAD_GAP := 2.5
 const MARK_SEC := 3.0
-# Unordered soldiers shoot only this far, slower than a possessed gun, after a short pause.
+# Unordered soldiers shoot at quiet enemies only this near, slower than a possessed gun, after a short pause.
 const HOLD_SIGHT := 16.0
 const AI_RANGE := 18.0
 const AI_RELOAD := 1.2
@@ -166,8 +168,14 @@ const MINE_SEC := 2.0
 const BASE_RANGE := 30.0
 const GUN_DAMAGE := 1
 const GUN_RELOAD := 0.4
-# Under a quarter of the table: a fight has to close in before it starts.
-const GUN_RANGE := 40.0
+# How fast a round flies, and how hard it drifts to a side at most, in meters a second for each second. From 10 m all rounds land within
+# 13 cm of where they were aimed, the size of a plate. From 20 m that is 0.5 m and from 40 m 2 m. Nothing else limits the range.
+const GUN_SPEED := 150.0
+const GUN_DRIFT := 58.5
+# How far off a soldier without a player notices the flash of a gun and shoots back. Farther off hardly a round would hit.
+const AI_REACH := 40.0
+# How far its hands stray from its aim at most, in radians.
+const AI_STRAY := 0.03
 # Metal a bridge takes, carried to it one load at a time, and the hits that bring it down.
 const BRIDGE_COST := 4
 const BRIDGE_HP := 20
@@ -240,7 +248,7 @@ const ROCKET_ARC := 30.0
 # How high one goes off that is set to burst in the clouds.
 const ROCKET_HIGH := 48.0
 const ROCKET_RADIUS := 5.0
-# A worker burns one can of oil at a pond in this time, and it boils this much of the water away. A full pond has 40.
+# A worker burns one full can of oil at a pond in this time, and it boils this much of the water away. A full pond has 40.
 const BOIL_SEC := 10.0
 const BOIL_WATER := 5.0
 const ROCKET_SOLDIER := 2

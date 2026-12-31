@@ -154,11 +154,6 @@ func fired() -> void:
 	_flash.position = Fx.MUZZLE + Vector3(0.0, 0.0, -_flash.scale.z * 0.42)
 
 
-# Where a round seems to leave the rifle, far enough out that its trail does not fill the view.
-func muzzle(cam: Camera3D) -> Vector3:
-	return cam.global_position + cam.global_position.direction_to(_rifle.global_transform * Fx.MUZZLE) * 1.6
-
-
 # The movement of a head on a jet: it tips with the thrust and has no steps to bob with. calm is the player's setting for shaking, 0 to 1.
 func glide(body: Soldier, yaw: float, pitch: float, aiming: bool, calm: float, delta: float) -> void:
 	aimed = move_toward(aimed, 1.0 if aiming else 0.0, delta * 6.0)

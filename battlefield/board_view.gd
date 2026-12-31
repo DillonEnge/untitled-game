@@ -74,11 +74,13 @@ const HELMET_CLEAR := 1.0
 func _process(delta: float) -> void:
 	var mine := _my_slot()
 	var eye := get_viewport().get_camera_3d().global_position
+	# On foot the hills, walls and fog that are drawn cover an enemy, as much of it as they reach. One line to its chest cannot tell:
+	# with only the head over a rise it would be gone, and shoot from there.
+	var on_foot := eye.y < Rules.GLASS_H
 	_paint($BaseSlot0, team(0).darkened(0.6))
 	_paint($BaseSlot1, team(1).darkened(0.6))
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		var seen := _seen(soldier, soldier.team_slot == mine)
-		soldier.visible = (seen or soldier.team_slot == mine) and soldier.ride == null
+		soldier.visible = soldier.ride == null and (on_foot or _seen(soldier, soldier.team_slot == mine))
 		_paint(soldier, team(soldier.team_slot))
 		# From inside a soldier the camera sits in its helmet.
 		var inside := eye.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) <= HELMET_CLEAR
@@ -98,8 +100,7 @@ func _process(delta: float) -> void:
 		if not humvee is Mlrs or (humvee as Mlrs).built():
 			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
 	for worker: Worker in Simulated.find_all(Worker):
-		var seen := _seen(worker, worker.team_slot == mine)
-		worker.visible = (seen or worker.team_slot == mine) and worker.ride == null
+		worker.visible = worker.ride == null and (on_foot or _seen(worker, worker.team_slot == mine))
 		_paint(worker, team(worker.team_slot).darkened(0.25))
 		if worker.visible:
 			Hover.step(worker, false, delta)
@@ -266,7 +267,7 @@ func _show_ping(head: FocusHead) -> void:
 	post.scale = Vector3(beat, 1.0, beat)
 
 
-# Your own units stay marked. An enemy shows only with a clear line from this camera.
+# Your own units always show. From the table an enemy shows only with a clear line from this camera.
 # Measuring the air on each line costs time, so each enemy is looked at on every fifth frame.
 func _seen(unit: Node3D, own: bool) -> bool:
 	if own:
@@ -288,8 +289,8 @@ func _paint(node: Node, color: Color) -> void:
 
 
 func _paint_parts(node: Node, color: Color) -> void:
-	# glass_view.gd shades it.
-	if node.name == "GlassBox":
+	# glass_view.gd shades the one, and visor_view.gd the other.
+	if node.name == "GlassBox" or node.name == "lens":
 		return
 	if color.a < 1.0:
 		# A see-through plan or glow is one color, whatever its parts are.

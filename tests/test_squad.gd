@@ -30,6 +30,7 @@ func _run() -> void:
 	await _teleport(foe, lead.position + Vector3(-30.0 * side, 0.0, 0.0))
 	await _ticks(60)
 	_check(foe.hp == Rules.SOLDIER_HP, "the squad holds fire past its own range")
+	await _teleport(foe, lead.position + Vector3(-7.0 * side, 0.0, 0.0))
 	await _shoot_at(foe, 0.6)
 	_check(foe.hp < Rules.SOLDIER_HP, "the leader hits the enemy")
 	var deadline := Time.get_ticks_msec() + 15000
@@ -47,8 +48,8 @@ func _run() -> void:
 	# Out of reach, or it may shoot at the enemy as well.
 	await _teleport(mate, me.base_position() + Vector3(-28.0 * side, 0.05, 40.0))
 	foe = _enemy_soldier()
-	await _teleport(foe, lead.position + Vector3(-28.0 * side, 0.0, 0.0))
-	await _ticks(30)
+	await _teleport(foe, lead.position + Vector3(-6.0 * side, 0.0, 0.0))
+	await _ticks(10)
 	_check(foe.helmet and (foe.get_node("Helmet") as Node3D).visible, "a soldier starts with a helmet")
 	await _shoot_at(foe, 1.2)
 	_check(not foe.helmet and foe.hp == Rules.SOLDIER_HP, "the first head shot takes the helmet and not the soldier: helmet %s, hp %d, the mate has fired %d" % [foe.helmet, foe.hp, Rules.ROUNDS - mate.rounds])

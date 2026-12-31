@@ -164,8 +164,8 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	_check(enemy != null, "an enemy soldier can be spawned for debugging")
 	if enemy == null:
 		return
-	# Halfway along the shot, the enemy takes the bullet meant for the heart.
-	var between := soldier.position.lerp(heart.position, 0.5)
+	# Close by on the way of the shot, the enemy takes the bullet meant for the heart.
+	var between := soldier.position.move_toward(heart.position, 6.0)
 	Simulated.send_command(director.debug_teleport, [enemy, Vector3(between.x, 0.05, between.z)])
 	await _ticks(30)
 	_look_at(enemy.position + Vector3(0.0, 0.6, 0.0))
@@ -181,7 +181,7 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	for s: Soldier in Simulated.find_all(Soldier):
 		if s.team_slot == me.slot and s != soldier:
 			friend = s
-	between = soldier.position.lerp(heart.position, 0.5)
+	between = soldier.position.move_toward(heart.position, 6.0)
 	Simulated.send_command(director.debug_teleport, [friend, Vector3(between.x, 0.05, between.z)])
 	await _ticks(30)
 	_look_at(friend.position + Vector3(0.0, 0.6, 0.0))
@@ -189,12 +189,13 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	before = heart.glass_hp
 	await _shoot(4)
 	_check(friend.hp == hp and heart.glass_hp == before and heart.hp == heart_hp, "your own soldier blocks the shot unhurt")
-	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + Rules.GUN_RANGE + 15.0, 0.05, 14.0)])
+	Simulated.send_command(director.debug_teleport, [soldier, Vector3(-Rules.BASE_X + 55.0, 0.05, 14.0)])
 	await _ticks(30)
 	_look_at(heart.position + chest)
 	before = heart.glass_hp
 	await _shoot(4)
-	_check(heart.glass_hp == before and heart.hp == heart_hp, "a shot stops at the gun's range")
+	await _until(func() -> bool: return heart.glass_hp < before, 2.0)
+	_check(heart.glass_hp < before, "a shot goes on until something stops it: the heart is hit from 55 m")
 	Simulated.send_command(director.debug_teleport, [friend, Vector3(40.0, 0.05, 20.0)])
 
 

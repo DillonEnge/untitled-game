@@ -130,7 +130,7 @@ func _step(delta: float, _input: PlayInput) -> void:
 		position = ride.position
 		velocity = Vector3.ZERO
 		for director: MatchDirector in Simulated.find_all(MatchDirector):
-			if carry_metal > 0 and director.near_base(team_slot, position):
+			if carry_metal > 0 and ride.builds == "" and director.near_base(team_slot, position):
 				deliver()
 				ride.loads += 1
 		return
@@ -220,21 +220,22 @@ func _step(delta: float, _input: PlayInput) -> void:
 		Job.TO_PLAN:
 			carry_to_plan(delta)
 		Job.TO_OIL:
-			if oil_left() < Rules.CAN:
+			if oil_left() <= 0:
 				change_job(Job.IDLE)
 				stand(delta)
 			elif reached(home_spot(), Rules.BASE_RANGE, delta):
+				# What there is, if that does not fill the can.
+				carry_oil = mini(oil_left(), Rules.CAN)
 				for director: MatchDirector in Simulated.find_all(MatchDirector):
-					director.store(team_slot, 0, -Rules.CAN)
-				carry_oil = Rules.CAN
+					director.store(team_slot, 0, -carry_oil)
 		Job.TO_POND:
 			if not can_reach(pond):
 				task = ""
 				change_job(Job.IDLE)
 				stand(delta)
 			elif Air.pond_at(position) <= 1.0 and flat(pond) < 30.0:
+				burns = Rules.BOIL_SEC * float(carry_oil) / float(Rules.CAN)
 				carry_oil = 0
-				burns = Rules.BOIL_SEC
 				change_job(Job.BOIL)
 				stand(delta)
 			else:
@@ -267,7 +268,8 @@ func ride_belt(delta: float) -> void:
 func next_step() -> void:
 	if truck != null and (not is_instance_valid(truck) or truck.hp <= 0 or truck.driver == null):
 		truck = null
-	if truck != null and (carry_metal > 0 or truck.done_here()):
+	# Back into the humvee: with metal from where it was dug, and without from the plan.
+	if truck != null and (carry_metal > 0 or truck.done_here() if task == "O" else carry_metal == 0 or not plan_open(task)):
 		board_for = truck
 		change_job(Job.BOARD)
 		return
@@ -282,7 +284,7 @@ func next_step() -> void:
 	elif task == "S":
 		if carry_oil > 0:
 			change_job(Job.TO_POND)
-		elif oil_left() >= Rules.CAN:
+		elif oil_left() > 0:
 			change_job(Job.TO_OIL)
 	elif task != "":
 		pick_ore()
@@ -328,30 +330,22 @@ func carry_to_plan(delta: float) -> void:
 		change_job(Job.IDLE)
 		stand(delta)
 		return
+	if not reached(site(task), Rules.MINE_RANGE + (1.5 if task == "M" else 0.0), delta):
+		return
 	match task:
 		"P":
 			var pipe := pipe_job()
-			if reached(pipe.tear if pipe.built() else pipe.near_point(position), Rules.MINE_RANGE, delta):
-				if pipe.built():
-					pipe.patch()
-				else:
-					pipe.add_metal(carry_metal)
-				carry_metal = 0
+			if pipe.built():
+				pipe.patch()
+			else:
+				pipe.add_metal(carry_metal)
 		"B":
-			var bridge := bridge_job()
-			if reached(bridge_spot(bridge), Rules.MINE_RANGE, delta):
-				bridge.add_metal(carry_metal)
-				carry_metal = 0
+			bridge_job().add_metal(carry_metal)
 		"M":
-			var mlrs := mlrs_job()
-			if reached(mlrs.position, Rules.MINE_RANGE + 1.5, delta):
-				mlrs.add_metal(carry_metal)
-				carry_metal = 0
+			mlrs_job().add_metal(carry_metal)
 		"T":
-			var trench := trench_job()
-			if reached(trench.position, Rules.MINE_RANGE, delta):
-				trench.add_metal(carry_metal)
-				carry_metal = 0
+			trench_job().add_metal(carry_metal)
+	carry_metal = 0
 
 
 # Walks to a spot. True on the step it gets there, and the worker then takes its next step.
@@ -413,11 +407,12 @@ func stock() -> int:
 	return 0
 
 
-# Where the plan it builds stands. A miner has none, and only counts its own way.
-func site() -> Vector3:
-	match task:
+# Where to bring metal for a plan of this kind. A miner has none, and only counts its own way.
+func site(kind: String) -> Vector3:
+	match kind:
 		"P":
-			return pipe_job().near_point(position)
+			var pipe := pipe_job()
+			return pipe.tear if pipe.built() else pipe.near_point(position)
 		"B":
 			return bridge_spot(bridge_job())
 		"M":
@@ -446,7 +441,7 @@ func pick_ore() -> void:
 		change_job(Job.TO_ORE)
 		return
 	ore = null
-	var to := site()
+	var to := site(task)
 	var best := 10000.0
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		if deposit.remaining > 0 and can_reach(deposit.position) and trip(deposit.position, to) < best:
@@ -481,7 +476,7 @@ func truck_here() -> Humvee:
 	var best: Humvee = null
 	var near := flat(home_spot())
 	for humvee: Humvee in Simulated.find_all(Humvee):
-		if humvee.slot == team_slot and humvee.hp > 0 and humvee.driver != null and humvee.haul != Vector3.ZERO and flat(humvee.haul) < near and (Rules.bank(position) >= 0.0) == (Rules.bank(humvee.haul) >= 0.0):
+		if humvee.slot == team_slot and humvee.hp > 0 and humvee.driver != null and humvee.haul != Vector3.ZERO and humvee.builds == "" and flat(humvee.haul) < near and (Rules.bank(position) >= 0.0) == (Rules.bank(humvee.haul) >= 0.0):
 			near = flat(humvee.haul)
 			best = humvee
 	return best

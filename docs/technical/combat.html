@@ -36,7 +36,7 @@
       <section>
         <h3>Gun</h3>
         <div>
-        <p><span class="path">shoot</span> casts from the soldier's own script. Mask 3. Range 40 m. The query excludes only the shooter.</p>
+        <p><span class="path">shoot</span> spawns a <span class="path">Bullet</span>, 150 m a second, with a constant random sideways acceleration of up to <span class="path">GUN_DRIFT</span>. Its offset grows with the square of the distance: 0.13 m at 10 m, 0.5 m at 20 m, 2 m at 40 m. Each tick casts one part of its way, mask 3, until it meets something or leaves the glass. Soldiers without a player also turn their aim by up to <span class="path">AI_STRAY</span>, and notice shots within <span class="path">AI_REACH</span>, 40 m.</p>
         </div>
       </section>
       <section>

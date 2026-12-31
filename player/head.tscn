@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://player/head.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/head.glb" id="2"]
@@ -21,6 +21,9 @@
 [ext_resource type="PackedScene" path="res://assets/sculta/monitor.glb" id="17"]
 [ext_resource type="PackedScene" path="res://assets/sculta/monitor_arm.glb" id="18"]
 [ext_resource type="Script" path="res://player/monitor_view.gd" id="19"]
+
+[ext_resource type="PackedScene" path="res://assets/sculta/visor.glb" id="20"]
+[ext_resource type="Script" path="res://player/visor_view.gd" id="21"]
 
 [node name="FocusHead" type="Node3D"]
 script = ExtResource("1")
@@ -89,3 +92,8 @@ script = ExtResource("8")
 script = ExtResource("19")
 
 [node name="Model" parent="Body/Monitor" instance=ExtResource("17")]
+
+[node name="Visor" type="Node3D" parent="."]
+script = ExtResource("21")
+
+[node name="Model" parent="Visor" instance=ExtResource("20")]

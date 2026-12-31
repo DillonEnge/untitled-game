@@ -189,7 +189,9 @@ func _watch_body(me: Commander) -> void:
 	var body: Soldier = null
 	if me != null and me.mode == Commander.Mode.POSSESSED and is_instance_valid(me.possessed):
 		body = me.possessed
-	if body != null and body == _body and body.hp < _body_hp:
+	# The hit that kills it also ends the control of it.
+	var died := me != null and me.mode == Commander.Mode.SPECTATING and _body_hp > 0
+	if died or body != null and body == _body and body.hp < _body_hp:
 		_red.color.a = 0.45
 		_flat("hurt")
 	_body = body
@@ -293,17 +295,8 @@ func _hands() -> Node:
 	return get_node("../MacroRig").get("hands")
 
 
-# Where the trail of a shot starts. The player who fired sees it leave the rifle in their hands, and anybody else the gun as it
-# is drawn, which tips with the jet of the soldier.
-func leaves(soldier: Node3D, muzzle: Vector3, shooter: int) -> Vector3:
-	if _own(shooter):
-		return _hands().call("muzzle", get_viewport().get_camera_3d())
-	var gun := soldier.get_node_or_null("Gun") as Node3D if is_instance_valid(soldier) else null
-	return gun.global_transform * MUZZLE if gun != null else muzzle
-
-
-# met is a Soldier.Hit. shooter is the player who fired, or 0 when the soldier fired on its own.
-func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
+# shooter is the player who fired, or 0 when the soldier fired on its own.
+func shot(from: Vector3, shooter: int) -> void:
 	var mine := _own(shooter)
 	_bang(from, mine)
 	_flare(from + Vector3(0.0, 0.25, 0.0), 1.0)
@@ -311,8 +304,11 @@ func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
 		_hands().call("fired")
 	else:
 		_flash(from, 0.2, Color(1.0, 0.85, 0.4), 0.08)
-	# The round has to get there first.
-	await get_tree().create_timer(from.distance_to(to) / Tracer.SPEED).timeout
+
+
+# A round from there struck here. met is a Soldier.Hit, and on is a Soldier.On.
+func landed(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
+	var mine := _own(shooter)
 	if on == Soldier.On.DIRT and absf(Rules.bank(to)) < Rules.RIVER_HX:
 		on = Soldier.On.WET
 	if met == Soldier.Hit.COVER or met == Soldier.Hit.HURT:

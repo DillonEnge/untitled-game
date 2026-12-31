@@ -88,6 +88,7 @@ func _ready() -> void:
 	Simulated.command(debug_plant_pipe).with_sender().dev()
 	Simulated.command(debug_lay_pipe).with_sender().dev()
 	Simulated.command(debug_hurt_pipe).with_sender().dev()
+	Simulated.command(debug_break_bridges).with_sender().dev()
 	Simulated.command(debug_hurt_units).with_sender().dev()
 	Simulated.command(debug_plant_mlrs).with_sender().dev()
 	Simulated.command(debug_fire_mlrs).with_sender().dev()
@@ -1418,6 +1419,13 @@ func debug_hurt_units(sender: int, slot: int, foot: int, vehicle: int) -> void:
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if humvee.slot == slot:
 			humvee.hp -= vehicle
+
+
+func debug_break_bridges(sender: int) -> void:
+	if sender != host_player:
+		return
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		bridge.hurt(1000)
 
 
 func debug_hurt_pipe(sender: int, slot: int, amount: int) -> void:

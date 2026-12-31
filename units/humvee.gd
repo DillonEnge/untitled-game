@@ -28,12 +28,21 @@ var serves: Humvee
 # comes back. Workers who came on foot load what they dig as cargo. Without a crew of its own it waits until that is full.
 var cargo := 0
 var haul := Vector3.ZERO
+# The letter of the plan its workers build, see Worker.task, or "". They fetch metal with it, get out at the plan, put the metal in and
+# get back in, until the plan is done.
+var builds := ""
+# Where it stops for that.
+var yard := Vector3.ZERO
 # How many loads it has brought since its last order.
 var loads := 0
 var duty: Duty = Duty.HOLD
 var goal := Vector3.ZERO
 # Forward speed while a player steers. The engine sound follows it.
 var speed := 0.0
+# How fast it really went in the last step, from where it was then, and what its last move left of its speed.
+var ran := Vector3.ZERO
+var stood := Vector3.ZERO
+var slid := Vector3.ZERO
 # The way around trenches, where it leads, and how long until it is looked for again.
 var path: Array[Vector3] = []
 var path_end := Vector3.ZERO
@@ -46,6 +55,21 @@ func _ready() -> void:
 
 func hurt(amount: int) -> void:
 	hp = maxi(0, hp - amount)
+
+
+# Every order ends the run it was on.
+func end_run() -> void:
+	serves = null
+	haul = Vector3.ZERO
+	builds = ""
+	loads = 0
+
+
+# Builds the plan of this kind with the workers aboard.
+func order_build(kind: String) -> void:
+	end_run()
+	builds = kind
+	duty = Duty.HOLD
 
 
 func order_drive(at: Vector3) -> void:
@@ -181,21 +205,22 @@ func idle_hands() -> bool:
 	return false
 
 
-func send_hands() -> void:
-	# On the side of the metal, next to each other, so that the humvee is not in their way.
-	var to := haul - position
+# Lets out those with empty hands to mine, or those with metal to put it into the plan.
+func send_hands(at: Vector3, kind: String) -> void:
+	# On that side, next to each other, so that the humvee is not in their way.
+	var to := at - position
 	for deposit: Deposit in Simulated.find_all(Deposit):
-		if deposit.remaining > 0 and deposit.position.distance_to(haul) <= Rules.HAUL_REACH:
+		if kind == "O" and deposit.remaining > 0 and deposit.position.distance_to(at) <= Rules.HAUL_REACH:
 			to = deposit.position - position
 	to.y = 0.0
 	to = to.normalized() if to.length() > 0.1 else quaternion * Vector3(0.0, 0.0, -1.0)
 	var next := 0
 	for worker: Worker in Simulated.find_all(Worker):
-		if worker.ride == self and worker.carry_metal == 0:
+		if worker.ride == self and (worker.carry_metal == 0) == (kind == "O"):
 			worker.ride = null
 			var along := 1.2 * float(next % 3 - 1)
 			worker.position = position + to * 1.9 + Vector3(-to.z * along, 0.0, to.x * along)
-			worker.give_task("O")
+			worker.give_task(kind)
 			worker.truck = self
 			next += 1
 
@@ -260,7 +285,7 @@ func _step(delta: float, input: PlayInput) -> void:
 		stand(delta)
 		return
 	if driver != null and owner_id != 0:
-		serves = null
+		end_run()
 		haul = position if metal_near(position) else Vector3.ZERO
 		steer(input.move, delta)
 		return
@@ -272,12 +297,12 @@ func _step(delta: float, input: PlayInput) -> void:
 	if rolls and onward != Vector3.ZERO and flat(goal) <= 1.6:
 		goal = onward
 		onward = Vector3.ZERO
-	if hands_out() > 0 or haul != Vector3.ZERO and coming() > 0:
+	if hands_out() > 0 or (haul != Vector3.ZERO or builds != "") and coming() > 0:
 		# It leaves nobody behind.
 		stand(delta)
 		return
-	# Beside the metal, not on top of it.
-	if flat(goal) <= (3.2 if haul != Vector3.ZERO and goal == haul else 1.6):
+	# Beside the metal or the plan, not on top of it.
+	if flat(goal) <= (3.2 if haul != Vector3.ZERO and goal == haul else 7.0 if builds != "" and goal == yard else 1.6):
 		duty = Duty.HOLD
 		rolls = false
 		stand(delta)
@@ -287,6 +312,9 @@ func _step(delta: float, input: PlayInput) -> void:
 
 # Between its base, where the crate fills, and the launcher it serves. Both fill by themselves, see MatchDirector.tick_supply().
 func supply() -> void:
+	if builds != "":
+		build()
+		return
 	if haul != Vector3.ZERO:
 		fetch()
 		return
@@ -317,7 +345,61 @@ func fetch() -> void:
 		if hands_out() == 0:
 			order_drive(stop)
 	elif stop == haul:
-		send_hands()
+		send_hands(haul, "O")
+
+
+# Between the plan and the metal that makes the shortest trip, in the ground or at the base.
+func build() -> void:
+	var hand: Worker = null
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.hp > 0 and (worker.ride == self or worker.truck == self):
+			hand = worker
+	if hand == null:
+		# Nobody is left to build it, unless they are on their way.
+		if coming() == 0:
+			end_run()
+		return
+	if hands_out() > 0:
+		return
+	var home := Vector3((Rules.BASE_X - 32.0) * (1.0 if slot == 0 else -1.0), 0.0, 12.0)
+	var full := hauled() > cargo
+	if not hand.plan_open(builds):
+		end_run()
+		if full:
+			order_drive(home)
+		return
+	yard = hand.site(builds)
+	var from := Vector3.ZERO
+	var best := 10000.0
+	for deposit: Deposit in Simulated.find_all(Deposit):
+		if deposit.remaining > 0 and hand.can_reach(deposit.position) and hand.trip(deposit.position, yard) < best:
+			best = hand.trip(deposit.position, yard)
+			from = deposit.position
+	for drop: Pickup in Simulated.find_all(Pickup):
+		if drop.metal > 0 and hand.can_reach(drop.position) and hand.trip(drop.position, yard) < best:
+			best = hand.trip(drop.position, yard)
+			from = drop.position
+	if hand.stock() > 0 and hand.can_reach(home) and hand.trip(home, yard) < best:
+		from = home
+	# With some metal aboard it takes on more only where it stands.
+	if idle_hands() and from != Vector3.ZERO and (not full or flat(from) <= 3.5):
+		haul = from if from != home else Vector3.ZERO
+		if flat(from) > 3.5:
+			order_drive(from)
+		elif from != home:
+			send_hands(from, "O")
+		else:
+			for worker: Worker in Simulated.find_all(Worker):
+				if worker.ride == self and worker.carry_metal == 0 and worker.stock() > 0:
+					worker.carry_metal = Rules.CARRY_CAP
+					for director: MatchDirector in Simulated.find_all(MatchDirector):
+						director.store(slot, -Rules.CARRY_CAP, 0)
+	elif full:
+		haul = Vector3.ZERO
+		if flat(yard) > 8.5:
+			order_drive(yard)
+		else:
+			send_hands(yard, builds)
 
 
 # On the belt of its forge. Orders wait until it stands on the ground.
@@ -402,8 +484,98 @@ func step_body(delta: float) -> void:
 		position = rules.dry_spot(position)
 		velocity = rules.dry_velocity(position, velocity, delta)
 	var was := position
+	var went := velocity
 	move_and_slide()
 	tank = maxf(0.0, tank - Vector2(velocity.x, velocity.z).length() * delta * Rules.BURN)
 	for rules: Rules in Simulated.find_all(Rules):
-		position = rules.on_table(rules.off_rails(was, rules.off_pipes(was, position, 1.5), 0.8))
+		var free := rules.off_pipes(was, position, 1.5)
+		ram_pipe(free - position)
+		# The engine moves it only after this step, so this is what the last one did. A jump is not a run-up.
+		ran = (free - stood) / delta
+		ran.y = 0.0
+		if ran.length() > top_speed() * 1.5:
+			ran = Vector3.ZERO
+		stood = free
+		position = rules.on_table(rules.off_rails(was, free, 0.8))
 		position.y = rules.ground(position) + rules.deck(position) + rules.climb(position)
+	# What breaks does not stop it.
+	if ram():
+		velocity = went
+	slid = velocity
+
+
+# Hurts the enemy's units and structures it met in this step, the more the faster it ran into them. True when that broke all of them.
+func ram() -> bool:
+	var broke := 0
+	var met := get_slide_collision_count()
+	var struck := false
+	for i in range(met):
+		var hit := get_slide_collision(i)
+		var into := -hit.get_normal()
+		# Once it has been stopped there is no speed left, however hard it pushes.
+		var hard := minf(ran.dot(into), slid.dot(into))
+		var gone := false
+		if hit.get_collider() is Soldier:
+			var soldier := hit.get_collider() as Soldier
+			var blow := impact(hard, soldier.velocity.dot(into))
+			if soldier.team_slot != slot and soldier.hp > 0 and blow > 0:
+				soldier.apply_hurt(blow)
+				struck = true
+			gone = soldier.hp <= 0
+		elif hit.get_collider() is Worker:
+			var worker := hit.get_collider() as Worker
+			var blow := impact(hard, worker.velocity.dot(into))
+			if worker.team_slot != slot and worker.hp > 0 and blow > 0:
+				worker.apply_hurt(blow)
+				struck = true
+			gone = worker.hp <= 0
+		elif struck:
+			# It has given its blow already.
+			pass
+		elif hit.get_collider() is Humvee:
+			var other := hit.get_collider() as Humvee
+			var blow := impact(hard, other.ran.dot(into))
+			if other.slot != slot and blow > 0:
+				other.hurt(blow)
+				struck = true
+		elif hit.get_collider() is Machine:
+			var machine := hit.get_collider() as Machine
+			if machine.slot != slot and impact(hard, 0.0) > 0:
+				machine.hurt(impact(hard, 0.0))
+				struck = true
+		else:
+			# The case of the heart stands on a plinth, which takes the blow for it.
+			for heart: Heart in Simulated.find_all(Heart):
+				var off := hit.get_position() - heart.position
+				if heart.slot != slot and impact(hard, 0.0) > 0 and absf(off.x) < Rules.HEART_HALF.x + 1.5 and absf(off.z) < Rules.HEART_HALF.z + 1.5:
+					heart.hurt(impact(hard, 0.0), hit.get_position())
+					struck = true
+		if gone:
+			broke += 1
+	if struck:
+		clang()
+	return met > 0 and broke == met
+
+
+# A pipe has no body, so it only shows in how far it pushed this back.
+func ram_pipe(back: Vector3) -> void:
+	back.y = 0.0
+	if back.length() < 0.001:
+		return
+	var blow := impact(ran.dot(-back.normalized()), 0.0)
+	if blow <= 0:
+		return
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.slot != slot and pipe.stands.size() > 1 and flat(pipe.near_point(position)) < 3.0:
+			pipe.hurt(blow, position)
+			clang()
+
+
+# hard is how fast this ran into it, and flees how fast that got away.
+func impact(hard: float, flees: float) -> int:
+	return int(maxf(0.0, hard - maxf(0.0, flees)) * Rules.RAM)
+
+
+func clang() -> void:
+	var at := position + ran.normalized() * 1.5 + Vector3(0.0, 0.8, 0.0)
+	Simulated.view(func(): Fx.live.play("thud", at, 0.0))

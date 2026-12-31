@@ -49,7 +49,7 @@ func _run() -> void:
 	if fx._rings.size() == 1:
 		var ring := fx._rings.values()[0] as Node3D
 		_check(Vector2(ring.position.x - spot.x, ring.position.z - spot.z).length() < 0.5, "the mark is where it lands")
-	var deadline := Time.get_ticks_msec() + 20000
+	var deadline := Time.get_ticks_msec() + 8000
 	while not Simulated.find_all(Rocket).is_empty() and Time.get_ticks_msec() < deadline:
 		await process_frame
 	await _ticks(6)
@@ -101,7 +101,7 @@ func _run() -> void:
 	for running: Node3D in Simulated.find_all(Dome) + Simulated.find_all(Machine).filter(func(one: Machine) -> bool: return one.kind == 0):
 		_check(running.get_node_or_null("Running") != null, "the %s is heard running" % ("dome" if running is Dome else "forge"))
 	_check(int(fx.played.get("tracer", 0)) >= 1, "a round flies from the gun")
-	deadline = Time.get_ticks_msec() + 8000
+	deadline = Time.get_ticks_msec() + 20000
 	while int(fx.played.get("hurt", 0)) == 0 and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_check(int(fx.played.get("hurt", 0)) >= 1, "being hit is heard")

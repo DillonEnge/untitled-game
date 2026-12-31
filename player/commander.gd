@@ -105,6 +105,7 @@ func _ready() -> void:
 	Simulated.command(send_rest).with_sender()
 	Simulated.command(send_board).with_sender()
 	Simulated.command(send_drive).with_sender()
+	Simulated.command(send_build_ride).with_sender()
 	Simulated.command(send_leave_ride).with_sender()
 	Simulated.command(steer).with_sender()
 	Simulated.command(gaze).with_sender()
@@ -443,7 +444,7 @@ func parked(humvee: Humvee) -> bool:
 	if humvee is Mlrs:
 		var mlrs := humvee as Mlrs
 		return mlrs.due == 0 and mlrs.state != Mlrs.State.DEPLOYING and mlrs.state != Mlrs.State.PACKING
-	return humvee.serves == null and humvee.haul == Vector3.ZERO or humvee.loads > 0
+	return humvee.serves == null and humvee.haul == Vector3.ZERO and humvee.builds == "" or humvee.loads > 0
 
 
 # Meanwhile the unit or its target may have died, or the player may have stepped into it.
@@ -529,11 +530,11 @@ func tell_driver(order: Spoken, humvee: Humvee) -> void:
 		"fire":
 			if humvee is Mlrs:
 				(humvee as Mlrs).fire(order.kind == "all")
+		"task":
+			humvee.order_build(order.kind)
 		"drive":
+			humvee.end_run()
 			humvee.order_drive(order.at)
-			humvee.serves = null
-			humvee.haul = Vector3.ZERO
-			humvee.loads = 0
 			# Sent to a launcher, it keeps bringing it arms.
 			if not humvee is Mlrs and humvee.flat(order.at) > 1.0:
 				for director: MatchDirector in Simulated.find_all(MatchDirector):
@@ -658,6 +659,15 @@ func send_drive(sender: int, humvee: Humvee, at: Vector3) -> void:
 		var order := Spoken.new("drive")
 		order.humvee = humvee
 		order.at = on_table(at)
+		speak(order)
+
+
+# The workers aboard build the plan of this kind.
+func send_build_ride(sender: int, humvee: Humvee, kind: String) -> void:
+	if can_drive(sender, humvee) and not humvee is Mlrs and (kind == "B" or kind == "P" or kind == "M" or kind == "T"):
+		var order := Spoken.new("task")
+		order.humvee = humvee
+		order.kind = kind
 		speak(order)
 
 
