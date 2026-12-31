@@ -57,7 +57,9 @@ func _run() -> void:
 	var had := mlrs.arms + mlrs.left * Rules.ROCKET_ARMS
 	await _until(func() -> bool: return mlrs.arms + mlrs.left * Rules.ROCKET_ARMS >= had + 6, 60.0)
 	_check(mlrs.arms + mlrs.left * Rules.ROCKET_ARMS >= had + 6, "6 arms at the base reach the launcher: %d, then %d" % [had, mlrs.arms + mlrs.left * Rules.ROCKET_ARMS])
-	await _drive(humvee, humvee.position + Vector3(0.0, 0.0, 12.0))
+	# It may be under way, where a click could miss it.
+	Simulated.send_command(me.send_drive, [humvee, humvee.position + Vector3(0.0, 0.0, 12.0)])
+	await _ticks(4)
 	_check(humvee.serves == null, "another order ends that")
 
 	# Dry, far from home. Then home, where the tank fills from the oil.
