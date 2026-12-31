@@ -42,6 +42,28 @@ func _run() -> void:
 		else:
 			_check(off > 0.4 and off < 1.0, "the pipe stops a soldier %.2f m from its middle" % off)
 
+	# Half of it stands, and only that half stops anybody.
+	Simulated.send_command(director.debug_lay_pipe, [me.slot, 2])
+	await _ticks(4)
+	var view := pipe.find_children("*", "PipeView", true, false)[0] as PipeView
+	var end := pipe.stands[-1]
+	_check(not pipe.built() and view.laid > 0 and view.laid < view.count and pipe.covers(end, 0.1), "half a pipe is laid: %d of %d lengths" % [view.laid, view.count])
+	var pieces: Array[Transform3D] = []
+	for leg in range(1, pipe.line.size() - 2):
+		pieces.append_array(PipeView.over_hills(pipe.line[leg], pipe.line[leg + 1]))
+	var piece := pieces[view.laid - 1]
+	_check(absf(Vector2(piece.origin.x - end.x, piece.origin.z - end.z).length() - Rules.PIPE_PIECE * 0.5) < 1.0, "what is solid ends where the last laid length does")
+	for i: int in [1, 2]:
+		var a := pipe.line[i]
+		var b := pipe.line[i + 1]
+		var solid_here := i == 1
+		var spot := a.lerp(b, 0.1 if i == 1 else 0.9)
+		if i == 2 and pipe.stands.size() > 3:
+			break
+		var across := (b - a).normalized().cross(Vector3.UP)
+		var now := rules.off_pipes(spot + across, spot + across * 0.1, 0.4)
+		_check((now.distance_to(spot) > 0.4) == solid_here, "the %s part %s" % ["laid" if solid_here else "planned", "is solid" if solid_here else "lets units through"])
+
 	var dice := RandomNumberGenerator.new()
 	dice.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 11
 	var solid: Array[AABB] = []
@@ -67,46 +89,50 @@ func _run() -> void:
 		await _ticks(4)
 		if pipe.line.is_empty():
 			continue
-		for pad: float in [0.4, 1.5]:
-			var body := 0.22 if pad < 1.0 else 1.0
-			for i in 24:
-				var ends: Array[Vector3] = []
-				while ends.size() < 2:
-					var spot := Vector3(dice.randf_range(8.0, 200.0) * side, 0.0, dice.randf_range(-130.0, 130.0))
-					if Rules.bank(spot) * side > 6.0 and not pipe.covers(spot, 3.0) and not solid.any(func(box: AABB) -> bool: return box.grow(pad + 0.9).has_point(spot)):
-						ends.append(spot)
-				walks += 1
-				crossed += 1 if rules.pipe_legs(pipe, ends[0], ends[1]).size() % 2 == 1 else 0
-				var at := ends[0]
-				var over := Vector3.ZERO
-				var rest := Vector3.ZERO
-				var track: Array[String] = []
-				var steps := int(3.0 * at.distance_to(ends[1]) / 0.2) + 1600
-				var began := Time.get_ticks_usec()
-				for step in steps:
-					if at.distance_to(ends[1]) < 1.2:
-						break
-					var was := at
-					var ahead := rules.way(at, ends[1], pad)
-					over = rules.crossing(at, ahead, over, pad)
-					track.append("from %s it heads for %s, over %s" % [at, ahead, over])
-					var next_at := ahead if over == Vector3.ZERO else over
-					# As in Humvee.drive_to(). A step here is 0.2 m, so about a thirtieth of a second.
-					rest = rules.rested(rest, at, ends[1], 0.03)
-					if rules.stuck(rest):
-						next_at = rules.way(at, rules.aside(rest, ends[1]), pad)
-						asides += 1
-					at = at.move_toward(next_at, 0.2)
-					for box in solid:
-						at = _out(at, box.grow(body))
-					at = rules.dry_spot(rules.off_pipes(was, at, pad))
-					if rules.pipe_legs(pipe, was, at).any(func(leg: int) -> bool: return leg < pipe.line.size()) and not pipe.ramps.any(func(one: Vector3) -> bool: return absf(Rules.on_ramp(one, at).x) <= Rules.RAMP_TOP.x + 0.4 and absf(Rules.on_ramp(one, at).z) < 1.0):
-						_check(false, "nothing goes through the pipe at %s" % at)
-				slowest = maxi(slowest, (Time.get_ticks_usec() - began) / steps)
-				if at.distance_to(ends[1]) >= 1.2:
-					lost += 1
-					# Where it went back and forth.
-					print("     " + "\n     ".join(track.slice(-4)))
+		# Finished, and half built.
+		for metal: int in [Rules.PIPE_COST, 1 + walks % 3]:
+			Simulated.send_command(director.debug_lay_pipe, [me.slot, metal])
+			await _ticks(4)
+			for pad: float in [0.4, 1.5]:
+				var body := 0.22 if pad < 1.0 else 1.0
+				for i in 24 if metal == Rules.PIPE_COST else 12:
+					var ends: Array[Vector3] = []
+					while ends.size() < 2:
+						var spot := Vector3(dice.randf_range(8.0, 200.0) * side, 0.0, dice.randf_range(-130.0, 130.0))
+						if Rules.bank(spot) * side > 6.0 and not pipe.covers(spot, 3.0) and not solid.any(func(box: AABB) -> bool: return box.grow(pad + 0.9).has_point(spot)):
+							ends.append(spot)
+					walks += 1
+					crossed += 1 if rules.pipe_legs(pipe, ends[0], ends[1]).size() % 2 == 1 else 0
+					var at := ends[0]
+					var over := Vector3.ZERO
+					var rest := Vector3.ZERO
+					var track: Array[String] = []
+					var steps := int(3.0 * at.distance_to(ends[1]) / 0.2) + 1600
+					var began := Time.get_ticks_usec()
+					for step in steps:
+						if at.distance_to(ends[1]) < 1.2:
+							break
+						var was := at
+						var ahead := rules.way(at, ends[1], pad)
+						over = rules.crossing(at, ahead, over, pad)
+						track.append("from %s it heads for %s, over %s" % [at, ahead, over])
+						var next_at := ahead if over == Vector3.ZERO else over
+						# As in Humvee.drive_to(). A step here is 0.2 m, so about a thirtieth of a second.
+						rest = rules.rested(rest, at, ends[1], 0.03)
+						if rules.stuck(rest):
+							next_at = rules.way(at, rules.aside(rest, ends[1]), pad)
+							asides += 1
+						at = at.move_toward(next_at, 0.2)
+						for box in solid:
+							at = _out(at, box.grow(body))
+						at = rules.dry_spot(rules.off_pipes(was, at, pad))
+						if rules.pipe_legs(pipe, was, at).any(func(leg: int) -> bool: return leg < pipe.stands.size()) and not pipe.open.any(func(one: Vector3) -> bool: return absf(Rules.on_ramp(one, at).x) <= Rules.RAMP_TOP.x + 0.4 and absf(Rules.on_ramp(one, at).z) < 1.0):
+							_check(false, "nothing goes through the pipe at %s" % at)
+					slowest = maxi(slowest, (Time.get_ticks_usec() - began) / steps)
+					if at.distance_to(ends[1]) >= 1.2:
+						lost += 1
+						# Where it went back and forth.
+						print("     " + "\n     ".join(track.slice(-4)))
 	_check(crossed > 40, "%d of %d walks have to cross" % [crossed, walks])
 	_check(lost == 0, "%d of %d walks lost, %d us a step at most, %d steps aside" % [lost, walks, slowest, asides])
 	_finish("RAMP")

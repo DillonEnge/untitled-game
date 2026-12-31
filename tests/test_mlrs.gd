@@ -47,15 +47,17 @@ func _run() -> void:
 			soldier = unit
 			break
 	_check(soldier != null, "a soldier is on the table")
+	# A cloud over it would hide it from the click.
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+	await _ticks(2)
 	_point_at(soldier.global_position + Vector3(0.0, 0.6, 0.0))
 	await _click(soldier.global_position + Vector3(0.0, 0.6, 0.0))
 	_check(orders.selected == [soldier], "clicking a soldier selects it")
 	var stood := soldier.position
 	await _press(KEY_M)
 	_check(orders.placing == "aim" and not mlrs.aimed, "M on a built MLRS starts the aim")
-	await _click(Vector3(own, 0.0, 0.0))
-	_check(not mlrs.aimed, "own ground does not take the reticle")
-	_check(soldier.position.distance_to(stood) < 0.4, "an aim click does not move the selected soldier")
+	_check(orders.place_error(Vector3(own, 0.0, 0.0)) == "", "own ground takes the reticle too")
+	_check(soldier.position.distance_to(stood) < 0.4, "starting the aim does not move the selected soldier")
 	# From here the enemy base is out of reach. Right at the river it is not.
 	var heart := Vector3(-Rules.BASE_X * signf(own), 0.0, 0.0)
 	_check(orders._reach.visible, "aiming shows how far it reaches")
@@ -87,10 +89,19 @@ func _run() -> void:
 	_check(mlrs.state == Mlrs.State.DEPLOYING, "an aimed MLRS deploys once it has a driver")
 	await _ticks(60)
 	_check(mlrs.raised > 0.0 and mlrs.raised < 1.0 and Simulated.find_all(Rocket).is_empty(), "it does not fire while deploying")
+	await _until(func() -> bool: return mlrs.can_fire() and mlrs.left == Rules.SALVO, 25.0)
+	_check(mlrs.left == Rules.SALVO and mlrs.arms == Rules.MLRS_ARMS - Rules.SALVO_ARMS, "its tubes fill from the rack: %d" % mlrs.left)
+	_check(Simulated.find_all(Rocket).is_empty(), "it does not fire on its own")
+	await _press(KEY_Y)
+	await _until(func() -> bool: return mlrs.left < Rules.SALVO, 3.0)
+	await _ticks(40)
+	_check(mlrs.left == Rules.SALVO - 1 and mlrs.due == 0, "Y fires one rocket")
 	# Where each rocket is headed, by rocket: the first ones land before the last ones leave.
+	await _until(func() -> bool: return mlrs.left == Rules.SALVO and Simulated.find_all(Rocket).is_empty(), 15.0)
+	Simulated.send_command(me.send_fire, [mlrs, true])
 	var seen := {}
 	var waited := 0
-	while waited < 1200 and (seen.is_empty() or mlrs.left > 0):
+	while waited < 600 and (seen.is_empty() or mlrs.due > 0):
 		await _ticks(1)
 		waited += 1
 		for rocket: Rocket in Simulated.find_all(Rocket):
@@ -98,11 +109,34 @@ func _run() -> void:
 	var landings: Array = seen.values()
 	for land: Vector3 in landings:
 		_check(Vector2(land.x - aim.x, land.z - aim.z).length() <= Rules.MLRS_SCATTER + 0.05, "a rocket lands within the scatter of the chosen point")
-	_check(landings.size() == Rules.SALVO, "a deployed MLRS fires a whole salvo on its own")
+	_check(landings.size() >= Rules.SALVO and mlrs.left <= 1, "the other order fires all of them: %d" % landings.size())
 	_check(landings.size() > 1 and (landings[0] as Vector3).distance_to(landings[1]) > 0.01, "the rockets spread out")
-	await _ticks(60)
-	_check(mlrs.left == 0 and mlrs.wait > 5.0, "it reloads after the salvo")
 	_check(mlrs.state == Mlrs.State.DEPLOYED, "it stays deployed")
+
+	# Two rockets are left, and the target is on this side of the river.
+	var near := Vector3(own * 2.0, 0.0, 40.0)
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ROCKET_ARMS * 2 + 1])
+	Simulated.send_command(me.order_aim, [near])
+	await _until(func() -> bool: return mlrs.arms == 1, 12.0)
+	var loaded := mlrs.left
+	Simulated.send_command(me.send_fire, [mlrs, true])
+	seen.clear()
+	waited = 0
+	while waited < 600 and (seen.is_empty() or mlrs.due > 0):
+		await _ticks(1)
+		waited += 1
+		for rocket: Rocket in Simulated.find_all(Rocket):
+			if Vector2(rocket.target.x - near.x, rocket.target.z - near.z).length() <= Rules.MLRS_SCATTER + 0.05:
+				seen[rocket.get_instance_id()] = true
+	_check(loaded < Rules.SALVO and seen.size() == loaded and mlrs.left == 0 and mlrs.arms == 1, "it fires a partial load, on its own ground: %d of %d rockets" % [seen.size(), loaded])
+
+	# Empty tubes and 6 arms on board: enough for one rocket.
+	Simulated.send_command(director.debug_arm, [me.slot, 6])
+	await _until(func() -> bool: return Ui.mlrs_status(mlrs) == "Ready 1/6", 5.0)
+	_check(Ui.mlrs_status(mlrs) == "Ready 1/6", "6 arms on board load a rocket: %s" % Ui.mlrs_status(mlrs))
+	Simulated.send_command(me.send_fire, [mlrs, false])
+	await _until(func() -> bool: return mlrs.left == 0, 2.0)
+	_check(mlrs.left == 0 and mlrs.arms == 2, "and it fires")
 
 	# The table: a move packs it up first, and it drives only then. Selecting everyone leaves a deployed one alone.
 	await _press(KEY_Q)
@@ -143,6 +177,16 @@ func _run() -> void:
 	_check(mlrs.state == Mlrs.State.DEPLOYING and mlrs.flat(stand) < 0.3, "U deploys it, and W cannot move it then")
 	await _until(func() -> bool: return mlrs.state == Mlrs.State.DEPLOYED, 10.0)
 	_check(mlrs.state == Mlrs.State.DEPLOYED, "it finishes deploying")
+	Simulated.send_command(director.debug_arm, [me.slot, Rules.ROCKET_ARMS * 4])
+	await _until(func() -> bool: return mlrs.left == 4, 15.0)
+	_mouse(true, MOUSE_BUTTON_LEFT)
+	await _ticks(40)
+	_mouse(false, MOUSE_BUTTON_LEFT)
+	_check(mlrs.left == 3, "a click from the seat fires one, held or not: %d left" % mlrs.left)
+	Simulated.send_command(director.debug_arm, [me.slot, 0])
+	await _press(KEY_R)
+	await _until(func() -> bool: return mlrs.left == 0, 4.0)
+	_check(mlrs.left == 0, "R from the seat fires all")
 	await _press(KEY_U)
 	await _until(func() -> bool: return mlrs.state == Mlrs.State.DRIVING, 10.0)
 	_check(mlrs.state == Mlrs.State.DRIVING, "packed up, it drives again")

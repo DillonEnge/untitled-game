@@ -11,9 +11,13 @@ var side := 0
 var state: State = State.PARKED
 # How far up the pod is, 0 to 1.
 var raised := 0.0
+# Until the next rocket can leave.
 var wait := 0.0
-# Rockets still to leave in this salvo. They stay loaded if it packs up first.
+# Rockets in its tubes. An empty tube fills from the rack, one after the other, and this is how long the next has been on its way.
 var left := 0
+var load := 0.0
+# Rockets it was told to fire and has not fired yet.
+var due := 0
 var metal := 0
 var aim := Vector3.ZERO
 var aimed := false
@@ -78,6 +82,13 @@ func can_fire() -> bool:
 	return state == State.DEPLOYED and driver != null and aimed and in_range(aim)
 
 
+# One rocket, or all that are in the tubes. With none in there it fires the next one that is. A packed one deploys first.
+func fire(all: bool) -> void:
+	if aimed:
+		due = Rules.SALVO if all else mini(due + 1, Rules.SALVO)
+		deploy()
+
+
 func deploy() -> void:
 	duty = Duty.HOLD
 	if state != State.DEPLOYED:
@@ -86,6 +97,7 @@ func deploy() -> void:
 
 func pack() -> void:
 	duty = Duty.HOLD
+	due = 0
 	if state == State.DEPLOYING or state == State.DEPLOYED:
 		state = State.PACKING
 

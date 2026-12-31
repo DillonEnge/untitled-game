@@ -19,7 +19,6 @@ const CLOUD_Y := Air.CLOUD_LOW + 5.0
 const SOUND := 340.0
 # How much of the light and the sound comes through the glass.
 const LIGHT_OUT := 0.12
-const SOUND_OUT := 0.03
 # A bolt goes for a tree this near.
 const TREE_PULL := 14.0
 # The light a bolt throws on the ground, and how far.
@@ -45,6 +44,8 @@ var _haze := StandardMaterial3D.new()
 var _coming: Array[Vector2] = []
 var _thunder := AudioStreamPlayer.new()
 var _hiss := AudioStreamPlayer.new()
+# The rain on foot, and through the glass.
+var _rains: Array[AudioStream] = []
 var _wet := 0.0
 @onready var _fill := (get_node("../WorldEnvironment") as WorldEnvironment).environment
 
@@ -86,6 +87,7 @@ func _ready() -> void:
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	loop.loop_end = int(loop.get_length() * loop.mix_rate)
 	_hiss.stream = loop
+	_rains = [loop, Fx.endless(Fx.behind_glass(RAIN))]
 	add_child(_hiss)
 
 
@@ -93,7 +95,7 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var inside := under_glass(cam.global_position)
+	var inside := Rules.under_glass(cam.global_position)
 	for air: Air in Simulated.find_all(Air):
 		_watch(air)
 		_sound_rain(air, cam.global_position, inside, delta)
@@ -136,18 +138,15 @@ func _process(delta: float) -> void:
 		if _coming[i].x <= 0.0:
 			_thunder.pitch_scale = _coming[i].y
 			_coming.remove_at(i)
+			_thunder.stream = THUNDER if inside else Fx.behind_glass(THUNDER)
 			_thunder.play()
 			if inside and Fx.live != null:
 				Fx.live.shake = maxf(Fx.live.shake, near)
 
 
-func under_glass(at: Vector3) -> bool:
-	return at.y < Rules.GLASS_H and absf(at.x) < Rules.TABLE_HX and absf(at.z) < Rules.TABLE_HZ
-
-
 # In decibels. Inside, a far bolt still keeps half its force.
 func loudness(at: Vector3) -> float:
-	var part := clampf(1.2 - at.distance_to(_at) / 500.0, 0.5, 1.0) if under_glass(at) else SOUND_OUT
+	var part := clampf(1.2 - at.distance_to(_at) / 500.0, 0.5, 1.0) if Rules.under_glass(at) else db_to_linear(Fx.GLASS_DB)
 	return linear_to_db(maxf(part * _force * float(get_node("/root/Prefs").get("sound")), 0.00001))
 
 
@@ -163,12 +162,15 @@ func _sound_rain(air: Air, at: Vector3, inside: bool, delta: float) -> void:
 	else:
 		for strength in air.pour:
 			here += strength
-		here = minf(1.0, here / 40.0) * SOUND_OUT
+		here = minf(1.0, here / 40.0) * db_to_linear(Fx.GLASS_DB)
 	_wet = lerpf(_wet, here, minf(1.0, delta * 3.0))
 	var loud := _wet * float(get_node("/root/Prefs").get("sound"))
 	if loud < 0.001:
 		_hiss.stop()
 		return
+	var stream := _rains[0 if inside else 1]
+	if _hiss.stream != stream:
+		_hiss.stream = stream
 	if not _hiss.playing:
 		_hiss.play()
 	_hiss.volume_db = linear_to_db(loud) - 4.0

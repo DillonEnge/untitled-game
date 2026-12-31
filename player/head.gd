@@ -10,6 +10,8 @@ var ping_left := 0.0
 # One of Emote.
 var emote := 0
 var emote_left := 0.0
+# Runs down while the player speaks an order into the microphone.
+var speak_left := 0.0
 
 
 # Slot 0's base is at +X, so it sits at -Z to have that base on the left.

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-60 -40 1950 512">
+  <!-- The name, cut like a tag: slabs that lean and overlap, one arrow out of the L and one out of the N. -->
+  <defs>
+    <path id="o" fill-rule="evenodd" d="M56,2 L158,-6 L208,42 L200,214 L150,264 L44,258 L0,210 L6,46 Z M84,78 L128,75 L125,186 L80,189 Z"/>
+    <path id="i" d="M0,6 L124,-6 L118,60 L96,62 L92,198 L120,196 L114,264 L-8,258 L-2,196 L22,198 L28,64 L2,68 Z"/>
+    <path id="l" d="M0,-6 L80,2 L74,186 L142,182 L144,146 L232,220 L150,304 L148,262 L-8,258 Z"/>
+    <path id="r" fill-rule="evenodd" d="M0,2 L134,-8 L190,40 L184,112 L150,148 L206,262 L120,270 L84,176 L78,262 L-6,256 Z M80,62 L114,59 L113,100 L79,104 Z"/>
+    <path id="n" d="M0,2 L74,-6 L130,116 L128,6 L98,8 L166,-74 L236,-2 L204,2 L198,264 L126,258 L78,150 L78,260 L-8,264 Z"/>
+    <path id="and" d="M0,52 L30,52 L30,14 L62,14 L62,52 L98,52 L96,84 L62,84 L62,122 L30,122 L30,84 L0,84 Z"/>
+    <g id="oil"><use xlink:href="#o" transform="translate(0,6) rotate(-3)"/><use xlink:href="#i" transform="translate(222,2) rotate(2)"/><use xlink:href="#l" transform="translate(354,8) rotate(-1)"/></g>
+    <g id="iron"><use xlink:href="#i" transform="translate(0,0) rotate(-2)"/><use xlink:href="#r" transform="translate(134,8) rotate(1.5)"/><use xlink:href="#o" transform="translate(338,2) rotate(3)"/><use xlink:href="#n" transform="translate(556,10) rotate(-2)"/></g>
+    <clipPath id="in"><use xlink:href="#o" transform="translate(0,6) rotate(-3)"/><use xlink:href="#i" transform="translate(222,2) rotate(2)"/><use xlink:href="#l" transform="translate(354,8) rotate(-1)"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" transform="translate(152,92) skewX(-7)">
+    <g id="left" transform="translate(12,0)">
+      <use xlink:href="#oil" transform="translate(16,18)" fill="#9a6be0" stroke="#9a6be0" stroke-width="30"/>
+      <use xlink:href="#oil" fill="#0b0a0d" stroke="#0b0a0d" stroke-width="22"/>
+      <use xlink:href="#oil" fill="#f3ecda"/>
+      <!-- Oil runs down the letters. -->
+      <g clip-path="url(#in)"><path fill="#5a3199" d="M-40,-40 H640 V70 C632,96 620,96 612,72 C600,60 580,62 574,84 V84 C566,60 470,40 440,64 C430,80 432,150 420,150 C406,150 410,84 400,70 C384,52 362,60 352,64 C338,60 322,60 310,66 C300,74 304,120 292,120 C280,120 284,76 274,66 C250,50 226,56 206,66 C196,78 200,164 184,164 C168,164 174,86 160,70 C140,50 90,52 70,68 C58,80 62,130 46,130 C32,130 36,86 24,74 C4,62 -20,60 -40,70 Z"/></g>
+      <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M176,30 L190,46"/><path d="M414,14 V34"/></g>
+    </g>
+    <g transform="translate(620,92)"><use xlink:href="#and" fill="#0b0a0d" stroke="#0b0a0d" stroke-width="18"/><use xlink:href="#and" fill="#f0913a"/></g>
+    <g transform="translate(744,0)">
+      <use xlink:href="#iron" transform="translate(16,18)" fill="#d4622a" stroke="#d4622a" stroke-width="30"/>
+      <use xlink:href="#iron" fill="#0b0a0d" stroke="#0b0a0d" stroke-width="22"/>
+      <use xlink:href="#iron" fill="#f3ecda"/>
+    </g>
+  </g>
+</svg>

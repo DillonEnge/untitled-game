@@ -72,7 +72,7 @@ func burst(models: Array[String], at: Vector3, turn: Quaternion, team: Color, fo
 			# Heavy parts do not get far.
 			var speed := force * randf_range(0.5, 1.0) / (1.0 + size.length() * 0.5)
 			bits.append({
-				"node": bit, "lie": lie, "high": size[thin] * 0.5, "still": false,
+				"node": bit, "kind": kind, "lie": lie, "high": size[thin] * 0.5, "still": false,
 				"speed": Vector3(out.x * 0.6, randf_range(0.7, 1.3), out.z * 0.6) * speed,
 				"spin": Vector3(randf_range(-9.0, 9.0), randf_range(-9.0, 9.0), randf_range(-9.0, 9.0)),
 			})
@@ -105,7 +105,7 @@ func _fly(bit: Dictionary, delta: float) -> void:
 			# Too slow to bounce: it slides out and lies down flat.
 			speed = Vector3(speed.x * exp(-delta * 9.0), 0.0, speed.z * exp(-delta * 9.0))
 			spin = Vector3.ZERO
-			var lie := (WarView.tip(at, Basis(), Vector2(0.3, 0.3)) * (bit["lie"] as Basis)).orthonormalized()
+			var lie := _flat(at, bit["lie"])
 			node.basis = node.basis.orthonormalized().slerp(lie, 1.0 - exp(-delta * 14.0))
 			if speed.length() < 0.15 and node.basis.x.dot(lie.x) > 0.995 and node.basis.y.dot(lie.y) > 0.995:
 				bit["still"] = true
@@ -119,6 +119,11 @@ func _fly(bit: Dictionary, delta: float) -> void:
 	bit["spin"] = spin
 
 
+# How a part lies on the slope there.
+static func _flat(at: Vector3, lie: Basis) -> Basis:
+	return (WarView.tip(at, Basis(), Vector2(0.3, 0.3)) * lie).orthonormalized()
+
+
 # The oil and the ponds take what falls in.
 static func _floor(at: Vector3) -> float:
 	if absf(Rules.bank(at)) < Rules.RIVER_HX - 0.5:
@@ -129,20 +134,42 @@ static func _floor(at: Vector3) -> float:
 
 # Once all parts of a unit lie still they become one mesh, which costs one draw.
 func _settle(bits: Array) -> void:
-	var middle := (bits[0]["node"] as Node3D).position
-	var net := SurfaceTool.new()
+	var lying: Array[Dictionary] = []
 	for bit: Dictionary in bits:
 		var node := bit["node"] as MeshInstance3D
-		net.append_from(node.mesh, 0, Transform3D(node.basis, node.position - middle))
+		lying.append({"mesh": node.mesh, "basis": node.basis, "at": node.position, "lie": bit["lie"], "high": bit["high"]})
 		node.queue_free()
 	var heap := MeshInstance3D.new()
-	heap.mesh = net.commit()
 	heap.material_override = paint()
-	heap.position = middle
+	heap.set_meta("parts", lying)
+	_fuse(heap)
 	add_child(heap)
 	heaps.append(heap)
 	if heaps.size() > HEAPS:
 		(heaps.pop_front() as Node).queue_free()
+
+
+func _fuse(heap: MeshInstance3D) -> void:
+	var lying: Array[Dictionary] = heap.get_meta("parts")
+	heap.position = lying[0]["at"]
+	var net := SurfaceTool.new()
+	for part in lying:
+		net.append_from(part["mesh"], 0, Transform3D(part["basis"], (part["at"] as Vector3) - heap.position))
+	heap.mesh = net.commit()
+
+
+# What fell in earlier matches stays, but each match has hills and ponds of its own. So every part comes to lie on the new ground.
+func lay_again() -> void:
+	for heap in heaps:
+		for part: Dictionary in heap.get_meta("parts"):
+			var at: Vector3 = part["at"]
+			at.y = _floor(at) + float(part["high"])
+			part["at"] = at
+			part["basis"] = _flat(at, part["lie"])
+		_fuse(heap)
+	for bits in flying:
+		for bit: Dictionary in bits:
+			bit["still"] = false
 
 
 static func _tinted(mesh: ArrayMesh, color: Color) -> ArrayMesh:

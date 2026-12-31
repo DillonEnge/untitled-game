@@ -82,6 +82,8 @@ func _process(_delta: float) -> void:
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
 		lines.append(Mlrs.State.find_key(mlrs.state) + " MLRS s%d metal %d/%d hp %d wait %.1f crew %s aim %s %.1f %.1f" % [mlrs.slot, mlrs.metal, Rules.MLRS_COST, mlrs.hp, mlrs.wait, "yes" if mlrs.driver != null else "no", "yes" if mlrs.aimed else "no", mlrs.aim.x, mlrs.aim.z])
 	lines.append("buildings %d trees %d trenches %d rockets %d interceptors %d" % [Simulated.find_all(Building).size(), Simulated.find_all(BoardTree).size(), Simulated.find_all(Trench).size(), Simulated.find_all(Rocket).size(), Simulated.find_all(Interceptor).size()])
+	if Bot.on:
+		lines.append(Bot.note)
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		lines.append("soldier s%d %s hp %d" % [soldier.team_slot, Soldier.Duty.find_key(soldier.duty), soldier.hp])
 	for worker: Worker in Simulated.find_all(Worker):

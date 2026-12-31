@@ -8,8 +8,8 @@ func _run() -> void:
 		return
 	var starters := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.team_slot == me.slot)
 	var own := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.team_slot == me.slot)
-	_check(own.size() == Rules.START_SOLDIERS and starters.size() == Rules.START_WORKERS, "a side starts with soldiers and a worker")
-	_check(not starters.is_empty() and starters[0].idle(), "the starting worker waits for a task")
+	_check(own.size() == Rules.START_SOLDIERS and starters.size() == Rules.START_WORKERS, "a side starts with soldiers and workers")
+	_check(_own_worker() != null and _own_worker().idle(), "one starting worker waits for a task")
 	await _dismiss_workers()
 	var soldiers := Simulated.find_all(Soldier).size()
 	var hud := current_scene.get_node("Hud")

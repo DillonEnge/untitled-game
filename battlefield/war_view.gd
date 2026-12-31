@@ -131,6 +131,9 @@ func _scatter() -> void:
 		var at := Vector3(dice.randf_range(12.0, Rules.TABLE_HX - 12.0), 0.0, dice.randf_range(-Rules.TABLE_HZ + 10.0, Rules.TABLE_HZ - 10.0))
 		if not open(at) or absf(Rules.bank(at)) < 11.0:
 			continue
+		# None on metal, on either half.
+		if Simulated.find_all(Deposit).any(func(metal: Deposit) -> bool: return minf(Vector2(metal.position.x - at.x, metal.position.z - at.z).length(), Vector2(metal.position.x + at.x, metal.position.z + at.z).length()) < 3.0):
+			continue
 		var turned := Basis(Vector3.UP, dice.randf_range(0.0, TAU)).scaled(Vector3.ONE * dice.randf_range(0.7, 1.3))
 		at = on_ground(at)
 		spots.append(Transform3D(turned, at))
@@ -506,6 +509,7 @@ func _heal() -> void:
 	_grass.clear()
 	_dug.clear()
 	_shape()
+	debris.lay_again()
 	_scatter()
 	_grow()
 	_picture.update(_map)

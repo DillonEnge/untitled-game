@@ -1,0 +1,2 @@
+# From the shoulder down to the elbow. The joint above is the origin of every part of a limb, and body_view.gd turns them. Z-up meters.
+suit = tube([(0, 0, 0), (0, 0, -100)], r=14)

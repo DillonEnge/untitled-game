@@ -68,9 +68,29 @@ func _run() -> void:
 	await _possess(second)
 	await _ticks(4)
 	await _land()
-	Simulated.send_command(director.debug_kill, [second])
+	# Others die with it, as under a rocket.
+	Simulated.send_command(director.debug_hurt_units, [me.slot, 50, 0])
 	await _ticks(6)
 	_check(me.mode == Commander.Mode.SPECTATING, "dying under control still costs the lockout")
+	# The view flies off with the head, and its signal fades until the player is back at the table.
+	var cam := root.get_camera_3d()
+	var died := cam.global_position
+	var fade := current_scene.get_node("Signal")
+	var rig := current_scene.get_node("MacroRig")
+	await _until(func() -> bool: return not (rig._head as Dictionary).is_empty(), 1.0)
+	var early: float = fade.lost
+	var far := 0.0
+	var turned := 0.0
+	var faced := cam.global_basis.z
+	while me.mode == Commander.Mode.SPECTATING:
+		far = maxf(far, cam.global_position.distance_to(died))
+		turned = maxf(turned, cam.global_basis.z.angle_to(faced))
+		_check(cam.global_position.y < Rules.GLASS_H, "the view stays with the head") if cam.global_position.y >= Rules.GLASS_H else null
+		early = minf(early, fade.lost)
+		await process_frame
+	_check(far > 0.5 and far < 15.0 and turned > 0.2, "the view flies with the head: %.1f m, turned %.1f" % [far, turned])
+	_check(early < 0.6 and fade.lost > 0.9, "its signal fades: from %.2f to %.2f" % [early, fade.lost])
+	_check(me.mode == Commander.Mode.TABLE and me.cut_left > 0.0, "then the player is back at the table, as after a cut")
 	_finish("POSSESS")
 
 

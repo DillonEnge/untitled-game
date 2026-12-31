@@ -3,7 +3,7 @@ uniform vec4 swirls = vec4(0.0);
 const vec2 HALF = vec2(270.0, 144.0);
 const float WIND = 14.0;
 // How far the wind pushes rain sideways for each meter it falls, for each meter a second of wind. RAIN_LAG in air.gd over the cloud's height.
-const float LEAN = 0.05;
+const float LEAN = 0.0275;
 const float BASE = 40.0;
 
 float stream(vec2 p) {

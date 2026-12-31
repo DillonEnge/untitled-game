@@ -2,7 +2,7 @@ extends CanvasLayer
 
 # Finding a match, the settings sheet, and the end of a match.
 
-const HELLO := "You are playing alone. Host a room, or join one with its code."
+const HELLO := "You are playing alone. Play the bot, host a room, or join one with its code."
 const CONTROLS := [
 	["Table", ""],
 	["Click, drag a box", "select"],
@@ -53,6 +53,8 @@ var _code: LineEdit
 var _host: Button
 var _join: Button
 var _copy: Button
+var _bot: Button
+var _levels: HBoxContainer
 var _end: PanelContainer
 var _result: Label
 var _again: Button
@@ -64,12 +66,17 @@ var _pages := {}
 var _list: VBoxContainer
 var _tabs := {}
 var _leave: Button
+var _resign: Button
+# The first click on Resign only asks.
+var _sure := false
 var _picks := {}
 var _sliders := {}
 var _checks := {}
 var _lobby_state := Lobby.SOLO
 var _note := ""
 var _me := 0
+# What the clock last showed. The match is gone by the time its end is told.
+var _time_left := Rules.MATCH_SEC
 
 
 func _ready() -> void:
@@ -95,7 +102,7 @@ func _build_lobby() -> void:
 	_root.add_child(_lobby)
 	var box := VBoxContainer.new()
 	_lobby.add_child(box)
-	Ui.label(box, "PLAY ONLINE", Ui.ACCENT, Ui.SMALL)
+	Ui.label(box, "PLAY", Ui.ACCENT, Ui.SMALL)
 	_line = Ui.label(box, "", Ui.MUTED, 13)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.custom_minimum_size.x = 250
@@ -105,6 +112,15 @@ func _build_lobby() -> void:
 		_password = _field(_login_row, "Password")
 		_password.secret = true
 		Ui.button(_login_row, "Log in", _login)
+	_bot = Ui.button(box, "Play the bot", _play_bot)
+	_levels = Ui.row(box)
+	var group := ButtonGroup.new()
+	for i in Bot.LEVELS.size():
+		var level := Ui.button(_levels, Bot.LEVELS[i].name, func() -> void: Bot.level = i)
+		level.toggle_mode = true
+		level.button_group = group
+		level.set_pressed_no_signal(i == Bot.level)
+		level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := Ui.row(box)
 	_code = _field(row, "Room code")
 	_code.text_submitted.connect(func(_text: String) -> void: _join_match())
@@ -162,6 +178,7 @@ func _build_sheet() -> void:
 		_pages[page] = VBoxContainer.new()
 		pages.add_child(_pages[page])
 	_list = _pages["Game"]
+	_resign = Ui.button(_list, "Resign", _give_up)
 	_leave = Ui.button(_list, "Leave match", _leave_match)
 	_slider("ui", "Interface size")
 	_check("labels", "Names on the board")
@@ -272,6 +289,7 @@ func _reset() -> void:
 
 
 func toggle() -> void:
+	_sure = false
 	settings_open = not settings_open
 	_dim.visible = settings_open
 	if settings_open:
@@ -333,7 +351,28 @@ func _copy_room() -> void:
 	_note = "Room code copied."
 
 
+# A new match, so the bot starts even. Bot takes the other seat once the match runs.
+func _play_bot() -> void:
+	Bot.on = true
+	_change_lobby(Lobby.SOLO)
+	Session.start()
+
+
+# The match ends here for both, and the other side wins.
+func _give_up() -> void:
+	if not _sure:
+		_sure = true
+		return
+	Simulated.send_command(Ui.me().resign)
+	toggle()
+
+
 func _leave_match() -> void:
+	if Bot.on:
+		Bot.on = false
+		_new_match()
+		toggle()
+		return
 	# The room closes a moment later, and _process() then goes back to SOLO with this note.
 	_note = "Left the match. Host or join again."
 	Session.leave()
@@ -350,8 +389,16 @@ func _disconnected(reason: Session.Reason, message: String) -> void:
 		return
 	if reason == Session.Reason.ENDED and MatchDirector.winner != 0:
 		var won := MatchDirector.winner == _me
-		_result.text = "You win. The enemy heart is destroyed." if won else "You lose. Your heart is destroyed."
-		_result.add_theme_color_override("font_color", Ui.GOOD if won else Ui.BAD)
+		var draw := MatchDirector.winner == MatchDirector.DRAW
+		if draw:
+			_result.text = "Draw. Time is up, and both hearts are as strong."
+		elif MatchDirector.resigned:
+			_result.text = "You win. The other player resigned." if won else "You lose. You resigned."
+		elif _time_left < 1.0:
+			_result.text = "You win. Time is up, and your heart is stronger." if won else "You lose. Time is up, and the enemy heart is stronger."
+		else:
+			_result.text = "You win. The enemy heart is destroyed." if won else "You lose. Your heart is destroyed."
+		_result.add_theme_color_override("font_color", Ui.INK if draw else Ui.GOOD if won else Ui.BAD)
 		_change_lobby(Lobby.OVER)
 		if settings_open:
 			toggle()
@@ -375,12 +422,16 @@ func _refresh() -> void:
 	_host.disabled = not ready
 	_join.disabled = not ready
 	# With both players in, only the match is left on screen. The room code and Leave are in the menu.
-	_lobby.visible = idle or (in_room and alone)
+	_lobby.visible = alone and (idle or in_room) and not Bot.on
 	_end.visible = _lobby_state == Lobby.OVER
 	_again.visible = _lobby_state == Lobby.OVER
-	_leave.visible = in_room
+	_leave.visible = in_room or Bot.on
+	_resign.visible = not alone and Ui.me() != null
+	_resign.text = "Resign? Click again to give up" if _sure else "Resign"
 	_copy.visible = in_room
 	_host.visible = idle
+	_bot.visible = idle
+	_levels.visible = idle
 	_join.visible = idle
 	_code.visible = idle
 	if _login_row:
@@ -390,6 +441,7 @@ func _refresh() -> void:
 		_leave.text = "Leave match (room %s)" % Session.room
 	else:
 		_line.text = HELLO
+		_leave.text = "Leave the match against the bot"
 	if _note != "":
 		_line.text = _note if idle else _line.text + "\n" + _note
 	# A phone needs the room, and the two buttons say the same.
@@ -398,6 +450,8 @@ func _refresh() -> void:
 
 func _process(_delta: float) -> void:
 	var in_room := Session.room != ""
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		_time_left = director.time_left
 	match _lobby_state:
 		Lobby.SOLO, Lobby.CONNECTING:
 			if in_room:

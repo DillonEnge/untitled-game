@@ -10,9 +10,7 @@ const SOUNDS := {
 	"shot": [preload("res://assets/sound/shot1.wav"), preload("res://assets/sound/shot2.wav"), preload("res://assets/sound/shot3.wav"), preload("res://assets/sound/shot4.wav")],
 	"far": [preload("res://assets/sound/far1.wav"), preload("res://assets/sound/far2.wav"), preload("res://assets/sound/far3.wav"), preload("res://assets/sound/far4.wav")],
 	"thud": preload("res://assets/sound/thud.wav"),
-	"hit": preload("res://assets/sound/hit.wav"),
 	# Recordings too, see cut_blasts.py. A round sounds by what it strikes, in the order of Soldier.On.
-	"clank": [preload("res://assets/sound/clank1.wav"), preload("res://assets/sound/clank2.wav")],
 	"dirt": [preload("res://assets/sound/dirt1.wav"), preload("res://assets/sound/dirt2.wav"), preload("res://assets/sound/dirt3.wav")],
 	"metal": [preload("res://assets/sound/metal1.wav"), preload("res://assets/sound/metal2.wav"), preload("res://assets/sound/metal3.wav"), preload("res://assets/sound/metal4.wav")],
 	"wood": [preload("res://assets/sound/wood1.wav"), preload("res://assets/sound/wood2.wav"), preload("res://assets/sound/wood3.wav")],
@@ -28,6 +26,7 @@ const SOUNDS := {
 	"nod": preload("res://assets/sound/nod.wav"),
 	"shake": preload("res://assets/sound/shake.wav"),
 	"laugh": preload("res://assets/sound/laugh.wav"),
+	"order": [preload("res://assets/sound/order1.wav"), preload("res://assets/sound/order2.wav"), preload("res://assets/sound/order3.wav"), preload("res://assets/sound/order4.wav"), preload("res://assets/sound/order5.wav"), preload("res://assets/sound/order6.wav")],
 	"engine": preload("res://assets/sound/engine.wav"),
 	"dry": preload("res://assets/sound/dry.wav"),
 	"shatter": preload("res://assets/sound/shatter.wav"),
@@ -38,6 +37,8 @@ const SOUNDS := {
 	"fire": preload("res://assets/sound/fire.wav"),
 	"dome": preload("res://assets/sound/dome.wav"),
 }
+# The glass of the case takes this much off every sound from inside it, for a listener outside, and all but its low notes, see muffle.sh.
+const GLASS_DB := -26.0
 const HELMET := preload("res://assets/sculta/helmet.glb")
 # More short effects than this at once are left out.
 const MOST := 80
@@ -49,6 +50,12 @@ const SHAKE_RANGE := 60.0
 const FAR_SHOT := 45.0
 const FAR_BLAST := 110.0
 const STRUCK: Array[String] = ["dirt", "metal", "wood", "stone", "glass", "splash"]
+# How loud a round strikes, and how near it is at that strength. The shot itself is at 0, so whatever it meets it sounds the same,
+# and only metal answers with a plink.
+const STRIKE_DB := -20.0
+const STRIKE_REACH := 9.0
+const PLINK_DB := -6.0
+const PLINK_REACH := 22.0
 const DUST: Array[Color] = [Color(0.55, 0.52, 0.45), Color(1.0, 0.8, 0.45), Color(0.6, 0.45, 0.28), Color(0.62, 0.61, 0.58), Color(0.75, 0.9, 0.95), Color(0.2, 0.18, 0.2)]
 const SOUND_SPEED := 340.0
 # The end of the barrel in gun.sculta.
@@ -74,6 +81,8 @@ var _notice_left := 0.0
 var _body: Soldier
 var _body_hp := 0
 var _mended := false
+# Whether the last frame was heard from outside the case.
+var _outside := false
 
 
 func _enter_tree() -> void:
@@ -109,8 +118,31 @@ func _text(layer: CanvasLayer, size: int) -> Label:
 	return label
 
 
+# The listener is outside the case.
+func outside() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and not Rules.under_glass(cam.global_position)
+
+
+static func behind_glass(sound: AudioStream) -> AudioStream:
+	return load(sound.resource_path.replace("/sound/", "/sound/glass/"))
+
+
+# What still rings when the listener goes through the glass gets quieter or louder with it.
+func _cross_glass() -> void:
+	var out := outside()
+	if out == _outside:
+		return
+	_outside = out
+	for player in get_children():
+		if player is AudioStreamPlayer3D:
+			(player as AudioStreamPlayer3D).volume_db += GLASS_DB if out else -GLASS_DB
+			(player as AudioStreamPlayer3D).max_db += GLASS_DB if out else -GLASS_DB
+
+
 func _process(delta: float) -> void:
 	_mend_web()
+	_cross_glass()
 	shake = maxf(0.0, shake - delta * 1.6)
 	_red.color.a = maxf(0.0, _red.color.a - delta * 1.2)
 	_mark_left -= delta
@@ -271,7 +303,7 @@ func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
 	if on == Soldier.On.DIRT and absf(Rules.bank(to)) < Rules.RIVER_HX:
 		on = Soldier.On.WET
 	if met == Soldier.Hit.COVER or met == Soldier.Hit.HURT:
-		play(STRUCK[on], to, -3.0)
+		strike(on, to)
 	match met:
 		Soldier.Hit.COVER:
 			_burst(to, hot(DUST[on], 1.5) if on == Soldier.On.METAL else DUST[on], 6, 2.0)
@@ -279,13 +311,17 @@ func shot(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void:
 			_burst(to, Color(0.9, 0.3, 0.15), 10, 3.0)
 			if mine:
 				_hit_mark("x", Color(1.0, 0.35, 0.25))
-				_flat("hit")
 		Soldier.Hit.HELMET:
-			play("clank", to)
+			strike(Soldier.On.METAL, to)
 			_burst(to, hot(Color(1.0, 0.95, 0.6), 2.0), 8, 4.0)
 			_throw_helmet(to, from.direction_to(to))
 			if mine:
 				_hit_mark("O", Color(1.0, 0.9, 0.4))
+
+
+func strike(on: int, at: Vector3) -> void:
+	var rings := on == Soldier.On.METAL
+	play(STRUCK[on], at, PLINK_DB if rings else STRIKE_DB, true, PLINK_REACH if rings else STRIKE_REACH)
 
 
 func _bang(from: Vector3, mine: bool) -> void:
@@ -296,7 +332,7 @@ func _bang(from: Vector3, mine: bool) -> void:
 	_count("shot")
 	var cam := get_viewport().get_camera_3d()
 	var far := from.distance_to(cam.global_position) if cam != null else 0.0
-	if cam != null and cam.global_position.y > Rules.GLASS_H:
+	if outside():
 		# From the seat every shot is far off.
 		play("far", from, -13.0)
 		return
@@ -311,7 +347,7 @@ func _blast(at: Vector3, db: float, counts := true) -> void:
 		_count("boom")
 	var cam := get_viewport().get_camera_3d()
 	var far := at.distance_to(cam.global_position) if cam != null else 0.0
-	if cam != null and cam.global_position.y > Rules.GLASS_H:
+	if outside():
 		play("farboom", at, db - 2.0, false)
 		return
 	if far > 10.0:
@@ -389,6 +425,9 @@ func _watch_heads(me: Commander) -> void:
 			_burst(WarView.on_ground(head.ping_at), Color.WHITE, 8, 3.0)
 		if _started("emote%d" % head.slot, head.emote_left):
 			_tell(head.emote, me != null and me.slot == head.slot)
+		if _started("speak%d" % head.slot, head.speak_left):
+			# The other player is heard across the table, but never understood.
+			_flat("order", -15.0 if me != null and me.slot == head.slot else -27.0)
 
 
 # The clocks only run down, so one that rises has started over. It can rise over several drawn frames and counts once.
@@ -413,7 +452,9 @@ func play(what: String, at: Vector3, db := 0.0, counts := true, reach := 0.0) ->
 	if get_child_count() > MOST or _volume() <= 0.0:
 		return
 	var player := AudioStreamPlayer3D.new()
-	player.stream = SOUNDS[what].pick_random() if SOUNDS[what] is Array else SOUNDS[what]
+	var out := outside()
+	var sound: AudioStream = SOUNDS[what].pick_random() if SOUNDS[what] is Array else SOUNDS[what]
+	player.stream = behind_glass(sound) if out else sound
 	# From the seat over the table every fight is far off, so sound carries farther the higher the camera is.
 	var cam := get_viewport().get_camera_3d()
 	# With a reach of its own a sound stays in its place, and is only faint from the seat.
@@ -424,6 +465,11 @@ func play(what: String, at: Vector3, db := 0.0, counts := true, reach := 0.0) ->
 	if reach > 0.0:
 		# Right beside it, it is as loud as sound gets without breaking up.
 		player.max_db = minf(-3.5, player.volume_db)
+	if out != _outside:
+		_cross_glass()
+	if out:
+		player.volume_db += GLASS_DB
+		player.max_db += GLASS_DB
 	player.pitch_scale = randf_range(0.93, 1.07)
 	player.finished.connect(player.queue_free)
 	add_child(player)
@@ -437,12 +483,15 @@ func run(machine: Node3D, what: String, at: Vector3, db: float) -> void:
 	if player == null:
 		player = AudioStreamPlayer3D.new()
 		player.name = "Running"
-		player.stream = endless(SOUNDS[what])
 		player.unit_size = REACH
 		player.position = at
 		machine.add_child(player)
-	var loud := db_to_linear(db) * _volume()
-	if loud < 0.01:
+	var out := outside()
+	if player.stream == null or bool(player.get_meta("outside")) != out:
+		player.set_meta("outside", out)
+		player.stream = endless(behind_glass(SOUNDS[what]) if out else SOUNDS[what])
+	var loud := db_to_linear(db + (GLASS_DB if out else 0.0)) * _volume()
+	if loud < 0.001:
 		player.stop()
 		return
 	player.volume_db = linear_to_db(loud)

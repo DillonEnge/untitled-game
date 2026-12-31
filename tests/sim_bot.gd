@@ -5,10 +5,11 @@ extends RefCounted
 # and ordered soldiers do not shoot hearts. Pipe stays off.
 
 const THINK := 30
-const CAP_SEC := 720.0
+# Past the end of the clock, which decides a match that no heart did.
+const CAP_SEC := Rules.MATCH_SEC + 30.0
 const STALL_SEC := 90.0
 const STUCK_SEC := 20.0
-const WORKERS := 2
+const WORKERS := 3
 const SOLDIERS := 4
 
 var tree: SceneTree
@@ -230,6 +231,10 @@ func _orders(me) -> void:
 		var bank := int(director.metal_bank.get(me.slot, 0))
 		if not _mlrs_ready(me) or bank > Rules.METAL_KEEP:
 			Simulated.send_command(me.order_unit, ["S"])
+	var hands := Simulated.find_all(Worker).filter(func(one: Worker) -> bool: return one.team_slot == me.slot and one.hp > 0)
+	if hands.size() > 1 and not hands.any(func(one: Worker) -> bool: return one.task == "F"):
+		Simulated.send_command(me.send_operate, [hands[0]])
+		return
 	# Idle workers build what is planned, else they mine.
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.team_slot != me.slot or worker.hp <= 0 or not (worker.idle() or worker.task == "O"):
@@ -277,6 +282,8 @@ func _crew(me) -> void:
 
 func _aim_mlrs(me) -> void:
 	var mlrs := _own_mlrs(me.slot)
+	if me.mode == Commander.Mode.TABLE and mlrs != null and mlrs.can_fire() and mlrs.due == 0 and mlrs.left >= Rules.SALVO:
+		Simulated.send_command(me.send_fire, [mlrs, true])
 	if me.mode != Commander.Mode.TABLE or mlrs == null or not mlrs.built() or mlrs.aimed:
 		return
 	await _tap(KEY_M)
@@ -499,7 +506,7 @@ func _stuck_units() -> void:
 			continue
 		_stuck_one(soldier.get_instance_id(), soldier.team_slot, soldier.position, "soldier", "%s rounds %d goal %s prey %s" % [Soldier.Duty.find_key(soldier.duty), soldier.rounds, soldier.goal, soldier.prey_at()])
 	for worker: Worker in Simulated.find_all(Worker):
-		if worker.hp <= 0 or worker.job == Worker.Job.IDLE or worker.job == Worker.Job.MINING:
+		if worker.hp <= 0 or worker.operates() or worker.job == Worker.Job.IDLE or worker.job == Worker.Job.MINING:
 			_stuck.erase(worker.get_instance_id())
 			continue
 		_stuck_one(worker.get_instance_id(), worker.team_slot, worker.position, "worker")

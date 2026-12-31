@@ -78,7 +78,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var torn := _pipe.built() and not _pipe.flowing()
-	var now := [_pipe.line.duplicate(), _pipe.metal, torn]
+	var now := [_pipe.line.duplicate(), _pipe.metal, torn, _pipe.tear]
 	if now != _was and not _pipe.line.is_empty():
 		_was = now
 		_lay(torn)
@@ -137,7 +137,6 @@ func _lay(torn: bool) -> void:
 	turns.append(Vector2i(last - 1, pieces.size()))
 	count = mini(pieces.size(), MOST)
 	laid = count * _pipe.metal / Rules.PIPE_COST
-	var middle := count / 2
 	var over: Array[int] = []
 	var lies: Array[Transform3D] = []
 	for i in count:
@@ -147,22 +146,27 @@ func _lay(torn: bool) -> void:
 				over.append(i)
 				lies.append(lie(ramp, _pipe.beds[j]))
 				break
-	# A ramp would hide the tear.
-	if middle in over:
-		middle += 1
+	# The length nearest the tear. A ramp would hide it.
+	var broken := 0
+	var least := INF
+	for i in count:
+		var off := Vector2(pieces[i].origin.x - _pipe.tear.x, pieces[i].origin.z - _pipe.tear.z).length()
+		if off < least and not i in over:
+			least = off
+			broken = i
 	var open := over.filter(func(i: int) -> bool: return i < laid).size()
 	for i in over.size():
 		for many: MultiMesh in _ramps[0]:
 			many.set_instance_transform(i, lies[i])
 		for many: MultiMesh in _ramps[1]:
 			many.set_instance_transform(over.size() - 1 - i, lies[i])
-	_burst.transform = pieces[middle]
+	_burst.transform = pieces[broken]
 	var gone := line[0].distance_to(line[1])
 	for i in count:
 		var at := pieces[i]
 		var own := Color(gone, at.basis.x.length() * PIECE, 0.0)
 		gone += own.g
-		if torn and i == middle:
+		if torn and i == broken:
 			at = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), at.origin)
 		for many: MultiMesh in _rows[0]:
 			many.set_instance_transform(i, at)

@@ -11,9 +11,15 @@ const READ_RANGE := 40.0
 const NEAR := 16.0
 const HOVER := 14.0
 
+# How often a piece is looked at again, in seconds, and how fast its mark then comes or goes.
+const LOOK := 0.25
+const FADE := 5.0
+
 # The names on screen in this frame. Tests read it.
 var shown: Array[String] = []
 
+# For each piece, by instance: how well the player sees it, 0 to 1, what that is going to, and when to look again.
+var _sights := {}
 var _items: Array[Dictionary] = []
 var _cam: Camera3D
 var _font: Font
@@ -41,15 +47,19 @@ func _add(node: Node3D, text: String, rank: int, color: Color, shape := "", bar 
 
 func _gather(me: Commander) -> void:
 	_items.clear()
+	# Those that are gone.
+	if _sights.size() > 400:
+		_sights.clear()
 	_add(get_node("../../BaseSlot%d" % me.slot), "YOUR BASE", 0, Ui.team(me.slot), "", -1.0, 0.0)
 	# At the edge of the pad nearest the player, clear of what stands on it.
 	_items[-1].at.z += -Rules.PAD.z if me.slot == 0 else Rules.PAD.z
 	for soldier: Soldier in Simulated.find_all(Soldier):
 		if soldier.visible and soldier != me.possessed:
-			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "dot", float(soldier.hp) / Rules.SOLDIER_HP)
+			var holds := soldier.duty == Soldier.Duty.HOLD and soldier.belt <= 0.0
+			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "held" if holds else "dot", float(soldier.hp) / Rules.SOLDIER_HP)
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.visible:
-			_add(worker, "Worker" + (", metal" if worker.carry_metal > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
+			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "diamond", worker.hp / 3.0)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
 			_add(humvee, ("Humvee" if humvee.driver != null else "Humvee, empty") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "square", float(humvee.hp) / Rules.HUMVEE_HP, 2.0)
@@ -108,10 +118,10 @@ func _draw() -> void:
 	shown.clear()
 	var me := Ui.me()
 	_cam = get_viewport().get_camera_3d()
-	if me == null or _cam == null:
+	if me == null or me.away or _cam == null:
 		return
 	_gather(me)
-	var on_foot := me.mode == Commander.Mode.POSSESSED
+	var on_foot := me.mode in [Commander.Mode.POSSESSED, Commander.Mode.SPECTATING]
 	if not on_foot:
 		_draw_orders(me)
 	_draw_items(on_foot)
@@ -119,6 +129,29 @@ func _draw() -> void:
 		_draw_way_back(me)
 	elif _orders.at_table():
 		_draw_pointer()
+
+
+# How much of a piece shows from the seat. Walls, trees and hills hide its foot, its top or both, and cloud and fog dim it before
+# they hide it.
+func _sight(node: Node3D, delta: float) -> float:
+	var id := node.get_instance_id()
+	var now := Time.get_ticks_msec() * 0.001
+	var known: Dictionary = _sights.get(id, {})
+	if known.is_empty() or now >= known.next:
+		var goal := 1.0
+		for rules: Rules in Simulated.find_all(Rules):
+			var eye := _cam.global_position
+			var foot := node.global_position + Vector3(0.0, 0.3, 0.0)
+			var top := node.global_position + Vector3(0.0, 1.5, 0.0)
+			goal = (0.0 if rules.wall(eye, foot) != "" else 0.5) + (0.0 if rules.wall(eye, top) != "" else 0.5)
+			for air: Air in Simulated.find_all(Air):
+				if goal > 0.0:
+					goal *= 1.0 - smoothstep(Air.HIDES * 0.3, Air.HIDES, air.depth(eye, top))
+		# Not all on one frame.
+		known = {"shows": known.get("shows", goal), "goal": goal, "next": now + LOOK * randf_range(0.8, 1.2)}
+		_sights[id] = known
+	known.shows = move_toward(known.shows, known.goal, delta * FADE)
+	return known.shows
 
 
 func _draw_items(on_foot: bool) -> void:
@@ -131,6 +164,10 @@ func _draw_items(on_foot: bool) -> void:
 		var top: Vector3 = item.at + Vector3(0.0, item.height, 0.0)
 		item.hidden = _cam.is_position_behind(top) or not view.has_point(_cam.unproject_position(top))
 		if item.hidden:
+			continue
+		item.clear = 1.0 if on_foot or item.shape == "" else _sight(item.node, get_process_delta_time())
+		if item.clear < 0.03:
+			item.hidden = true
 			continue
 		item.foot = _cam.unproject_position(item.at)
 		var head := _cam.unproject_position(top)
@@ -161,7 +198,7 @@ func _draw_items(on_foot: bool) -> void:
 			continue
 		var bar: float = item.bar
 		if bar >= 0.0 and (bar < 1.0 or item.chosen):
-			_draw_bar(item.mid + Vector2(0.0, ICON + 4.0), bar)
+			_draw_bar(item.mid + Vector2(0.0, ICON + 4.0), bar, item.clear)
 		if not names:
 			continue
 		var wide := _font.get_string_size(item.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
@@ -175,7 +212,7 @@ func _draw_items(on_foot: bool) -> void:
 				continue
 		taken.append(room)
 		shown.append(item.text)
-		_say(at, item.text, item.color.lightened(0.35))
+		_say(at, item.text, Color(item.color.lightened(0.35), item.clear))
 
 
 func _covered(room: Rect2, taken: Array[Rect2]) -> bool:
@@ -183,22 +220,27 @@ func _covered(room: Rect2, taken: Array[Rect2]) -> bool:
 
 
 func _say(at: Vector2, text: String, color: Color, size := Ui.SMALL) -> void:
-	draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.85))
+	draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, 0.85 * color.a))
 	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
 func _draw_icon(item: Dictionary) -> void:
 	var at: Vector2 = item.mid
 	if item.picked:
-		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color.WHITE, 2.0, true)
+		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color(1, 1, 1, item.clear), 2.0, true)
 	elif item.chosen:
-		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color(1, 1, 1, 0.5), 1.5, true)
+		draw_arc(at, ICON + 4.0, 0.0, TAU, 24, Color(1, 1, 1, 0.5 * item.clear), 1.5, true)
 	for pass_i in 2:
 		var r := ICON + 1.5 if pass_i == 0 else ICON
-		var color: Color = Color.BLACK if pass_i == 0 else item.color
+		var color: Color = Color(Color.BLACK if pass_i == 0 else item.color, item.clear)
 		match item.shape:
 			"dot":
 				draw_circle(at, r, color)
+			"held":
+				# A soldier that stands its ground has a bar of white on its dot.
+				draw_circle(at, r, color)
+				if pass_i == 1:
+					draw_rect(Rect2(at - Vector2(r * 0.6, r * 0.25), Vector2(r * 1.2, r * 0.5)), Color(1, 1, 1, item.clear))
 			"diamond":
 				draw_colored_polygon([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)], color)
 			"square":
@@ -207,9 +249,9 @@ func _draw_icon(item: Dictionary) -> void:
 				draw_rect(Rect2(at - Vector2.ONE * r * 0.5, Vector2.ONE * r), color)
 
 
-func _draw_bar(at: Vector2, part: float) -> void:
-	draw_rect(Rect2(at - Vector2(13.0, 1.0), Vector2(26.0, 5.0)), Color.BLACK)
-	draw_rect(Rect2(at - Vector2(12.0, 0.0), Vector2(24.0 * part, 3.0)), Ui.GOOD if part > 0.5 else (Ui.ACCENT if part > 0.25 else Ui.BAD))
+func _draw_bar(at: Vector2, part: float, clear: float) -> void:
+	draw_rect(Rect2(at - Vector2(13.0, 1.0), Vector2(26.0, 5.0)), Color(0, 0, 0, clear))
+	draw_rect(Rect2(at - Vector2(12.0, 0.0), Vector2(24.0 * part, 3.0)), Color(Ui.GOOD if part > 0.5 else (Ui.ACCENT if part > 0.25 else Ui.BAD), clear))
 
 
 # Where the selected units are going, and where the last orders went.

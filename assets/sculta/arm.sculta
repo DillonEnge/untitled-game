@@ -1,0 +1,11 @@
+# The right arm of body.sculta, bent, with the hand resting on the rim of the table beside mic.sculta. Same origin and facing. Z-up meters.
+suit = tube([(58, -239, 126), (84, -243, 108), (112, -230, 44), (107, -199, 13)], r=13)
+shirt = tube([(107.5, -202, 14), (104, -190, 9)], r=10)
+# Built flat, with the fingers to +Y and the thumb to the left, then turned toward the microphone.
+def _lay(part) = part | rot(0, 0, 38) | move(100, -180, 0.4)
+_back = loft([(1, [(-10, -6), (10, -6), (11, 15), (-11, 15)]), (6, [(-10, -6), (10, -6), (11, 15), (-11, 15)]), (9.5, [(-7, -5), (7, -5), (8, 12), (-8, 12)])])
+_fingers = [tube([(-2.6 + i * 5.6, 13, 6), (-2.6 + i * 6, 24, 7.5), (-2.6 + i * 6.2, 33 - i * 2.4, 2.6)], r=2.5) for i in range(3)]
+_thumb = tube([(-9, -1, 5), (-15.5, 7, 4.5), (-16.5, 17, 3)], r=3)
+skin = _lay(_back | add(_fingers) | add(_thumb)) | add(tube([(105, -193, 9.5), (99, -178, 7.4)], r=7))
+# The first finger lies over the key of the microphone. body_view.gd presses it, turning it at the knuckle.
+finger = _lay(tube([(-8.2, 13, 6), (-8.6, 25, 11.4), (-8.8, 36, 10)], r=2.6))

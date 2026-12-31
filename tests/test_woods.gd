@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 
-# Random trees and the winding river never trap a walker: from anywhere to anywhere on one bank, the way round them arrives.
+# Nothing hides the metal from the players at the start. Random trees and the winding river never trap a walker: from anywhere to anywhere on one bank, the way round them arrives.
 # A point walks the steps the units walk, and trees push it out like their bodies do.
 
 const PAD := 0.4
@@ -19,6 +19,13 @@ func _run() -> void:
 	var goals: Array[Vector3] = []
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		goals.append(deposit.position)
+	_check(Simulated.find_all(BoardTree).size() >= Rules.TREES * 2 - 6, "the woods are full, %d trees" % Simulated.find_all(BoardTree).size())
+	# From either seat, metal stands clear of the trees, the buildings and the hills.
+	for slot in 2:
+		for goal in goals:
+			for edge: float in [-0.7, 0.7]:
+				var behind := rules.wall(FocusHead.seat(slot), goal + Vector3(edge, 0.5, 0.0))
+				_check(behind == "", "seat %d sees the metal at %s, %s" % [slot, goal, behind])
 	var walks := 0
 	var stuck := 0
 	while walks < 240:

@@ -19,6 +19,8 @@ works           heart.flac, a beating heart: https://bigsoundbank.com/heart-beat
                 crickets.flac, a meadow at night: https://bigsoundbank.com/campaign-at-night-4-s1880.html
                 frogs.flac, by a pond: https://bigsoundbank.com/frogs-2-s0998.html
                 All eight by Joseph Sardin, CC0. fireplace.wav, CC0: https://opengameart.org/content/fireplace-sound-loop
+orders.mp3      Clausewitz, "On War", read by Timothy Ferguson for LibriVox, public domain:
+                https://archive.org/download/on_war_vol2and3_1403_librivox/onwarvolstwoandthree_01_clausewitz_64kb.mp3
 The cracks are the rifles of cut_guns.py, which has to run first.
 """
 import os
@@ -93,14 +95,10 @@ for i, (body, slow) in enumerate((("sea/cannon_fire_1.ogg", 1.25), ("sea/cannon_
     if i < 2:
         save(f"farboom{i + 1}", mix(3.6, (start(load(body, slow=slow * 1.2, cut="lowpass=f=420")), 1.0, 0.0), (echo, 0.9, 0.05)), 1.5, 0.6)
 
-# A round strikes: always a hard slap, and then what the thing itself does.
-SLAP = "highpass=f=700"
+# A round strikes: a small sound of the thing itself. The gun is what is loud.
 for name, long, drive, picks in (
     ("dirt", 0.42, 1.6, (("falls/bfh1_hit_06.ogg", 1.3, "lowpass=f=1400", "falls/bfh1_rock_falling_08.ogg"), ("falls/bfh1_hit_08.ogg", 1.5, "lowpass=f=1300", "falls/bfh1_rock_falling_04.ogg"),
                          ("more/sfx100v2_hit_02.ogg", 1.3, "lowpass=f=1500", "falls/bfh1_rock_falling_07.ogg"))),
-    ("metal", 0.5, 1.8, (("falls/bfh1_metal_hit_02.ogg", 1.0, "highpass=f=150", "metal/metal_sheet_02.ogg"), ("falls/bfh1_metal_hit_04.ogg", 0.9, "highpass=f=150", "metal/metal_sheet_01.ogg"),
-                         ("more/sfx100v2_metal_hit_01.ogg", 0.85, "highpass=f=150", "metal/metal_hit_01.ogg"), ("falls/bfh1_metal_hit_03.ogg", 1.0, "highpass=f=150", "metal/metal_sheet_06.ogg"))),
-    ("clank", 0.5, 1.6, (("metal/metal_sheet_04.ogg", 1.15, "highpass=f=300", "metal/metal_hit_04.ogg"), ("metal/metal_hit_01.ogg", 1.1, "highpass=f=300", "metal/metal_hit_05.ogg"))),
     ("wood", 0.4, 1.7, (("more/sfx100v2_wood_hit_03.ogg", 0.9, "highpass=f=90", "falls/bfh1_wood_breaking_04.ogg"), ("metal/wood_hit_04.ogg", 1.0, "highpass=f=90", "falls/bfh1_wood_breaking_03.ogg"),
                         ("falls/bfh1_wood_hit_03.ogg", 0.9, "highpass=f=90", "falls/bfh1_wood_falling_02.ogg"))),
     ("stone", 0.45, 1.7, (("falls/bfh1_hit_01.ogg", 1.0, "highpass=f=200", "falls/bfh1_rock_falling_02.ogg"), ("falls/bfh1_hit_03.ogg", 1.0, "highpass=f=200", "falls/bfh1_rock_breaking_03.ogg"),
@@ -108,9 +106,11 @@ for name, long, drive, picks in (
     ("glass", 0.55, 1.5, (("more/sfx100v2_glass_03.ogg", 1.1, "highpass=f=300", "falls/bfh1_glass_falling_02.ogg"), ("more/sfx100v2_glass_06.ogg", 1.1, "highpass=f=300", "falls/bfh1_glass_falling_03.ogg"))),
 ):
     for i, (body, slow, cut, after) in enumerate(picks):
-        slap = start(ours(f"shot{i % 4 + 1}", cut=SLAP))[:int(0.03 * RATE)].copy()
-        slap *= np.linspace(1, 0, len(slap)) ** 2
-        save(f"{name}{i + 1}", mix(long, (start(load(body, slow=slow, cut=cut)), 1.0, 0.001), (slap, 0.45, 0.0), (load(after), 0.22, 0.04)), drive, 0.5)
+        save(f"{name}{i + 1}", mix(long, (start(load(body, slow=slow, cut=cut)), 1.0, 0.001), (load(after), 0.22, 0.04)), drive, 0.5)
+# Metal plinks: small pieces that ring high and die away at once.
+for i, (body, at, slow) in enumerate((("falls/bfh1_metal_falling_04.ogg", 0.0, 1.0), ("works/anvil.flac", 0.0, 0.68), ("metal/metal_hit_04.ogg", 0.0, 1.35), ("falls/bfh1_metal_falling_03.ogg", 0.0, 1.5))):
+    ring = start(load(body, at=at, long=1.5, slow=slow, cut="highpass=f=1600:p=2,highpass=f=1600:p=2"))[:int(0.45 * RATE)].copy()
+    save(f"metal{i + 1}", ring * np.exp(-np.arange(len(ring)) / (0.09 * RATE)), 1.2, 0.3)
 
 
 def loop(name, sound, long, drive=1.2, seam=0.6):
@@ -188,6 +188,14 @@ words = mix(40.0, (murmur(low, 40.0, 1), 1.0, 0.0), (murmur(high, 40.0, 2), 0.55
 words = lowpass(words, 3800, 1)
 dull = lowpass(words, 2200, 1)
 save("murmur", mix(40.0, (words, 1.0, 0.0), *[(dull, 0.4 * 0.78 ** n, at) for n, at in enumerate((0.031, 0.053, 0.087, 0.131, 0.187, 0.26, 0.35))]), 3.0, 0.01)
+
+
+# A player speaks an order into the microphone: a few syllables in any order, so nobody hears which. It is heard from a small speaker,
+# which clicks as it opens.
+speech = load("orders.mp3", at=32, long=70, slow=1.1, cut="highpass=f=280:p=2,lowpass=f=3000:p=2,acompressor=threshold=0.05:ratio=5:attack=4:release=80:makeup=4")
+for i in range(6):
+    click = lowpass(np.random.default_rng(i).normal(0, 1, int(0.012 * RATE)), 2500, 2)
+    save(f"order{i + 1}", mix(0.95, (murmur(speech, 1.4, 20 + i), 1.0, 0.0), (click / np.abs(click).max(), 0.25, 0.0)), 2.0, 0.12)
 
 
 def pack(name):

@@ -52,7 +52,6 @@ def save(name, sound, peak=0.85):
 # Moves the dice on past a sound that is gone, so the others stay as they are.
 noise(span(0.28))
 t = span(0.09)
-save("hit", tone(t, 1500, 900) * fade(t, 45) + 0.3 * noise(t) * fade(t, 80))
 t = span(0.45)
 save("death", (tone(t, 330, 95) + 0.4 * noise(t, 4)) * fade(t, 6))
 t = span(0.3)

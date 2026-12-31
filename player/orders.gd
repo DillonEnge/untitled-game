@@ -59,7 +59,7 @@ func _ready() -> void:
 
 func at_table() -> bool:
 	var me := Ui.me()
-	return me != null and me.mode == Commander.Mode.TABLE and not _menu.settings_open
+	return me != null and me.mode == Commander.Mode.TABLE and not me.away and not _menu.settings_open
 
 
 func _process(delta: float) -> void:
@@ -167,10 +167,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			idle_worker()
 		KEY_H:
 			hold()
+		KEY_O:
+			operate()
 		KEY_G:
 			get_out()
 		KEY_U:
 			deploy()
+		KEY_Y:
+			fire(key.shift_pressed)
 		KEY_R:
 			start("rally")
 		KEY_DELETE, KEY_BACKSPACE:
@@ -214,10 +218,16 @@ func _commands(unit: Node3D) -> bool:
 	return unit is Humvee and (unit as Humvee).slot == me.slot and (unit as Humvee).driver != null
 
 
+# Nobody can pick out a unit that thick cloud or fog hides from the seat. One picked before that stays picked.
+func _seen(unit: Node3D) -> bool:
+	return not Ui.me().in_fog(unit)
+
+
 func _own() -> Array:
 	var all: Array = Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.hp > 0 and s.ride == null and _commands(s))
 	all += Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w))
-	return all + Simulated.find_all(Humvee).filter(func(h: Humvee) -> bool: return _commands(h))
+	all += Simulated.find_all(Humvee).filter(func(h: Humvee) -> bool: return _commands(h))
+	return all.filter(_seen)
 
 
 func _select(unit: Node3D, add: bool) -> void:
@@ -254,6 +264,8 @@ func _select_kind(like: Node3D) -> void:
 # Every fighter. A deployed launcher is left out, or moving everyone would pack it up.
 func select_all() -> void:
 	selected = _own().filter(func(unit: Node3D) -> bool: return not unit is Worker and (not unit is Mlrs or not (unit as Mlrs).rooted()))
+	if selected.is_empty():
+		_refuse("No soldier in sight")
 
 
 # The next worker with nothing to do, with the view turned to it.
@@ -261,6 +273,10 @@ func idle_worker() -> void:
 	var waiting := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w) and w.idle())
 	if waiting.is_empty():
 		_refuse("No idle worker")
+		return
+	waiting = waiting.filter(_seen)
+	if waiting.is_empty():
+		_refuse("Cloud or fog hides your idle worker")
 		return
 	_last_idle = waiting[(waiting.find(_last_idle) + 1) % waiting.size()]
 	selected = [_last_idle]
@@ -271,7 +287,9 @@ func idle_worker() -> void:
 func recall(number: int) -> void:
 	var units: Array = groups.get(number, []).map(_now).filter(func(unit: Variant) -> bool: return unit != null)
 	groups[number] = units
+	units = units.filter(func(unit: Node3D) -> bool: return selected.has(unit) or _seen(unit))
 	if units.is_empty():
+		_refuse("None of that group in sight")
 		return
 	selected = units.duplicate()
 	if _last_group == number and Time.get_ticks_msec() - _last_group_ms < 400:
@@ -297,7 +315,8 @@ func pick(at: Vector2, reach := PICK) -> Node3D:
 			if unit is Mlrs and not (unit as Mlrs).built():
 				continue
 			var d := _on_screen(unit).distance_to(at)
-			if d < reach:
+			# An enemy in cloud or fog is not shown at all.
+			if d < reach and (not _commands(unit) or _seen(unit)):
 				reach = d
 				best = unit
 	return best
@@ -327,14 +346,20 @@ func site(at: Vector2) -> Node3D:
 	for trench: Trench in Simulated.find_all(Trench):
 		if trench.slot == slot and not trench.built():
 			works.append([trench, 5.0])
+	for machine: Machine in Simulated.find_all(Machine):
+		if machine.slot == slot and machine.kind == 0 and machine.hp > 0:
+			works.append([machine, 5.0])
 	var best: Node3D = null
 	var reach := PICK_TOUCH
 	for work: Array in works:
 		var spot: Vector3 = (work[0] as Pipe).near_point(ground) if work[0] is Pipe else work[0].position
 		var d := get_viewport().get_camera_3d().unproject_position(WarView.on_ground(spot)).distance_to(at)
 		var off: Vector3 = (work[0] as Trench).local(ground) if work[0] is Trench else ground - spot
-		if absf(off.x) <= work[1] and absf(off.z) <= 2.5:
+		if absf(off.x) <= work[1] and absf(off.z) <= (5.0 if work[0] is Machine else 2.5):
 			d = 0.0
+		elif work[0] is Machine:
+			# Ground beside it is for walking.
+			continue
 		if d < reach:
 			reach = d
 			best = work[0]
@@ -366,6 +391,9 @@ func order(at: Vector2) -> void:
 	if what == "":
 		var hands := workers()
 		var work := site(at)
+		if work is Machine:
+			operate()
+			return
 		if hands.is_empty() or work == null:
 			_move(selected, ground)
 			return
@@ -392,11 +420,29 @@ func workers() -> Array:
 
 # What a right click puts the selected workers to there. "" where there is no work.
 func work_verb(work: Node3D) -> String:
+	if work is Machine and selected.any(func(unit: Node3D) -> bool: return unit is Worker or unit is Soldier):
+		return "Operate"
 	if work == null or workers().is_empty():
 		return ""
 	if work is Pipe and (work as Pipe).built():
 		return "Patch"
 	return "Mine" if work is Deposit or work is Pickup else "Build"
+
+
+# Sends one of the selected to the terminal of the forge: a worker, or else the nearest soldier.
+func operate() -> void:
+	var me := Ui.me()
+	var post := Rules.post(me.slot)
+	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
+	soldiers.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(post) < b.flat(post))
+	if not workers().is_empty():
+		Simulated.send_command(me.send_operate, [workers()[0]])
+	elif not soldiers.is_empty():
+		Simulated.send_command(me.send_move, [soldiers[0], post])
+	else:
+		_refuse("Select a worker or a soldier first")
+		return
+	_flash(post, Ui.GOOD)
 
 
 func _assign(hands: Array, work: Node3D, at: Vector3) -> void:
@@ -416,7 +462,7 @@ func _assign(hands: Array, work: Node3D, at: Vector3) -> void:
 	# A pipe is long: show the leak, or the part of the plan that was meant.
 	var spot := work.position
 	if work is Pipe:
-		spot = (work as Pipe).tear() if (work as Pipe).built() else (work as Pipe).near_point(at)
+		spot = (work as Pipe).tear if (work as Pipe).built() else (work as Pipe).near_point(at)
 	_flash(spot, Ui.GOOD)
 
 
@@ -450,6 +496,17 @@ func deploy() -> void:
 	for unit: Node3D in selected:
 		if unit is Mlrs:
 			Simulated.send_command(Ui.me().send_deploy, [unit])
+
+
+# The launcher of this side, picked or not: there is only one.
+func fire(all: bool) -> void:
+	var mlrs := _director().built_mlrs(Ui.me().slot)
+	if mlrs == null or not mlrs.aimed:
+		_refuse("Aim an MLRS first")
+	elif mlrs.driver == null:
+		_refuse("The MLRS has no crew")
+	else:
+		Simulated.send_command(Ui.me().send_fire, [mlrs, all])
 
 
 # Steps into the unit under the pointer, or else the first selected one.
@@ -500,9 +557,6 @@ func place(at: Vector2) -> void:
 			ping(spot)
 		_:
 			Simulated.send_command(me.order_plan, [placing, spot])
-			# The selected workers start on it.
-			for hand: Worker in workers():
-				Simulated.send_command(me.send_build, [hand, placing])
 	if placing != "ping":
 		_flash(spot, Ui.GOOD)
 	placing = ""
@@ -524,9 +578,6 @@ func _place_trench(at: Vector3) -> void:
 		_refuse(trench_why)
 		return
 	Simulated.send_command(me.order_trench, [trench_from, at])
-	for hand: Worker in workers():
-		if hand.task != "T":
-			Simulated.send_command(me.send_build, [hand, "T"])
 	trench_from = spots[-1] + Vector3(facing.x, 0.0, facing.y) * Rules.TRENCH_STEP * 0.5
 	_flash(trench_from, Ui.GOOD)
 
@@ -562,8 +613,6 @@ func place_error(at: Vector3) -> String:
 	if absf(at.x) > Rules.TABLE_HX or absf(at.z) > Rules.TABLE_HZ:
 		return "Off the table"
 	if placing == "aim":
-		if Rules.bank(at) * (-1.0 if slot == 0 else 1.0) < Rules.RIVER_HX:
-			return "Enemy ground only"
 		var mlrs := _director().built_mlrs(slot)
 		return "" if mlrs != null and mlrs.in_range(at) else "Out of range. Drive the MLRS closer"
 	if placing == "rally" or placing == "ping":

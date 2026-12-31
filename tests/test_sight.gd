@@ -66,9 +66,22 @@ func _run() -> void:
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 1.0])
 	await _ticks(4)
 	await _aim_at(soldier)
+	var orders := current_scene.get_node("Orders")
+	orders.selected = []
+	_check(orders.hovered == null and orders.pick(orders._on_screen(soldier)) == null, "nobody can point at a soldier in thick fog")
+	orders.select_all()
+	_check((orders.selected as Array).is_empty(), "nor select it with the others")
+	orders._select_box(Rect2(-9999.0, -9999.0, 99999.0, 99999.0), false)
+	_check((orders.selected as Array).is_empty(), "nor draw a box around it")
+	# One that was selected before the fog came stays so.
+	orders.selected = [soldier]
 	await _press(KEY_E)
 	_check(me.mode == Commander.Mode.TABLE and me.refused > 0.0, "a soldier in thick fog cannot be possessed")
 	_check("cloud or fog" in (hud._help as Label).text, "the player is told why")
+	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.3])
+	await _ticks(4)
+	_check(orders.pick(orders._on_screen(soldier)) == soldier, "thin fog hides nobody from the pointer")
+	orders.selected = []
 	Simulated.send_command(me.send_move, [soldier, soldier.position + Vector3(0.0, 0.0, 30.0)])
 	await _possess(soldier)
 	await _land()

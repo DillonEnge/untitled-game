@@ -159,7 +159,8 @@ func supply() -> void:
 		return
 	var home := 1.0 if slot == 0 else -1.0
 	var stop := Vector3((Rules.BASE_X - 32.0) * home, 0.0, 12.0)
-	if arms >= Rules.SALVO_ARMS:
+	# It goes with whatever the base had, if that is a rocket at least.
+	if arms >= Rules.ROCKET_ARMS:
 		stop = serves.position + Vector3(5.0 * home, 0.0, 0.0)
 	if flat(stop) > 3.0:
 		order_drive(stop)

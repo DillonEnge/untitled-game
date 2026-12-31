@@ -35,6 +35,8 @@ var _picks := {}
 var _groups: HBoxContainer
 var _grouped := ""
 var _idle: HBoxContainer
+# Whether the last soldier the player was in died there.
+var _died := false
 var _help: Label
 var _foot: PanelContainer
 var _body: Label
@@ -145,7 +147,7 @@ func _build_bottom() -> void:
 		_build[kind] = Ui.card(plans, PLANS[kind], func() -> void: _orders.build(kind), {
 			"B": "The only way over the river.",
 			"P": "Brings oil to the base. Oil becomes fuel, and fuel makes units faster.",
-			"M": "Fires %d rockets at the enemy side while deployed with a soldier in it. A salvo costs %d arms from its own rack, which holds %d. Send a humvee to it, and it keeps bringing more. It drives when packed up." % [Rules.SALVO, Rules.SALVO_ARMS, Rules.MLRS_ARMS],
+			"M": "Fires rockets at any ground in reach, one or all %d at once, while deployed with a soldier in it. That many cost %d arms from its own rack, which holds %d. Send a humvee to it, and it keeps bringing more. It drives when packed up." % [Rules.SALVO, Rules.SALVO_ARMS, Rules.MLRS_ARMS],
 			"T": "Low cover on your side.",
 		}[kind])
 	Ui.label(build, "Workers build and mine what you send them to", Ui.MUTED, Ui.SMALL)
@@ -165,8 +167,11 @@ func _build_strip() -> void:
 	_picked = Ui.label(row)
 	_picks["possess"] = Ui.button(row, "Possess" + _hint("E"), func() -> void: _orders.possess(), "Step into it and fight yourself.")
 	_picks["hold"] = Ui.button(row, "Hold" + _hint("H"), _orders.hold, "Stop here. Soldiers shoot what comes near, workers drop their task.")
+	_picks["operate"] = Ui.button(row, "Run forge" + _hint("O"), _orders.operate, "Stand at the terminal of the forge. It makes nothing without an operator.")
 	_picks["out"] = Ui.button(row, "Get out" + _hint("G"), _orders.get_out)
 	_picks["deploy"] = Ui.button(row, "Deploy" + _hint("U"), _orders.deploy, "Raise the pod to fire, or lower it to drive.")
+	_picks["one"] = Ui.button(row, "Fire 1" + _hint("Y"), _orders.fire.bind(false), "One rocket at the spot it is aimed at.")
+	_picks["all"] = Ui.button(row, "Fire all" + _hint("Shift+Y"), _orders.fire.bind(true), "Every rocket it has loaded.")
 	_picks["clear"] = Ui.button(row, "Clear" + _hint("Esc"), _orders.back)
 	_idle = Ui.row(row)
 	Ui.button(_idle, "All soldiers" + _hint("Q"), _orders.select_all)
@@ -235,7 +240,7 @@ func _process(delta: float) -> void:
 	var director: MatchDirector = null
 	for found: MatchDirector in Simulated.find_all(MatchDirector):
 		director = found
-	visible = me != null and director != null and not _menu.over()
+	visible = me != null and director != null and not me.away and not _menu.over()
 	if not visible:
 		_forget()
 		return
@@ -253,7 +258,7 @@ func _process(delta: float) -> void:
 	_refresh_help(me)
 	_watch(me)
 	_age_alerts(delta)
-	_place(foot)
+	_place(foot or me.mode == Commander.Mode.SPECTATING)
 
 
 # ---- Layout
@@ -330,16 +335,31 @@ func _refresh_top(me: Commander, director: MatchDirector) -> void:
 		var today := fmod(air.hour, Air.DAY)
 		var light := today < Air.LIGHT
 		var seconds := int(Match.time)
-		_sky.text = "%s %ds   %d:%02d" % ["Day" if light else "Night", ceili((Air.LIGHT if light else Air.DAY) - today), seconds / 60, seconds % 60]
+		var clock := ""
+		if Simulated.find_all(Commander).size() > 1:
+			seconds = ceili(director.time_left)
+			clock = " left"
+			for minutes: int in [5, 1]:
+				if seconds == minutes * 60:
+					_alert("%d %s left. The stronger heart wins" % [minutes, "minutes" if minutes > 1 else "minute"], Ui.ACCENT)
+		_sky.add_theme_color_override("font_color", Ui.BAD if clock != "" and seconds <= 60 else Ui.MUTED)
+		_sky.text = "%s %ds   %d:%02d%s" % ["Day" if light else "Night", ceili((Air.LIGHT if light else Air.DAY) - today), seconds / 60, seconds % 60, clock]
 
 
 func _refresh_forge(me: Commander, director: MatchDirector) -> void:
 	var queue := str(director.forge_queue.get(me.slot, ""))
 	var left: float = director.gen_left.get(me.slot, 0.0)
 	var metal: int = director.metal_bank.get(me.slot, 0)
+	# Arms it makes by itself from spare metal, see MatchDirector.tick_press().
+	var making: float = director.press_left.get(me.slot, 0.0)
 	_forge_bar.value = 0.0
 	if not director.machines_up(me.slot):
 		_write(_forge_line, "Forge or still is down", Ui.BAD)
+	elif not director.forge_works(me.slot):
+		_write(_forge_line, "No operator", Ui.BAD)
+	elif queue == "" and making > 0.0:
+		_write(_forge_line, "Making arms in %ds" % ceili(making), Ui.INK)
+		_forge_bar.value = 1.0 - making / Rules.ARMS_SEC
 	elif queue == "":
 		_write(_forge_line, "Idle", Ui.MUTED)
 	elif metal < director.unit_cost(queue[0]):
@@ -430,11 +450,13 @@ func _refresh_strip() -> void:
 	if not launchers.is_empty():
 		words.append("MLRS: " + Ui.mlrs_status(launchers[0]))
 		(_picks["deploy"] as Button).text = _deploy_word(launchers[0]) + _hint("U")
-	_picks["deploy"].visible = not launchers.is_empty()
+	for name: String in ["deploy", "one", "all"]:
+		_picks[name].visible = not launchers.is_empty()
 	_picked.text = ", ".join(words)
 	_picked.visible = not units.is_empty()
 	for name: String in ["possess", "hold", "clear"]:
 		_picks[name].visible = not units.is_empty()
+	_picks["operate"].visible = not workers.is_empty()
 	_picks["possess"].visible = units.size() > workers.size()
 	_picks["out"].visible = rides > 0 or not launchers.is_empty()
 	_idle.visible = units.is_empty()
@@ -457,6 +479,8 @@ func _refresh_strip() -> void:
 func _task_word(worker: Worker) -> String:
 	if worker.task == "O":
 		return "Worker, mining"
+	if worker.task == "F":
+		return "Forge operator"
 	if worker.task != "":
 		return "Worker, building: %s" % PLANS[worker.task]
 	return "Worker, idle" if worker.idle() else "Worker, walking"
@@ -475,12 +499,14 @@ func _refresh_help(me: Commander) -> void:
 	match me.mode:
 		Commander.Mode.TABLE:
 			_help.text = _table_help() if hints else ""
+			_died = _died and me.cut_left > 0.0
 			if me.cut_left > 0.0:
-				_help.text = "Signal lost. Your soldier holds its ground"
+				_help.text = "Signal lost" if _died else "Signal lost. Your soldier holds its ground"
 			elif me.refused > 0.0:
 				_help.text = REFUSED
 		Commander.Mode.SPECTATING:
-			_help.text = "Your soldier died. Back at the table in %.1f s" % me.spectator_left
+			_help.text = "Your soldier died. Its signal is fading"
+			_died = true
 		Commander.Mode.POSSESSING:
 			_help.text = ("Back" if _touching() else "Esc") + " cancels" if hints else ""
 		Commander.Mode.POSSESSED:
@@ -512,13 +538,13 @@ func _table_help() -> String:
 		"M":
 			return "%s your side to place it.%s" % [pick, cancel]
 		"aim":
-			return "%s enemy ground inside the ring to aim the MLRS.%s" % [pick, cancel]
+			return "%s any ground inside the ring to aim the MLRS.%s" % [pick, cancel]
 		"rally":
 			return "%s where new soldiers should go.%s" % [pick, cancel]
 		"ping":
 			return "%s a spot to mark it for both players." % pick
 	if not _orders.workers().is_empty() and _orders.workers().size() == _orders.selected.size():
-		return "%s metal to mine it, or a plan to build it." % ("Tap" if _touching() else "Right-click")
+		return "%s metal to mine it, a plan to build it, or the forge to run it." % ("Tap" if _touching() else "Right-click")
 	if _orders.selected.is_empty() and _picks["idle"].visible:
 		return "Your worker is idle. %s it, then %s metal or a plan." % ([pick, "tap"] if _touching() else [pick, "right-click"])
 	if _touching():
@@ -538,7 +564,13 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 			out.append("Rain slows you")
 	if me.possessed.ride != null:
 		if me.possessed.ride is Mlrs:
-			out.append(_prompt("U", "Deploy", _deploy_word(me.possessed.ride).to_lower()))
+			var mlrs := me.possessed.ride as Mlrs
+			if mlrs.can_fire() and mlrs.left > 0:
+				out.append(_prompt("Click", "Fire", "fire 1"))
+				out.append(_prompt("R", "Deliver", "fire all %d" % mlrs.left))
+			elif not mlrs.aimed:
+				out.append("Aim it from the table first")
+			out.append(_prompt("U", "Deploy", _deploy_word(mlrs).to_lower()))
 		out.append(_prompt("E", "Ride", "get out"))
 		return out
 	if me.possessed.rounds <= 0:

@@ -19,6 +19,12 @@ func _run() -> void:
 	_check(int(director.arms_bank[me.slot]) == stock, "it does not count yet")
 	await _until(func() -> bool: return Simulated.find_all(ArmsBox).is_empty(), Rules.BELT_SEC + 6.0)
 	_check(int(director.arms_bank[me.slot]) == stock + Rules.BOX_ARMS, "then its arms are in the stock")
+	var line := current_scene.get_node("Hud").get("_forge_line") as Label
+	await _until(func() -> bool: return line.text == "Idle", 2.0)
+	_check(line.text == "Idle", "with no spare metal the forge rests")
+	Simulated.send_command(director.debug_store, [me.slot, Rules.METAL_KEEP + 1, 0])
+	await _until(func() -> bool: return line.text.begins_with("Making arms"), 2.0)
+	_check(line.text.begins_with("Making arms"), "with spare metal it says that it makes arms: %s" % line.text)
 
 	# A launcher at the front, and a humvee with a driver.
 	Simulated.send_command(director.debug_arm, [me.slot, 200])
@@ -45,7 +51,15 @@ func _run() -> void:
 	await _until(func() -> bool: return humvee.goal.x * side > mlrs.position.x * side + 20.0, 5.0)
 	_check(humvee.duty == Humvee.Duty.MOVE and humvee.goal.x * side > mlrs.position.x * side + 20.0, "it goes back for more by itself")
 	_check(humvee.tank < Rules.TANK - 0.2, "driving burns fuel")
-	await _drive(humvee, humvee.position + Vector3(0.0, 0.0, 12.0))
+	# With little at the base it still brings that.
+	Simulated.send_command(director.debug_arm, [me.slot, 6])
+	await _ticks(4)
+	var had := mlrs.arms + mlrs.left * Rules.ROCKET_ARMS
+	await _until(func() -> bool: return mlrs.arms + mlrs.left * Rules.ROCKET_ARMS >= had + 6, 60.0)
+	_check(mlrs.arms + mlrs.left * Rules.ROCKET_ARMS >= had + 6, "6 arms at the base reach the launcher: %d, then %d" % [had, mlrs.arms + mlrs.left * Rules.ROCKET_ARMS])
+	# It may be under way, where a click could miss it.
+	Simulated.send_command(me.send_drive, [humvee, humvee.position + Vector3(0.0, 0.0, 12.0)])
+	await _ticks(4)
 	_check(humvee.serves == null, "another order ends that")
 
 	# Dry, far from home. Then home, where the tank fills from the oil.

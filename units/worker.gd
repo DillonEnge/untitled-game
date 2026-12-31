@@ -3,10 +3,11 @@ extends SimulatedCharacterBody3D
 
 # A worker does nothing until its player gives it a task, and keeps at it until the task is done or replaced.
 # IDLE takes the next step of the task, or waits for one. WALK goes to a spot on the table. TO_ORE walks to metal and
-# MINING takes one. TO_BANK carries it home. TO_PLAN carries it to an unfinished structure of this side.
-enum Job { IDLE, WALK, TO_ORE, MINING, TO_BANK, TO_PLAN }
+# MINING takes one. TO_BANK carries it home. TO_PLAN carries it to an unfinished structure of this side. OPERATE goes to the
+# terminal of the forge and stays there. TO_STOCK fetches metal for a plan from the base.
+enum Job { IDLE, WALK, TO_ORE, MINING, TO_BANK, TO_PLAN, OPERATE, TO_STOCK }
 
-# "" for none, "O" to mine, or the letter of a plan to build: B, P, M or T. A side has one unfinished plan of each, but any number of trenches.
+# "" for none, "O" to mine, "F" to operate the forge, or the letter of a plan to build: B, P, M or T. A side has one unfinished plan of each, but any number of trenches.
 var task := ""
 var goal := Vector3.ZERO
 var hp := 3
@@ -73,6 +74,11 @@ func order_take(drop: Pickup) -> void:
 	pile = drop
 
 
+# Runs the forge, which stands still without somebody at its terminal.
+func operates() -> bool:
+	return hp > 0 and job == Job.OPERATE and flat(Rules.post(team_slot)) <= Rules.POST_REACH
+
+
 func order_walk(at: Vector3) -> void:
 	give_task("")
 	goal = at
@@ -128,15 +134,31 @@ func _step(delta: float, _input: PlayInput) -> void:
 			change_job(Job.IDLE)
 			stand(delta)
 		Job.TO_BANK:
-			var home := Vector3(Rules.BASE_X if team_slot == 0 else -Rules.BASE_X, 0.0, 0.0)
+			var home := home_spot()
 			if position.distance_to(home) <= Rules.BASE_RANGE:
 				deliver()
 				change_job(Job.IDLE)
 				stand(delta)
 				return
 			walk_to(home, delta)
+		Job.TO_STOCK:
+			if stock() <= 0 or not plan_open(task):
+				change_job(Job.IDLE)
+				stand(delta)
+			elif reached(home_spot(), Rules.BASE_RANGE, delta):
+				for director: MatchDirector in Simulated.find_all(MatchDirector):
+					director.store(team_slot, -Rules.CARRY_CAP, 0)
+				carry_metal = Rules.CARRY_CAP
 		Job.TO_PLAN:
 			carry_to_plan(delta)
+		Job.OPERATE:
+			var post := Rules.post(team_slot)
+			# Beside somebody who already stands there.
+			if flat(post) > 0.6 and (flat(post) > Rules.POST_REACH - 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5):
+				walk_to(post, delta)
+				return
+			quaternion = Rules.front(1 - team_slot)
+			stand(delta)
 
 
 # On the belt of its forge. Orders wait until it stands on the ground.
@@ -152,12 +174,14 @@ func ride_belt(delta: float) -> void:
 
 # What the task asks for now. A finished or lost plan ends its task.
 func next_step() -> void:
-	if task != "" and task != "O" and not plan_open(task):
+	if task != "" and task != "O" and task != "F" and not plan_open(task):
 		# Home again, out of the way of what it built.
 		task = ""
 		change_job(Job.TO_BANK)
 	elif task != "" and carry_metal > 0:
-		change_job(Job.TO_BANK if task == "O" else Job.TO_PLAN)
+		change_job(Job.TO_BANK if task == "O" or task == "F" else Job.TO_PLAN)
+	elif task == "F":
+		change_job(Job.OPERATE)
 	elif task != "":
 		pick_ore()
 
@@ -184,7 +208,7 @@ func carry_to_plan(delta: float) -> void:
 	match task:
 		"P":
 			var pipe := pipe_job()
-			if reached(pipe.tear() if pipe.built() else pipe.near_point(position), Rules.MINE_RANGE, delta):
+			if reached(pipe.tear if pipe.built() else pipe.near_point(position), Rules.MINE_RANGE, delta):
 				if pipe.built():
 					pipe.patch()
 				else:
@@ -255,9 +279,42 @@ func pipe_job() -> Pipe:
 	return null
 
 
-# Keeps to the metal it was sent to while there is some. Else the nearest it can walk to, dropped or in the ground.
-# With none in reach it waits, and goes on when a bridge opens the way.
+func home_spot() -> Vector3:
+	return Vector3(Rules.BASE_X if team_slot == 0 else -Rules.BASE_X, 0.0, 0.0)
+
+
+# The metal at its base.
+func stock() -> int:
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		return int(director.metal_bank.get(team_slot, 0))
+	return 0
+
+
+# Where the plan it builds stands. A miner has none, and only counts its own way.
+func site() -> Vector3:
+	match task:
+		"P":
+			return pipe_job().near_point(position)
+		"B":
+			return bridge_spot(bridge_job())
+		"M":
+			return mlrs_job().position
+		"T":
+			return trench_job().position
+	return position
+
+
+# How far it is to metal there, and on to the plan.
+func trip(at: Vector3, to: Vector3) -> float:
+	return flat(at) + (0.0 if task == "O" else Vector2(at.x - to.x, at.z - to.z).length())
+
+
+# Keeps to the metal it was sent to while there is some. Else what makes the shortest trip of all it can walk to, dropped or in the
+# ground, and for a plan also what lies at the base. With none in reach it waits, and goes on when a bridge opens the way.
 func pick_ore() -> void:
+	if task != "O":
+		ore = null
+		pile = null
 	if pile != null and is_instance_valid(pile) and pile.metal > 0 and can_reach(pile.position):
 		change_job(Job.TO_ORE)
 		return
@@ -266,16 +323,22 @@ func pick_ore() -> void:
 		change_job(Job.TO_ORE)
 		return
 	ore = null
-	var best := 1000.0
+	var to := site()
+	var best := 10000.0
 	for deposit: Deposit in Simulated.find_all(Deposit):
-		if deposit.remaining > 0 and can_reach(deposit.position) and flat(deposit.position) < best:
-			best = flat(deposit.position)
+		if deposit.remaining > 0 and can_reach(deposit.position) and trip(deposit.position, to) < best:
+			best = trip(deposit.position, to)
 			ore = deposit
 	for drop: Pickup in Simulated.find_all(Pickup):
-		if drop.metal > 0 and can_reach(drop.position) and flat(drop.position) < best:
-			best = flat(drop.position)
+		if drop.metal > 0 and can_reach(drop.position) and trip(drop.position, to) < best:
+			best = trip(drop.position, to)
 			pile = drop
-	if ore != null or pile != null:
+	# It gets its metal at the edge of the base.
+	if task != "O" and stock() > 0 and can_reach(home_spot()) and maxf(0.0, trip(home_spot(), to) - Rules.BASE_RANGE * 2.0) < best:
+		ore = null
+		pile = null
+		change_job(Job.TO_STOCK)
+	elif ore != null or pile != null:
 		change_job(Job.TO_ORE)
 
 

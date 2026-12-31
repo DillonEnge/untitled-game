@@ -30,6 +30,8 @@ var _input := PlayInput.new()
 var _yaw := 0.0
 var _pitch := 0.0
 # The local commander's mode as last drawn. Only _change_view() sets it.
+# The head of the soldier that died under control: its node, and where the view sits in it.
+var _head := {}
 var _mode := Commander.Mode.TABLE
 # The view the flight started from.
 var _from := Vector3.ZERO
@@ -53,6 +55,7 @@ var _ride: Humvee
 var _ride_yaw := 0.0
 # The arms, the rifle and the cab. fx.gd tells it of shots, and the crosshair reads it.
 var hands: Node3D = preload("res://player/hands_view.gd").new()
+var ceremony := Ceremony.new()
 # The eyes follow a step up or down a little late.
 var _eye_y := 0.0
 # Hides the views of _warm_up(). Gone once they are drawn.
@@ -60,6 +63,7 @@ var _cover: CanvasLayer
 # How much of _warm_up() is done.
 var _done: ProgressBar
 var _warmed := 0
+var _logo: TextureRect
 # Holds one small box for each paint that is first seen in the middle of a match.
 var _paints: Node3D
 # A shader goes with the last material that uses it, and would be compiled again. So these stay.
@@ -71,21 +75,32 @@ func _ready() -> void:
 	_cam.current = true
 	add_child(_cam)
 	add_child(hands)
+	add_child(ceremony)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if DisplayServer.get_name() != "headless":
 		_cover = CanvasLayer.new()
 		_cover.layer = 120
 		var sheet := ColorRect.new()
-		sheet.color = Color(0.03, 0.03, 0.04)
+		# The ground of the logo.
+		sheet.color = Color8(8, 8, 10)
 		sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 		# A drawn line has a shader of its own, and the sight on foot would be the first. This one does not show.
 		sheet.draw.connect(func() -> void: sheet.draw_line(Vector2.ZERO, Vector2(9.0, 9.0), sheet.color, 2.0))
 		_cover.add_child(sheet)
+		_logo = TextureRect.new()
+		_logo.texture = preload("res://assets/logo/logo.webp")
+		_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_logo.anchor_right = 1.0
+		_logo.anchor_top = 0.03
+		_logo.anchor_bottom = 0.84
+		_logo.modulate.a = 0.0
+		sheet.add_child(_logo)
 		var line := Label.new()
 		line.text = "Setting up the table"
 		line.set_anchors_preset(Control.PRESET_FULL_RECT)
+		line.anchor_top = 0.86
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sheet.add_child(line)
 		sheet.theme = Ui.theme()
 		_done = ProgressBar.new()
@@ -93,13 +108,18 @@ func _ready() -> void:
 		_done.max_value = 1.0
 		_done.step = 0.0
 		_done.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 4, 0, 0, Color.TRANSPARENT))
-		_done.set_anchors_preset(Control.PRESET_CENTER)
+		_done.anchor_left = 0.5
+		_done.anchor_right = 0.5
+		_done.anchor_top = 0.86
+		_done.anchor_bottom = 0.86
 		_done.offset_left = -160.0
 		_done.offset_right = 160.0
-		_done.offset_top = 26.0
-		_done.offset_bottom = 36.0
+		_done.offset_top = 32.0
+		_done.offset_bottom = 40.0
 		sheet.add_child(_done)
 		add_child(_cover)
+		# Nothing of the match is drawn while the logo comes up, because the first look at it stops the picture.
+		_cam.cull_mask = 0
 	_touch = get_parent().get_node_or_null("TouchPad") as CanvasLayer
 	if _touch:
 		_touch.visible = DisplayServer.is_touchscreen_available()
@@ -127,7 +147,7 @@ func turn_table(relative: Vector2) -> void:
 
 func _menu_open() -> bool:
 	var menu := get_parent().get_node_or_null("Menu")
-	return menu != null and bool(menu.get("settings_open"))
+	return ceremony.visible or menu != null and bool(menu.get("settings_open"))
 
 
 func _touching(action: String) -> bool:
@@ -205,15 +225,20 @@ func sight() -> Vector3:
 
 func _process(delta: float) -> void:
 	var commander := _local_commander()
+	if _cover != null:
+		_logo.modulate.a = minf(1.0, _logo.modulate.a + minf(delta, 0.05) * 1.2)
 	if _cover != null and commander != null and _warm_up(commander.slot):
 		return
 	var slot := 0 if commander == null else commander.slot
 	var mode := Commander.Mode.TABLE if commander == null else commander.mode
 	if mode != _mode:
 		_change_view(mode, commander)
-	match _mode:
-		Commander.Mode.TABLE, Commander.Mode.SPECTATING:
+	var seat := Transform3D(Basis.from_euler(_table_view(slot)), FocusHead.seat(slot))
+	match _mode if not ceremony.shoot(_cam, commander, seat) else -1:
+		Commander.Mode.TABLE:
 			_place_macro(slot, delta)
+		Commander.Mode.SPECTATING:
+			_ride_head()
 		Commander.Mode.POSSESSING:
 			_place_flight(commander, delta)
 		Commander.Mode.LEAVING:
@@ -234,8 +259,9 @@ func _process(delta: float) -> void:
 # A shader is compiled when it is first drawn, which would stop the picture in the middle of the first flight.
 # So look once from the ground, where the light and the haze differ, and from the way back to the seat. True until done.
 func _warm_up(slot: int) -> bool:
-	if Simulated.find_all(Soldier).is_empty():
-		return false
+	if _logo.modulate.a < 1.0 or Simulated.find_all(Soldier).is_empty():
+		return true
+	_cam.cull_mask = 0xFFFFF
 	var seat := FocusHead.seat(slot)
 	var middle := WarView.on_ground(Vector3(0.0, 0.0, seat.z * 0.4))
 	var views: Array[Array] = [
@@ -357,6 +383,7 @@ func _change_view(next: Commander.Mode, commander: Commander) -> void:
 		_pitch = -0.1
 	if next != Commander.Mode.POSSESSED:
 		hands.call("enter", null)
+	_head = {}
 	if hopped and commander != null and is_instance_valid(commander.possessed):
 		# The new soldier keeps its own facing, so the camera lands looking that way.
 		var forward := commander.possessed.quaternion * Vector3(0.0, 0.0, -1.0)
@@ -373,7 +400,29 @@ func _change_view(next: Commander.Mode, commander: Commander) -> void:
 
 
 func _is_inside(mode: Commander.Mode) -> bool:
-	return mode == Commander.Mode.POSSESSING or mode == Commander.Mode.POSSESSED
+	return mode in [Commander.Mode.POSSESSING, Commander.Mode.POSSESSED, Commander.Mode.SPECTATING]
+
+
+# The soldier blew up. The view stays in its head as that flies off, tumbles and comes to rest, until its signal is gone.
+func _ride_head() -> void:
+	var flying := (get_node("../WarView") as WarView).debris.flying
+	# A rocket can blow up several at once, so look through them all.
+	for unit: Array in flying if _head.is_empty() else []:
+		for bit: Dictionary in unit:
+			var skull := bit.node as Node3D
+			if bit.kind != "plate" or skull.global_position.distance_to(_cam.global_position) > 0.8:
+				continue
+			# From inside, its own plates would hide everything.
+			skull.visible = false
+			bit.spin = (bit.spin as Vector3) * 0.35 * maxf(0.2, Prefs.shake)
+			# It ends on its side, so the last look is along the ground and not into it.
+			bit.lie = Basis(_cam.global_basis.z, 1.2 if randf() < 0.5 else -1.2) * skull.global_basis
+			_head = {"node": skull, "seat": skull.global_transform.affine_inverse() * _cam.global_transform}
+	if _head.is_empty() or not is_instance_valid(_head.node):
+		return
+	var seat := (_head.node as Node3D).global_transform * (_head.seat as Transform3D)
+	seat.origin.y = maxf(seat.origin.y, WarView.ground(seat.origin) + 0.15)
+	_cam.global_transform = seat.orthonormalized()
 
 
 func _place_macro(slot: int, delta: float) -> void:

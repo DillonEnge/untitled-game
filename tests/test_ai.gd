@@ -90,14 +90,17 @@ func _run() -> void:
 	Simulated.send_command(me.send_walk, [worker, spot])
 	await _until(func() -> bool: return worker.idle() and worker.flat(spot) < 1.0, 6.0)
 	_check(worker.idle() and worker.flat(spot) < 1.0, "it walks where it is sent and waits there")
-	# A plan placed with the worker selected is its next task. Finished, it waits again.
+	# A new plan sends nobody, not even the worker that is selected. Sent to it, it builds, and waits again when it is done.
 	orders.selected = [worker]
 	current_scene.get_node("MacroRig").look_at_table(Vector3(60.0 * signf(near.position.x), 0.0, 0.0))
 	await _ticks(20)
 	var ditch := Vector3(50.0 * signf(near.position.x), 0.0, 0.0)
 	await _trenches([ditch, ditch])
-	_check(worker.task == "T", "a plan placed with a worker selected puts it to work")
 	var plan := worker.trench_job()
+	_check(plan != null and worker.idle(), "a new plan sends nobody")
+	Simulated.send_command(me.send_dig, [worker, plan])
+	await _until(func() -> bool: return worker.task == "T", 2.0)
+	_check(worker.task == "T", "a worker sent to a plan builds it")
 	await _until(func() -> bool: return plan.metal > 0, 60.0)
 	_check(plan.metal > 0, "it carries metal to the plan")
 	# One wait ends after a minute on the clock, which a busy machine can use up.

@@ -63,6 +63,9 @@ func _process(delta: float) -> void:
 	var me := Ui.me()
 	if me != null and me.mode == Commander.Mode.POSSESSED:
 		goal = 1.0 - me.link
+	elif me != null and me.mode == Commander.Mode.SPECTATING:
+		# The blast shakes the head, and then it dies away.
+		goal = lerpf(0.3, 1.0, pow(1.0 - me.spectator_left / Rules.RESPAWN, 1.5))
 	elif me != null:
 		goal = me.cut_left / Rules.CUT_SEC
 	# A cut shows at once. All else eases, so a hop or a way out is no jump.

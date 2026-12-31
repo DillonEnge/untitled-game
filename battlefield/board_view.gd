@@ -7,10 +7,13 @@ const HEART := Color(0.78, 0.13, 0.17)
 # A model's part with one of these names keeps this color. The rest takes the color of what it belongs to.
 # These parts are living tissue, on the hearts and the players.
 const TISSUE: Array[String] = ["artery", "vein", "crimson", "coronary"]
-const FLESH: Array[String] = ["skin", "lips", "crease", "scar", "stubble"]
+const FLESH: Array[String] = ["skin", "finger", "lips", "crease", "scar", "stubble"]
 # These parts give off light of their own color, this many times over.
-const HOT := {"fire": 3.0, "visor": 0.7, "core": 0.7, "fuel": 0.9, "crude": 0.25, "light": 2.5, "iris": 0.25}
+const HOT := {"fire": 3.0, "visor": 0.7, "core": 0.7, "fuel": 0.9, "crude": 0.25, "light": 2.5, "iris": 0.25, "tally": 0.0, "screen": 0.3}
+# The strokes below are drawn for a beat this long. A faster heart runs through them faster.
 const BEAT_SEC := 1.1
+# Beats a minute of a heart at rest, slowest and fastest. Each has its own.
+const REST := Vector2(54.0, 70.0)
 const PARTS := {
 	"steel": Color(0.4, 0.42, 0.46),
 	"plate": Color(0.62, 0.65, 0.69),
@@ -44,6 +47,7 @@ const PARTS := {
 	"valve": Color(0.75, 0.12, 0.08),
 	"wheel": Color(0.75, 0.12, 0.08),
 	"skin": Color(0.82, 0.62, 0.48),
+	"finger": Color(0.82, 0.62, 0.48),
 	"artery": Color(0.86, 0.07, 0.05),
 	"vein": Color(0.2, 0.24, 0.55),
 	"crimson": Color(0.62, 0.05, 0.14),
@@ -53,6 +57,10 @@ const PARTS := {
 	"crude": Color(0.42, 0.12, 0.6),
 	"fuel": Color(1.0, 0.62, 0.08),
 	"ingot": Color(0.72, 0.8, 0.92),
+	"key": Color(0.55, 0.12, 0.1),
+	"foam": Color(0.17, 0.17, 0.185),
+	"tally": Color(0.16, 0.025, 0.02),
+	"screen": Color(0.1, 0.85, 0.5),
 	"brass": Color(0.8, 0.58, 0.2),
 	"shirt": Color(0.92, 0.92, 0.9),
 }
@@ -60,8 +68,6 @@ const PARTS := {
 const POD_TILT := 0.75
 # A soldier hides its helmet while the camera is this close to its eyes, in meters.
 const HELMET_CLEAR := 1.0
-
-var _beats := 0
 
 
 func _process(delta: float) -> void:
@@ -134,12 +140,9 @@ func _process(delta: float) -> void:
 		_paint(shot, Color(0.95, 0.96, 1.0))
 		(shot.get_node("Model") as Node3D).look_at(shot.global_position + shot.heading())
 	# The sound of a beat comes with its first stroke.
-	var beats := int(Time.get_ticks_msec() / 1000.0 / BEAT_SEC)
-	var strikes := beats != _beats
-	_beats = beats
 	for heart: Heart in Simulated.find_all(Heart):
 		_paint(heart, HEART)
-		if strikes and heart.hp > 0 and Fx.live != null:
+		if _pump(heart, delta) and Ceremony.life(heart) > 0.0 and Fx.live != null:
 			# The whole case sounds, so it comes from the nearest of its glass and drowns out the rest there. The glass dulls it,
 			# until it breaks. From the seat you hear your own farther, which is in your chest.
 			var own := heart.slot == mine and eye.y > Rules.GLASS_H
@@ -176,21 +179,56 @@ func _process(delta: float) -> void:
 		_show_ping(head)
 
 
+# Runs a heart on, and says whether a beat starts now. Its pace follows what its player goes through: it jumps when the case or the
+# heart is hit and calms down after, stays up while they are out there in a unit, and rises as the case and the heart give way.
+# It also drifts with their breath, and no two beats are quite as long.
+static func _pump(heart: Heart, delta: float) -> bool:
+	var pulse: Dictionary = heart.get_meta("pulse", {})
+	if pulse.is_empty():
+		var rest := randf_range(REST.x, REST.y)
+		pulse = {"rest": rest, "pace": rest, "phase": randf(), "odd": 1.0, "fear": 0.0, "breath": randf() * TAU, "whole": heart.glass_hp + heart.hp}
+		heart.set_meta("pulse", pulse)
+	var whole := heart.glass_hp + heart.hp
+	pulse.fear = minf(1.0, float(pulse.fear) * exp(-delta / 9.0) + 0.12 * maxf(0.0, float(pulse.whole) - whole))
+	pulse.whole = whole
+	var strain := 0.6 * float(pulse.fear) + 0.3 * (1.0 - float(heart.glass_hp) / Rules.GLASS_HP) + 0.3 * (1.0 - float(heart.hp) / Rules.HEART_HP)
+	for player: Commander in Simulated.find_all(Commander):
+		if player.slot == heart.slot and player.mode == Commander.Mode.POSSESSED:
+			strain += 0.35
+	# It takes a moment to speed up, and longer to settle.
+	var goal := float(pulse.rest) * (1.0 + minf(strain, 1.2)) * (0.4 + 0.6 * Ceremony.life(heart))
+	pulse.pace = lerpf(float(pulse.pace), goal, 1.0 - exp(-delta * (1.2 if goal > float(pulse.pace) else 0.3)))
+	pulse.breath = fmod(float(pulse.breath) + delta * TAU / 4.7, TAU)
+	pulse.phase = float(pulse.phase) + delta * float(pulse.pace) / 60.0 * float(pulse.odd) * (1.0 + 0.07 * sin(float(pulse.breath)))
+	if float(pulse.phase) < 1.0:
+		return false
+	pulse.phase = fmod(float(pulse.phase), 1.0)
+	pulse.odd = randf_range(0.94, 1.06)
+	return true
+
+
+# How far a heart is into its beat, in seconds of BEAT_SEC.
+static func _since(heart: Heart) -> float:
+	return float((heart.get_meta("pulse", {}) as Dictionary).get("phase", 0.5)) * BEAT_SEC
+
+
 # How hard a heart glows now: two strokes and a rest. A dead one is dark.
 static func beat(heart: Heart) -> float:
-	if heart.hp <= 0:
+	var life := Ceremony.life(heart)
+	if life <= 0.0:
 		return 0.0
-	var since := fmod(Time.get_ticks_msec() / 1000.0, BEAT_SEC)
-	return 0.25 + exp(-since * 7.0) + 0.6 * exp(-absf(since - 0.28) * 14.0)
+	var since := _since(heart)
+	return (0.25 + exp(-since * 7.0) + 0.6 * exp(-absf(since - 0.28) * 14.0)) * life
 
 
 # How far the lower and the upper chambers of a heart are pressed together now, 0 to 1. The upper ones go first and fill the lower.
 static func squeeze(heart: Heart) -> Vector2:
-	if heart.hp <= 0:
+	var life := Ceremony.life(heart)
+	if life <= 0.0:
 		return Vector2.ZERO
-	var since := fmod(Time.get_ticks_msec() / 1000.0, BEAT_SEC)
+	var since := _since(heart)
 	var left := BEAT_SEC - since
-	return Vector2(smoothstep(0.0, 0.12, since) * (1.0 - smoothstep(0.26, 0.55, since)), smoothstep(0.3, 0.17, left) * smoothstep(0.0, 0.1, left))
+	return Vector2(smoothstep(0.0, 0.12, since) * (1.0 - smoothstep(0.26, 0.55, since)), smoothstep(0.3, 0.17, left) * smoothstep(0.0, 0.1, left)) * life
 
 
 static func _meshes(node: Node) -> Array[Node]:
