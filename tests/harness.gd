@@ -242,6 +242,18 @@ func _enemy_heart() -> Heart:
 	return null
 
 
+# Waits for something a bot does from the table. While it is in a soldier it orders nobody, so that time does not count.
+func _until_bot(done: Callable, seconds: float) -> void:
+	var table := 0.0
+	var last := Match.time
+	var longest := Match.time + seconds + 300.0
+	while not done.call() and table < seconds and Match.time < longest and Bot.side() != null:
+		await process_frame
+		if Bot.side() != null and Bot.side().mode == Commander.Mode.TABLE:
+			table += Match.time - last
+		last = Match.time
+
+
 func _until(done: Callable, seconds: float) -> void:
 	var end := Match.time + seconds
 	var deadline := Time.get_ticks_msec() + 60000

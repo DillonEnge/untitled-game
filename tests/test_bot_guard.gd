@@ -29,7 +29,7 @@ func _run() -> void:
 	brain.strategist.posture = BotStrategist.Posture.DEFEND
 	var own := func() -> Array: return Simulated.find_all(Trench).filter(func(one: Trench) -> bool: return one.slot == bot.slot and one.built())
 	for i in 2:
-		await _until(func() -> bool: return own.call().size() >= 1, 80.0)
+		await _until_bot(func() -> bool: return own.call().size() >= 1, 80.0)
 	var lines := Simulated.find_all(Trench).filter(func(one: Trench) -> bool: return one.slot == bot.slot)
 	_check(lines.size() == 3 and own.call().size() >= 1, "it plans three trenches and digs: %d of %d, at %d s" % [own.call().size(), lines.size(), int(Match.time)])
 	# The others take as long again each.

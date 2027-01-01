@@ -29,6 +29,7 @@ const GUARD := 75.0
 const GUARD_WORK := 28.0
 const LINE := 34.0
 const LINE_GAP := 6.0
+const SHELTER := 40.0
 # A soldier this far from its place is sent back.
 const STRAY := 8.0
 # Half its line of trenches, three of them. It digs with this many soldiers, once it has this much metal to spare. On the defense the
@@ -483,7 +484,7 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 		return [] if spot == Vector3.ZERO else [me.order_plan, ["M", spot]]
 	var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and _shown(one))
 	var called := soldiers(me).filter(func(one: Soldier) -> bool: return one.board_for != null).size()
-	var home := me.base_position() + Vector3(-LINE if me.slot == 0 else LINE, 0.0, 14.0)
+	var home := shelter(me)
 	var foes := knowledge.near(plan.position, GUARD_WORK).filter(func(foe: Node3D) -> bool: return foe is Soldier)
 	var mates := _guards(me).filter(func(one: Soldier) -> bool: return one.flat(plan.position) <= GUARD_WORK)
 	if plan.driver != null and BotKnowledge.strength(foes) > BotKnowledge.strength(mates):
@@ -519,6 +520,11 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 	return []
 
 
+# Where its launcher goes when it is in danger: in front of the line of its guards, as those would stand in its way.
+func shelter(me: Commander) -> Vector3:
+	return me.base_position() + Vector3(-SHELTER if me.slot == 0 else SHELTER, 0.0, 0.0)
+
+
 # In reach of the heart, with the fewest enemies about. Zero when there is no room.
 func _launch_spot(me: Commander, director: MatchDirector, target: Heart) -> Vector3:
 	var hand := 1.0 if me.slot == 0 else -1.0
@@ -526,7 +532,8 @@ func _launch_spot(me: Commander, director: MatchDirector, target: Heart) -> Vect
 	var least := 1000
 	for far in LAUNCH:
 		for z in CROSSINGS:
-			var spot := Vector3(Rules.river_x(z) + far * hand, 0.0, z)
+			# The river bends the other way for the other side, so that one looks from the other end.
+			var spot := Vector3(Rules.river_x(z * hand) + far * hand, 0.0, z * hand)
 			# Its own launcher does not stand in its way when it only drives there.
 			var why := director.plan_error(me.slot, "M", spot)
 			if (why != "" and why != "One MLRS a side") or director.mlrs_blocked(spot) or spot.distance_to(target.position) > Rules.MLRS_RANGE - 3.0:

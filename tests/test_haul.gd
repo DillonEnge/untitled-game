@@ -22,6 +22,7 @@ func _run() -> void:
 	for one: Deposit in Simulated.find_all(Deposit):
 		if one.position.x * side > 0.0 and (ore == null or one.remaining > ore.remaining):
 			ore = one
+	_check(ride.metal_near(ore.position - Vector3(0.0, 20.0, 0.0)), "metal on a hill is near an order at the height of the table")
 	var driver := _own_soldier()
 	var start := ore.position + Vector3(14.0 * side, 0.0, 0.0)
 	Simulated.send_command(director.debug_ride, [ride, start, Rules.TANK])

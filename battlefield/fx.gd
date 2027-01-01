@@ -236,6 +236,23 @@ func _show_landings() -> void:
 		if left < WHISTLE and not bool(ring.get_meta("whistled")):
 			ring.set_meta("whistled", true)
 			play("whistle", rocket.target, -6.0)
+	# A charge has one too. Its lamp and its clicks get faster as the fuse runs out.
+	for bomb: Charge in Simulated.find_all(Charge):
+		var id := bomb.get_instance_id()
+		flying[id] = true
+		var ring := _rings.get(id) as Node3D
+		if ring == null:
+			ring = make_ring(Rules.ROCKET_RADIUS, 0.35, Color(1.0, 0.25, 0.1))
+			ring.position = Vector3(bomb.position.x, 0.1, bomb.position.z)
+			add_child(ring)
+			_rings[id] = ring
+		var beat := 0.5 if bomb.left > 1.5 else 0.2
+		var lit := fmod(bomb.left, beat) < beat * 0.5
+		var lamp := bomb.get_node("Lamp") as Node3D
+		if lit and not lamp.visible:
+			play("dry", bomb.position, 2.0)
+		lamp.visible = lit
+		ring.visible = lit
 	for id: int in _rings.keys():
 		if not flying.has(id):
 			(_rings[id] as Node3D).queue_free()

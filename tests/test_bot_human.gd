@@ -50,7 +50,14 @@ func _run() -> void:
 		await _ticks(5)
 		hidden = hidden and worker.idle()
 	_check(hidden, "it gives no order to a worker it cannot see")
-	fog.call(0.0)
-	await _until(func() -> bool: return not worker.idle(), 20.0)
+	# In the middle of a raid it is in a soldier, and orders nobody until it is back at the table.
+	var table := 0.0
+	var last := Match.time
+	while worker.idle() and table < 20.0 and Match.time < began + 200.0:
+		fog.call(0.0)
+		await _ticks(5)
+		if bot.mode == Commander.Mode.TABLE:
+			table += Match.time - last
+		last = Match.time
 	_check(not worker.idle(), "and puts it to work once the air is clear")
 	_finish("BOT_HUMAN")

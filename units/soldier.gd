@@ -27,6 +27,9 @@ var gun_wait := -SHOWS
 # How long it takes to aim at what it finds, as a share of AI_WIND. New for each shot.
 var nerve := 1.0
 var rounds: int = Rules.ROUNDS
+# Whether it has explosives to plant, and whether it does so where its walk ends.
+var charge := true
+var plants := false
 # Where it goes back to with fresh rounds.
 var post := Vector3.ZERO
 # Seconds left on the belt out of the forge, see Rules.belt_spot().
@@ -55,6 +58,7 @@ var stray := 0.0
 @onready var shape: CollisionShape3D = $CollisionShape3D
 
 @export var bullet_scene: PackedScene
+@export var charge_scene: PackedScene
 
 
 func _ready() -> void:
@@ -113,6 +117,7 @@ func call_target(foe: Soldier, hand: Worker, at: Vector3) -> void:
 func change_duty(next: Duty) -> void:
 	duty = next
 	fresh = false
+	plants = false
 	wind = 0.0
 	if next != Duty.ATTACK:
 		prey = null
@@ -132,6 +137,48 @@ func order_move(at: Vector3) -> void:
 	for rules: Rules in Simulated.find_all(Rules):
 		goal = rules.settle(at)
 	change_duty(Duty.MOVE)
+
+
+# Walks there and puts its charge down, against what it faces then. A spot in front of something makes it face that.
+func order_plant(at: Vector3, foe: Vector3) -> void:
+	order_move(at)
+	plants = charge
+	mark = foe
+
+
+# Puts the charge down before it.
+func plant(facing: Quaternion) -> void:
+	if not charge or hp <= 0 or ride != null or belt > 0.0:
+		return
+	charge = false
+	var bomb := charge_scene.instantiate() as Charge
+	var at := position + facing * Vector3(0.0, 0.0, -0.8)
+	for rules: Rules in Simulated.find_all(Rules):
+		at.y = rules.floor_y(at)
+	bomb.position = at
+	add_sibling(bomb)
+	Simulated.view(func(): Fx.live.play("thud", at, -9.0))
+
+
+# Anybody on its own gets away from a burning fuse, and back to where it stood after the blast.
+func flee(delta: float) -> bool:
+	var middle := Vector3.ZERO
+	var count := 0
+	for bomb: Charge in Simulated.find_all(Charge):
+		if flat(bomb.position) <= Rules.ROCKET_RADIUS + 2.0:
+			middle += bomb.position
+			count += 1
+	if count == 0:
+		return false
+	if duty == Duty.HOLD:
+		post = position
+		change_duty(Duty.FETCH)
+	var off := position - middle / float(count)
+	off.y = 0.0
+	if off.length() < 0.3:
+		off = Vector3(1.0 if team_slot == 0 else -1.0, 0.0, 0.0)
+	walk_to(position + off.normalized() * Rules.ROCKET_RADIUS, delta)
+	return true
 
 
 func order_board(humvee: Humvee) -> void:
@@ -213,6 +260,8 @@ func _step(delta: float, input: PlayInput) -> void:
 
 
 func think(delta: float) -> void:
+	if flee(delta):
+		return
 	if rounds <= 0 and (duty == Duty.HOLD or duty == Duty.ATTACK) and flat(supply()) > 0.0:
 		post = position
 		change_duty(Duty.FETCH)
@@ -224,6 +273,13 @@ func think(delta: float) -> void:
 			for rules: Rules in Simulated.find_all(Rules):
 				close = rules.arrives(goal, close)
 			if flat(goal) <= close and is_down(goal):
+				if plants:
+					face_at(mark)
+					plant(quaternion)
+					# Off again before it blows.
+					order_move(position + quaternion * Vector3(0.0, 0.0, Rules.ROCKET_RADIUS * 2.0))
+					stand(delta)
+					return
 				if fresh:
 					quaternion = Rules.front(team_slot)
 				change_duty(Duty.HOLD)

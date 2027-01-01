@@ -38,7 +38,7 @@ func _run() -> void:
 
 	# Several times, because a busy machine needs more than the minute one wait may take.
 	for i in 4:
-		await _until(func() -> bool: return _count(Worker, bot.slot) >= 3 and _count(Soldier, bot.slot) >= 4, 240.0)
+		await _until_bot(func() -> bool: return _count(Worker, bot.slot) >= 3 and _count(Soldier, bot.slot) >= 4, 240.0)
 	_check(_count(Worker, bot.slot) >= 3 and _count(Soldier, bot.slot) >= 4, "it mines and makes units: %d workers and %d soldiers after %d s" % [_count(Worker, bot.slot), _count(Soldier, bot.slot), int(Match.time)])
 
 	# A raider near its heart, in clear air.

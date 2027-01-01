@@ -566,6 +566,7 @@ func _fill_input() -> void:
 	_input.use = inside and (Input.is_physical_key_pressed(KEY_E) or _touching("ride"))
 	_input.squad = inside and (Input.is_physical_key_pressed(KEY_G) or _touching("squad"))
 	_input.deploy = inside and (Input.is_physical_key_pressed(KEY_U) or _touching("deploy"))
+	_input.plant = inside and (Input.is_physical_key_pressed(KEY_C) or _touching("charge"))
 	_input.deliver = inside and (Input.is_physical_key_pressed(KEY_R) or _touching("deliver"))
 	# Godot reports a finger as a left click too, so with touch controls up only a captured mouse may fire.
 	var mouse_fires := _touch == null or not _touch.visible or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED

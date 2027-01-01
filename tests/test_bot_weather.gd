@@ -30,7 +30,7 @@ func _run() -> void:
 	brain.strategist.posture = BotStrategist.Posture.SIEGE
 	# Its first plan may have been a raid, which would have it out in a soldier.
 	brain.army.go_home()
-	await _until(func() -> bool: return director.built_mlrs(bot.slot) != null and director.built_mlrs(bot.slot).state == Mlrs.State.DEPLOYED, 90.0)
+	await _until_bot(func() -> bool: return director.built_mlrs(bot.slot) != null and director.built_mlrs(bot.slot).state == Mlrs.State.DEPLOYED, 90.0)
 	var truck := director.built_mlrs(bot.slot)
 	_check(truck != null and truck.state == Mlrs.State.DEPLOYED and truck.driver != null, "its launcher is up")
 	if truck == null:

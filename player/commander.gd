@@ -21,6 +21,7 @@ class Spoken:
 	# Waits until the unit is done with what it does now.
 	var after := false
 	var at := Vector3.ZERO
+	var aim := Vector3.ZERO
 
 	func _init(order: String) -> void:
 		what = order
@@ -63,6 +64,7 @@ var refused := 0.0
 var use_held := true
 var squad_held := false
 var deploy_held := false
+var plant_held := false
 var fire_held := false
 var all_held := false
 # The match ends on the next tick, see MatchDirector.tick_resign().
@@ -108,6 +110,8 @@ func _ready() -> void:
 	Simulated.command(send_build_ride).with_sender()
 	Simulated.command(send_leave_ride).with_sender()
 	Simulated.command(steer).with_sender()
+	Simulated.command(plant).with_sender()
+	Simulated.command(send_plant).with_sender()
 	Simulated.command(gaze).with_sender()
 	Simulated.command(step_out).with_sender()
 	Simulated.command(show_ping).with_sender()
@@ -173,6 +177,9 @@ func _tick(delta: float, input: PlayInput) -> void:
 			if input.use and not use_held:
 				do_ride()
 			use_held = input.use
+			if input.plant and not plant_held:
+				do_plant()
+			plant_held = input.plant
 			if input.squad and not squad_held:
 				do_squad()
 			squad_held = input.squad
@@ -226,6 +233,7 @@ func change_mode(next: Mode) -> void:
 			use_held = true
 			squad_held = true
 			deploy_held = true
+			plant_held = true
 			fire_held = true
 			all_held = true
 		Mode.SPECTATING:
@@ -253,6 +261,12 @@ func steer(sender: int, to: Vector3, at: Vector3, fire: bool) -> void:
 	possessed.mark = at
 	possessed.firing = fire
 	possessed.stray = bot_stray
+
+
+# The key for it, for a bot.
+func plant(sender: int) -> void:
+	if bot_of != 0 and sender == bot_of:
+		do_plant()
 
 
 func gaze(sender: int, at: Vector3) -> void:
@@ -333,6 +347,16 @@ func send_attack_worker(sender: int, soldier: Soldier, foe: Worker) -> void:
 		var order := Spoken.new("attack")
 		order.soldier = soldier
 		order.hand = foe
+		speak(order)
+
+
+# The soldier walks to this spot and plants its charge toward the other one.
+func send_plant(sender: int, soldier: Soldier, at: Vector3, foe: Vector3) -> void:
+	if can_order(sender, soldier) and soldier.charge:
+		var order := Spoken.new("plant")
+		order.soldier = soldier
+		order.at = on_table(at)
+		order.aim = on_table(foe)
 		speak(order)
 
 
@@ -471,6 +495,8 @@ func tell_soldier(order: Spoken, soldier: Soldier) -> void:
 	match order.what:
 		"move":
 			soldier.order_move(order.at)
+		"plant":
+			soldier.order_plant(order.at, order.aim)
 		"hold":
 			soldier.board_for = null
 			soldier.change_duty(Soldier.Duty.HOLD)
@@ -841,6 +867,22 @@ func do_ride() -> void:
 	var best := ride_near()
 	if best != null:
 		best.take(possessed)
+
+
+# Those who plant a charge when the player says so: the one the player is in, and the squad close to it.
+func planters() -> Array[Soldier]:
+	var out: Array[Soldier] = []
+	if not can_act() or possessed.ride != null:
+		return out
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.charge and soldier.hp > 0 and soldier.ride == null and (soldier == possessed or soldier.duty == Soldier.Duty.FOLLOW and soldier.leader == possessed and possessed.flat(soldier.position) <= Rules.CHARGE_CALL):
+			out.append(soldier)
+	return out
+
+
+func do_plant() -> void:
+	for soldier in planters():
+		soldier.plant(possessed.quaternion)
 
 
 # Calls near soldiers to follow. With a squad already following, it sends them back to holding.

@@ -826,6 +826,43 @@ func launch_from(mlrs: Mlrs, at: Vector3, exact: bool) -> void:
 	Simulated.view(func(): Fx.live.launch(tube))
 
 
+# From the blast to the nearest side of something wide, along the ground.
+func gap(at: Vector3, center: Vector3, half: Vector3) -> float:
+	return Vector2(maxf(absf(at.x - center.x) - half.x, 0.0), maxf(absf(at.z - center.z) - half.z, 0.0)).length()
+
+
+# A rocket or a charge goes off here. It hurts all that is near, whoever it belongs to. Heavy is what it does to anything but people.
+func blast(at: Vector3, heavy: int) -> void:
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		# The humvee takes the hit for its driver.
+		if soldier.ride == null and soldier.position.distance_to(at) <= Rules.ROCKET_RADIUS:
+			soldier.apply_hurt(Rules.ROCKET_SOLDIER)
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == null and worker.position.distance_to(at) <= Rules.ROCKET_RADIUS:
+			worker.apply_hurt(Rules.ROCKET_SOLDIER)
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.position.distance_to(at) <= Rules.ROCKET_RADIUS:
+			humvee.hurt(heavy)
+	for machine: Machine in Simulated.find_all(Machine):
+		if gap(at, machine.position, Vector3(Rules.MACHINE_HALF, 0.0, Rules.MACHINE_HALF)) <= Rules.ROCKET_RADIUS:
+			machine.hurt(heavy)
+	for heart: Heart in Simulated.find_all(Heart):
+		if gap(at, heart.position, Rules.HEART_HALF) <= Rules.ROCKET_RADIUS:
+			heart.hurt(heavy, at)
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		if bridge.position.distance_to(at) <= Rules.ROCKET_RADIUS + Rules.BRIDGE_HZ:
+			bridge.hurt(heavy)
+	for pipe: Pipe in Simulated.find_all(Pipe):
+		if pipe.covers(at, Rules.ROCKET_RADIUS + Rules.PIPE_HZ):
+			pipe.hurt(heavy, at)
+	for building: Building in Simulated.find_all(Building):
+		if building.position.distance_to(at) <= Rules.ROCKET_RADIUS + 4.0:
+			building.queue_free()
+	for tree: BoardTree in Simulated.find_all(BoardTree):
+		if tree.position.distance_to(at) <= Rules.ROCKET_RADIUS + 2.0:
+			tree.queue_free()
+
+
 func load_rocket(mlrs: Mlrs) -> bool:
 	if mlrs.left >= Rules.SALVO or mlrs.arms < Rules.ROCKET_ARMS:
 		return false
@@ -1090,18 +1127,25 @@ func tick_supply() -> void:
 		load_up(humvee, humvee.hold())
 		refuel(humvee)
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		if soldier.rounds >= Rules.ROUNDS or soldier.hp <= 0:
+		if soldier.rounds >= Rules.ROUNDS and soldier.charge or soldier.hp <= 0:
 			continue
 		if near_base(soldier.team_slot, soldier.position):
 			var arms: int = arms_bank.get(soldier.team_slot, 0)
 			var load := mini(Rules.ROUNDS - soldier.rounds, arms)
 			soldier.rounds += load
-			arms_bank[soldier.team_slot] = arms - load
+			arms -= load
+			if not soldier.charge and arms >= Rules.ARMS_KEEP + Rules.CHARGE_ARMS:
+				soldier.charge = true
+				arms -= Rules.CHARGE_ARMS
+			arms_bank[soldier.team_slot] = arms
 		for humvee: Humvee in Simulated.find_all(Humvee):
 			if not humvee is Mlrs and humvee.slot == soldier.team_slot and humvee.arms > 0 and soldier.flat(humvee.position) <= Rules.SUPPLY_RIDE:
 				var load := mini(Rules.ROUNDS - soldier.rounds, humvee.arms)
 				soldier.rounds += load
 				humvee.arms -= load
+				if not soldier.charge and humvee.arms >= Rules.CHARGE_ARMS:
+					soldier.charge = true
+					humvee.arms -= Rules.CHARGE_ARMS
 
 
 # A launcher and the humvee sent to one take the last arms too. Any other humvee leaves some for the guns.
