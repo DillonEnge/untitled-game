@@ -327,10 +327,14 @@ func supply() -> void:
 	var stop := Vector3((Rules.BASE_X - 32.0) * home, 0.0, 12.0)
 	# It goes with whatever the base had, if that is a rocket at least.
 	if arms >= Rules.ROCKET_ARMS:
-		# Where a moving launcher is going, and not in front of it.
-		stop = (serves.goal if serves.duty == Duty.MOVE else serves.position) + Vector3(5.0 * home, 0.0, 0.0)
+		stop = serves_from()
 	if flat(stop) > 3.0:
 		order_drive(stop)
+
+
+# Beside the launcher it serves, on the side of its base. Where a moving one is going, and not in front of it.
+func serves_from() -> Vector3:
+	return (serves.goal if serves.duty == Duty.MOVE else serves.position) + Vector3(5.0 if slot == 0 else -5.0, 0.0, 0.0)
 
 
 # Between the metal and its base. Workers load it, and MatchDirector.tick_supply() unloads it.

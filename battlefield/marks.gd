@@ -403,8 +403,9 @@ func _draw_pointer() -> void:
 		text = _orders.place_error(get_node("../../MacroRig").pointer())
 	if text == "":
 		text = _orders.verb(_orders.hovered if _orders.hovered != null else _orders.building_at(mouse, 1 - Ui.me().slot))
-		if text == "":
-			text = _orders.work_verb(_orders.site(mouse))
+		var work := _orders.site(mouse)
+		if text == "" or text == "Supply" and not _orders.serves(_orders.hovered, work, get_node("../../MacroRig").ground(mouse)):
+			text = _orders.work_verb(work)
 		color = Ui.BAD if text in ["Attack", "Blow up"] else Ui.GOOD
 	if text != "":
 		var at := mouse + Vector2(18.0, 26.0)

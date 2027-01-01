@@ -43,7 +43,21 @@ func _run() -> void:
 	Simulated.send_command(director.debug_arm, [me.slot, 0])
 	await _ticks(4)
 	_check(mlrs.arms == 0 and Ui.mlrs_status(mlrs) != "Firing", "an empty rack")
-	await _drive(humvee, mlrs.position + Vector3(4.0 * side, 0.0, 0.0))
+	# A click on the launcher means the launcher, also with metal near it. Beside the metal it means the metal.
+	var ore: Deposit = null
+	for one: Deposit in Simulated.find_all(Deposit):
+		if one.position.x * side > 25.0 and one.remaining > 0:
+			ore = one
+	var front := mlrs.position
+	Simulated.send_command(director.debug_ride, [mlrs, Vector3(ore.position.x - 12.0 * side, 0.0, ore.position.z), Rules.TANK])
+	await _ticks(4)
+	await _drive(humvee, mlrs.position)
+	_check(humvee.serves == mlrs and humvee.haul == Vector3.ZERO, "with metal near the launcher, the humvee still serves it")
+	await _order(ore.position)
+	_check(humvee.serves == null and humvee.haul != Vector3.ZERO, "sent to that metal, it hauls")
+	Simulated.send_command(director.debug_ride, [mlrs, front, Rules.TANK])
+	await _ticks(4)
+	await _drive(humvee, mlrs.position)
 	_check(humvee.serves == mlrs, "sent to the launcher, the humvee serves it")
 	await _until(func() -> bool: return mlrs.arms > 0, 40.0)
 	_check(mlrs.arms == Rules.MLRS_ARMS, "it brings a full load: %d" % mlrs.arms)

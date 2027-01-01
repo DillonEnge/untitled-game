@@ -565,6 +565,9 @@ func tell_driver(order: Spoken, humvee: Humvee) -> void:
 			if not humvee is Mlrs and humvee.flat(order.at) > 1.0:
 				for director: MatchDirector in Simulated.find_all(MatchDirector):
 					humvee.serves = director.launcher_at(slot, order.at)
+				if humvee.serves != null:
+					# Beside it. It would push against the launcher for ever.
+					humvee.order_drive(humvee.serves_from())
 			# Sent to metal, it hauls that home for the workers who mine it.
 			if not humvee is Mlrs and humvee.serves == null and humvee.metal_near(order.at):
 				humvee.haul = order.at
