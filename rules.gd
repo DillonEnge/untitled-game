@@ -1249,6 +1249,11 @@ func settle(at: Vector3) -> Vector3:
 	return at
 
 
+# How far apart two spots are on the map, whatever their heights.
+static func apart(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
 # The casing walls: nothing leaves the table.
 func on_table(at: Vector3) -> Vector3:
 	return Vector3(clampf(at.x, -TABLE_HX + 0.3, TABLE_HX - 0.3), at.y, clampf(at.z, -TABLE_HZ + 0.3, TABLE_HZ - 0.3))

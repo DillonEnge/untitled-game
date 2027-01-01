@@ -108,13 +108,13 @@ func boardable() -> bool:
 	return hp > 0 and people() < seats()
 
 
-# Whether there is metal to fetch beside this spot.
+# Whether there is metal to fetch beside this spot. Orders are at the height of the table, and metal may lie on a hill.
 func metal_near(at: Vector3) -> bool:
 	for deposit: Deposit in Simulated.find_all(Deposit):
-		if deposit.remaining > 0 and deposit.position.distance_to(at) <= Rules.HAUL_REACH:
+		if deposit.remaining > 0 and Rules.apart(deposit.position, at) <= Rules.HAUL_REACH:
 			return true
 	for drop: Pickup in Simulated.find_all(Pickup):
-		if drop.metal > 0 and drop.position.distance_to(at) <= Rules.HAUL_REACH:
+		if drop.metal > 0 and Rules.apart(drop.position, at) <= Rules.HAUL_REACH:
 			return true
 	return false
 
@@ -210,7 +210,7 @@ func send_hands(at: Vector3, kind: String) -> void:
 	# On that side, next to each other, so that the humvee is not in their way.
 	var to := at - position
 	for deposit: Deposit in Simulated.find_all(Deposit):
-		if kind == "O" and deposit.remaining > 0 and deposit.position.distance_to(at) <= Rules.HAUL_REACH:
+		if kind == "O" and deposit.remaining > 0 and Rules.apart(deposit.position, at) <= Rules.HAUL_REACH:
 			to = deposit.position - position
 	to.y = 0.0
 	to = to.normalized() if to.length() > 0.1 else quaternion * Vector3(0.0, 0.0, -1.0)
@@ -327,7 +327,8 @@ func supply() -> void:
 	var stop := Vector3((Rules.BASE_X - 32.0) * home, 0.0, 12.0)
 	# It goes with whatever the base had, if that is a rocket at least.
 	if arms >= Rules.ROCKET_ARMS:
-		stop = serves.position + Vector3(5.0 * home, 0.0, 0.0)
+		# Where a moving launcher is going, and not in front of it.
+		stop = (serves.goal if serves.duty == Duty.MOVE else serves.position) + Vector3(5.0 * home, 0.0, 0.0)
 	if flat(stop) > 3.0:
 		order_drive(stop)
 

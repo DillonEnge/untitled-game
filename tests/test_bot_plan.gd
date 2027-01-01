@@ -47,6 +47,15 @@ func _run() -> void:
 	_check(not Simulated.find_all(Rocket).is_empty(), "it fires")
 	await _until_bot(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), 100.0)
 	_check(Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), "a humvee brings it arms")
+
+	# Home again, with a guard on each place of the line.
+	var guards := brain.soldiers(bot).filter(func(one: Soldier) -> bool: return one.ride == null)
+	for i in guards.size():
+		Simulated.send_command(director.debug_teleport, [guards[i], brain.place(bot, i) + Vector3(0.0, 0.05, 0.0)])
+	var shelter := brain.shelter(bot)
+	Simulated.send_command(bot.send_drive, [truck, shelter])
+	await _until(func() -> bool: return truck.flat(shelter) <= 1.7, 60.0)
+	_check(truck.flat(shelter) <= 1.7, "it gets home past the guards: %.1f m off, %d guards" % [truck.flat(shelter), guards.size()])
 	_finish("BOT_PLAN")
 
 

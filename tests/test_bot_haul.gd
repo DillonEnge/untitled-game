@@ -38,5 +38,5 @@ func _run() -> void:
 	var ride: Humvee = cars.call()[0]
 	var crew := func() -> Array: return Simulated.find_all(Worker).filter(func(one: Worker) -> bool: return one.ride == ride or one.truck == ride or one.board_for == ride)
 	await _until_bot(func() -> bool: return ride.haul != Vector3.ZERO, 180.0)
-	_check(ride.driver != null and ride.haul != Vector3.ZERO and not crew.call().is_empty(), "a soldier drives, and it hauls with %d workers" % crew.call().size())
+	_check(ride.driver != null and ride.haul != Vector3.ZERO and not crew.call().is_empty(), "a soldier drives, and it hauls with %d workers, duty %d, metal at %s" % [crew.call().size(), ride.duty, brain._metal(bot)])
 	_finish("BOT HAUL")
