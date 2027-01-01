@@ -35,19 +35,17 @@ func _run() -> void:
 	# Its first plan may have been a raid, which would have it out in a soldier.
 	brain.army.go_home()
 	brain.strategist.humvees = 1
-	# Twice, because a busy machine needs more than the minute one wait may take.
-	for i in 2:
-		await _until(func() -> bool: return director.built_mlrs(bot.slot) != null, 85.0)
+	await _until_bot(func() -> bool: return director.built_mlrs(bot.slot) != null, 170.0)
 	var truck := director.built_mlrs(bot.slot)
 	_check(truck != null, "it builds a launcher: %s, %d hands %s, launchers %d, metal %d, at %d s" % [brain.says.left(60), brain.workers(bot).size(), brain.workers(bot).map(func(one: Worker) -> String: return one.task), Simulated.find_all(Mlrs).size(), int(director.metal_bank.get(bot.slot, 0)), int(Match.time)])
 	if truck == null:
 		quit(1)
 		return
-	await _until(func() -> bool: return truck.state == Mlrs.State.DEPLOYED and truck.driver != null, 85.0)
+	await _until_bot(func() -> bool: return truck.state == Mlrs.State.DEPLOYED and truck.driver != null, 85.0)
 	_check(truck.can_fire() and truck.aim.distance_to(BotArmy.heart(me.slot).position) < 5.0, "it is crewed, deployed and aimed at the heart")
-	await _until(func() -> bool: return not Simulated.find_all(Rocket).is_empty(), 30.0)
+	await _until_bot(func() -> bool: return not Simulated.find_all(Rocket).is_empty(), 30.0)
 	_check(not Simulated.find_all(Rocket).is_empty(), "it fires")
-	await _until(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), 100.0)
+	await _until_bot(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), 100.0)
 	_check(Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), "a humvee brings it arms")
 	_finish("BOT_PLAN")
 
