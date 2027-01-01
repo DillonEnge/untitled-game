@@ -12,6 +12,9 @@ func _run() -> void:
 	var mate := _own_soldier(lead)
 	await _teleport(lead, Vector3(70.0 * side, 0.05, 0.0))
 	await _teleport(mate, Vector3(78.0 * side, 0.05, 0.0))
+	# The enemy shoots back, and may be the faster one.
+	for unit: Soldier in [lead, mate]:
+		Simulated.send_command(director.debug_tough, [unit])
 	await _possess(lead)
 	await _land()
 	await _press(KEY_G)
@@ -43,8 +46,6 @@ func _run() -> void:
 
 	Simulated.send_command(director.debug_spawn_soldier, [1 - me.slot])
 	await _ticks(6)
-	# The enemy shoots back, and may be the faster one.
-	Simulated.send_command(director.debug_tough, [lead])
 	# Out of reach, or it may shoot at the enemy as well.
 	await _teleport(mate, me.base_position() + Vector3(-28.0 * side, 0.05, 40.0))
 	foe = _enemy_soldier()

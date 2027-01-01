@@ -11,7 +11,8 @@ fi
 failed=()
 run() {
   echo "== $1"
-  godot --headless --path . "${@:2}" || failed+=("$1")
+  # A test whose script breaks off never quits.
+  timeout 600 godot --headless --path . "${@:2}" || failed+=("$1")
 }
 godot --headless --path . --import || exit 1
 godot --headless --path . --script res://tests/build_game.gd || exit 1
