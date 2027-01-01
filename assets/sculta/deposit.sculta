@@ -1,2 +1,5 @@
-# Metal deposit. Z-up meters.
-deposit = box(1.4, 1.4, 0.9, at=(0, 0, 0.45))
+# Metal in the ground: a broken outcrop of rock with plates of raw metal standing out of it. Z-up meters.
+def _rock(x, y, z, a, b, c, n) = icosphere(1, subdiv=3) | deform("noise", amount=0.34, scale=1.5, octaves=3, seed=n) | scale(a, b, c) | rot(0, 0, n * 40) | move(x, y, z)
+concrete = _rock(0, 0, 0.16, 0.62, 0.55, 0.42, 1) | add(_rock(0.42, 0.26, 0.05, 0.36, 0.3, 0.3, 2)) | add(_rock(-0.44, -0.3, 0.04, 0.34, 0.34, 0.26, 3)) | add(_rock(0.3, -0.46, 0.02, 0.24, 0.22, 0.17, 4)) | cut(box(4, 4, 1, at=(0, 0, -0.53))) | smooth(38)
+def _plate(x, y, z, a, b, c, rx, ry, rz) = loft([(-c * 0.5, regpoly2d(6, 1)), (c * 0.3, regpoly2d(6, 0.92)), (c * 0.5, regpoly2d(6, 0.6))]) | scale(a, b, 1) | rot(rx, ry, rz) | move(x, y, z)
+deposit = union([_plate(0.02, 0.05, 0.56, 0.2, 0.15, 0.74, 8, 12, 20), _plate(0.26, -0.02, 0.46, 0.14, 0.12, 0.6, -6, 32, 70), _plate(-0.24, 0.12, 0.46, 0.15, 0.12, 0.62, 14, -28, 10), _plate(-0.1, -0.26, 0.4, 0.13, 0.11, 0.5, 30, -12, 45), _plate(0.46, 0.3, 0.3, 0.11, 0.1, 0.44, -24, 24, 15), _plate(-0.5, -0.28, 0.26, 0.12, 0.09, 0.4, 16, -30, 80), _plate(0.16, 0.34, 0.36, 0.1, 0.09, 0.46, -32, 8, 35)]) | bevel(sharp, 0.012) | smooth(30)

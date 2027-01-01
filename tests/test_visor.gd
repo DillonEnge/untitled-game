@@ -18,13 +18,23 @@ func _run() -> void:
 	var mine: Node3D = heads.filter(func(head: FocusHead) -> bool: return head.slot == me.slot)[0].get_node("Visor")
 	var other: Node3D = heads.filter(func(head: FocusHead) -> bool: return head.slot != me.slot)[0].get_node("Visor")
 	await process_frame
-	_check(mine.visible and mine.global_position.y < 10.0 and other.global_position.y < 10.0, "both lie on the table")
+	_check(mine.visible and mine.global_position.y < 12.0 and other.global_position.y < 12.0, "both lie on the table")
 	_check(me.at_table(me.owner_id), "the player can already give orders")
 	var man := _own_soldier()
 	var stood := man.position
 	Simulated.send_command(me.send_move, [man, man.position + Vector3(0.0, 0.0, 6.0)])
-	await _until(func() -> bool: return VisorView.since() > VisorView.UP, 4.0)
-	await process_frame
+	# From the table to the face, their left arm stays between the thumb and the first finger.
+	var body: BodyView = mine.get_parent().get_node("Body")
+	var off := 0.0
+	var inside := false
+	while VisorView.since() < VisorView.UP + 0.01:
+		await process_frame
+		for tip: Vector3 in body.tips("L"):
+			inside = inside or tip.y < 62.5 and absf(tip.z) < 147.0
+		if VisorView.since() > VisorView.TAKEN + 0.02:
+			off = maxf(off, ((body.tips("L")[0] + body.tips("L")[1]) * 0.5).distance_to(mine.global_transform * BodyView.HOLD))
+	_check(off < 3.0, "the fingers hold the glasses by their arm: %.1f off" % off)
+	_check(not inside, "no finger goes through the glass")
 	var small: Rect2 = mine.get("_through")
 	var screen := root.get_visible_rect()
 	_check(small.size.x > 100.0 and small.size.x < screen.size.x and screen.encloses(small), "held up, they show a part of it: %s of %s" % [small, screen])

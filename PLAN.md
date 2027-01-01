@@ -44,7 +44,7 @@
 - A possessed soldier can call near free soldiers into a squad. They follow and shoot what it hits.
 - From the table, selected soldiers can be made a squad. It is picked, ordered and queued as one unit, shows as one icon with the number of its soldiers, and nobody in it starts the next order before all are done. It follows the one of them the player steps into.
 - Units on foot are slow: 4.8 m a second for a worker with empty hands, 4.2 for a soldier, 3.8 for a loaded worker. A humvee does 14, so whatever goes far, people or metal, goes by humvee.
-- Shift adds an order after the last one, for every kind of unit. The route shows while the unit is selected, and a plain order drops the rest. A miner goes on to its next order once one load is home. A vehicle waits for those who are on their way to get in.
+- Shift adds an order after the last one, for every kind of unit. The route shows while the unit is selected, and a plain order drops the rest. A miner goes on to its next order once one load is home. A vehicle waits for those who are on their way to get in. Under orders it keeps clear of people and other vehicles, where they are and where their way leads them, and takes turns with others at a bridge.
 - A soldier's helmet takes the first head shot and flies off. A shot at a bare head kills.
 - Both players see where each flying MLRS rocket will land.
 - A player can ping a spot on the table, and nod, shake or laugh with the giant head.

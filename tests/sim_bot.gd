@@ -32,7 +32,6 @@ var _stuck: Dictionary[int, Vector3] = {}
 var _stuck_at: Dictionary[int, float] = {}
 var _stuck_said: Dictionary[int, bool] = {}
 var _river_hit: Dictionary[int, bool] = {}
-var _last_think := -999
 var _said := -30.0
 var snap_time := 0.0
 var snap_tick := 0
@@ -86,7 +85,6 @@ func run() -> void:
 
 
 func report(wall: float, client_code: int) -> void:
-	var director := _director()
 	var winner := _winner()
 	var match_s := snap_time if Match.time < snap_time else Match.time
 	var tick := snap_tick if Match.tick < snap_tick else Match.tick
@@ -621,10 +619,6 @@ func _ended() -> bool:
 	if Simulated.find_all(Heart).is_empty():
 		return true
 	return snap_time > 1.0 and Match.time + 1.0 < snap_time
-
-
-func _over() -> bool:
-	return _ended() and _winner() != 0
 
 
 func _heart_hp() -> String:

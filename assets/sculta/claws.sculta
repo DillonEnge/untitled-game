@@ -1,12 +1,17 @@
 # A worker's arms: two joints each, a gripper on its left and a cutting torch on its right. They hang on the shoulders of soldier.sculta. +Y is ahead. Z-up meters.
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.0048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.008, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
 _upper = tube([(0.33, 0.03, 0.88), (0.4, 0.09, 0.7)], r=0.032)
 _lower = tube([(0.4, 0.09, 0.7), (0.29, 0.36, 0.62)], r=0.027)
 _arm = _upper | add(_lower)
 steel = _arm | add(_arm | mirror(x))
-_joint = sphere(0.05, segs=6) | move(0.33, 0.03, 0.88) | add(sphere(0.046, segs=6) | move(0.4, 0.09, 0.7))
-_wrist = cyl(0.045, 0.06, segs=6, axis=y, at=(0.29, 0.38, 0.62))
-_finger = box(0.022, 0.12, 0.04) | rot(0, 0, 14) | move(-0.245, 0.46, 0.62) | add(box(0.022, 0.12, 0.04) | rot(0, 0, -14) | move(-0.335, 0.46, 0.62))
+_joint = sphere(0.05, segs=24) | move(0.33, 0.03, 0.88) | add(sphere(0.046, segs=24) | move(0.4, 0.09, 0.7))
+_wrist = cyl(0.045, 0.06, segs=24, axis=y, at=(0.29, 0.38, 0.62))
+_finger = rbox(0.022, 0.12, 0.04) | rot(0, 0, 14) | move(-0.245, 0.46, 0.62) | add(rbox(0.022, 0.12, 0.04) | rot(0, 0, -14) | move(-0.335, 0.46, 0.62))
 dark = _joint | add(_joint | mirror(x)) | add(_wrist) | add(_wrist | mirror(x)) | add(_finger)
-_nozzle = cyl(0.022, 0.14, segs=6, axis=y, at=(0.29, 0.47, 0.62)) | add(cyl(0.035, 0.03, segs=6, axis=y, at=(0.29, 0.43, 0.62)))
+_nozzle = cyl(0.022, 0.14, segs=24, axis=y, at=(0.29, 0.47, 0.62)) | add(cyl(0.035, 0.03, segs=24, axis=y, at=(0.29, 0.43, 0.62)))
 _line = tube([(0.29, 0.4, 0.65), (0.42, 0.14, 0.78), (0.3, -0.1, 0.92)], r=0.012)
 brass = _nozzle | add(_line)

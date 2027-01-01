@@ -1,7 +1,12 @@
 # One 6 m length of the oil pipeline, along X: a glass tube with the oil in it (pipe_flow.gdshader), bolted flanges at both ends, and a strap on a concrete saddle. pipe_view.gd lays them in a row. Z-up meters.
-tube_wall = cyl(0.3, 5.9, segs=8, axis=x, at=(0, 0, 0.42))
-_flange = cyl(0.44, 0.12, segs=8, axis=x, at=(2.94, 0, 0.42))
-_strap = box(0.24, 0.72, 0.1, at=(0, 0, 0.72)) | add(box(0.24, 0.08, 0.5, at=(0, 0.35, 0.47))) | add(box(0.24, 0.08, 0.5, at=(0, -0.35, 0.47)))
-flow = cyl(0.25, 6, segs=10, axis=x, at=(0, 0, 0.42))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+tube_wall = cyl(0.3, 5.9, segs=24, axis=x, at=(0, 0, 0.42))
+_flange = cyl(0.44, 0.12, segs=24, axis=x, at=(2.94, 0, 0.42))
+_strap = rbox(0.24, 0.72, 0.1, at=(0, 0, 0.72)) | add(rbox(0.24, 0.08, 0.5, at=(0, 0.35, 0.47))) | add(rbox(0.24, 0.08, 0.5, at=(0, -0.35, 0.47)))
+flow = cyl(0.25, 6, segs=24, axis=x, at=(0, 0, 0.42))
 steel = _flange | add(_flange | mirror(x)) | add(_strap)
 concrete = loft([(0, [(-0.5, -0.8), (0.5, -0.8), (0.5, 0.8), (-0.5, 0.8)]), (0.3, [(-0.3, -0.5), (0.3, -0.5), (0.3, 0.5), (-0.3, 0.5)])])

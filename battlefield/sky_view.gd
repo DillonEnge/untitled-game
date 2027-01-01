@@ -53,10 +53,16 @@ var _beam := MeshInstance3D.new()
 
 
 func _ready() -> void:
+	var hall := ShaderMaterial.new()
+	hall.shader = preload("res://battlefield/mirrored_hall.gdshader")
+	var around := Sky.new()
+	around.sky_material = hall
+	_fill.sky = around
+	_fill.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_light.light_cull_mask = 1 | MirrorView.HIDDEN
-	# Flat ground facing a low lamp would turn white.
+	# The ground takes no gloss from them. Flat plates facing a low lamp would turn white with more.
 	for light: Light3D in [_light, _outside, _spot]:
-		light.light_specular = 0.08
+		light.light_specular = 0.35
 	_outside.light_cull_mask = HALL_LAYER | MirrorView.HIDDEN_HALL
 	add_child(_outside)
 	_spot.light_cull_mask = 1 | MirrorView.HIDDEN

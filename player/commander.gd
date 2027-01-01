@@ -100,7 +100,7 @@ func _ready() -> void:
 	Simulated.command(send_walk).with_sender()
 	Simulated.command(send_operate).with_sender()
 	Simulated.command(send_boil).with_sender()
-	Simulated.command(send_fuse).with_sender()
+	Simulated.command(order_burst).with_sender()
 	Simulated.command(send_chain).with_sender()
 	Simulated.command(send_squad).with_sender()
 	Simulated.command(send_board_worker).with_sender()
@@ -475,7 +475,7 @@ func parked(humvee: Humvee) -> bool:
 func act(order: Spoken) -> void:
 	if order.what == "aim":
 		for director: MatchDirector in Simulated.find_all(MatchDirector):
-			if director.aim_mlrs(slot, order.at):
+			if director.aim_mlrs(slot, order.at, order.kind == "high"):
 				call_crew(director.built_mlrs(slot))
 	elif order.what == "make":
 		# For the operator of the forge, see MatchDirector.forge_works().
@@ -550,9 +550,6 @@ func tell_driver(order: Spoken, humvee: Humvee) -> void:
 		"deploy":
 			if humvee is Mlrs:
 				(humvee as Mlrs).toggle()
-		"fuse":
-			if humvee is Mlrs:
-				(humvee as Mlrs).high = order.kind == "high"
 		"fire":
 			if humvee is Mlrs:
 				(humvee as Mlrs).fire(order.kind == "all")
@@ -631,15 +628,6 @@ func send_boil(sender: int, worker: Worker, at: Vector3) -> void:
 		var order := Spoken.new("boil")
 		order.worker = worker
 		order.at = at
-		speak(order)
-
-
-# Whether its rockets go off in the clouds or on the ground.
-func send_fuse(sender: int, mlrs: Mlrs, high: bool) -> void:
-	if can_drive(sender, mlrs):
-		var order := Spoken.new("fuse")
-		order.humvee = mlrs
-		order.kind = "high" if high else "low"
 		speak(order)
 
 
@@ -751,6 +739,15 @@ func order_aim(sender: int, at: Vector3) -> void:
 	if hears(sender):
 		var order := Spoken.new("aim")
 		order.at = at
+		speak(order)
+
+
+# Has the launcher open the sky here: it aims, deploys and sends one rocket into the clouds over that spot.
+func order_burst(sender: int, at: Vector3) -> void:
+	if hears(sender):
+		var order := Spoken.new("aim")
+		order.at = at
+		order.kind = "high"
 		speak(order)
 
 

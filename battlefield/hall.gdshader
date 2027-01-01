@@ -2,11 +2,14 @@ shader_type spatial;
 // The match hall with its lights down. What light it has is fixed, a little stronger round the table than at the seats, and
 // the lamp over the table spills some on what is near. It costs no light source.
 render_mode unshaded, fog_disabled;
+#include "res://battlefield/noise.gdshaderinc"
 
 uniform vec3 paint : source_color = vec3(0.5);
 uniform float glow = 0.0;
 // 1 for flags and banners, whose folds would hardly show in so little light.
 uniform float cloth = 0.0;
+// What it is made of: 1 polished wood, 2 carpet, 3 polished metal, 0 the rest.
+uniform float stuff = 0.0;
 // Where the lamp is, and how bright in w.
 uniform vec4 lamp = vec4(0.0);
 uniform vec3 lamp_color = vec3(1.0);
@@ -62,5 +65,31 @@ void fragment() {
 	vec3 light = key * pool * vec3(0.9, 0.92, 1.0) + spill * lamp_color;
 	// A little more on faces and hands than the hall has, or nobody would see them move.
 	light *= 1.0 + 0.8 * alive;
-	ALBEDO = paint * COLOR.rgb * mix(light, vec3(1.5), glow);
+	vec3 color = paint * COLOR.rgb;
+	vec3 shine = vec3(0.0);
+	vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
+	if (stuff > 2.5) {
+		// It mirrors a dark hall with the lamp in it.
+		vec3 back = reflect(-eye, n);
+		color *= 0.55 + 0.6 * smoothstep(-0.5, 0.9, back.y);
+		shine = paint * (pow(max(dot(back, normalize(to)), 0.0), 40.0) * 2.0 + 0.16 * pow(1.0 - abs(dot(n, eye)), 3.0));
+	} else if (stuff > 1.5) {
+		// Pile: it glints when seen along, and footsteps have pressed it both ways.
+		float pile = grain(at * 0.35).x;
+		color *= (0.72 + 0.5 * pile) * (0.88 + 0.24 * grain(at * 0.011).x) * (1.0 + 0.5 * pow(1.0 - abs(dot(n, eye)), 3.0));
+	} else if (stuff > 0.5) {
+		// The grain runs up a wall and along a floor or a rim. Each board has its own.
+		vec3 along = abs(n.y) > 0.6 ? at.zxy : at;
+		along.xz *= 0.055;
+		along.y *= 0.0045;
+		float warp = grain(along * vec3(0.5, 1.0, 0.5)).x;
+		float ring = 0.5 + 0.5 * sin((along.x + along.z) * 4.0 + warp * 14.0);
+		float pore = grain(along * vec3(14.0, 9.0, 14.0)).x;
+		color *= 0.76 + 0.2 * ring + 0.24 * pore;
+		vec3 back = reflect(-eye, normalize(n + 0.02 * (pore - 0.5)));
+		shine = lamp_color * (lamp.w > 0.0 ? 0.35 : 0.0) * pow(max(dot(back, normalize(to)), 0.0), 60.0) + 0.05 * pow(1.0 - abs(dot(n, eye)), 4.0);
+	} else if (alive > 0.5 || cloth > 0.5) {
+		color *= 0.86 + 0.28 * grain(at * 0.5).x;
+	}
+	ALBEDO = color * mix(light, vec3(1.5), glow) + shine * (1.0 - glow);
 }

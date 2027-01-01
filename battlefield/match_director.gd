@@ -769,12 +769,18 @@ func built_mlrs(slot: int) -> Mlrs:
 	return null
 
 
-func aim_mlrs(slot: int, at: Vector3) -> bool:
+# High is up in the clouds over that spot, and sends a rocket there at once. What it still had to fire at the other kind of target is off.
+func aim_mlrs(slot: int, at: Vector3, high := false) -> bool:
 	var mlrs := built_mlrs(slot)
 	if mlrs == null or not mlrs.in_range(at):
 		return false
 	mlrs.aim = Vector3(clampf(at.x, -Rules.TABLE_HX + 0.5, Rules.TABLE_HX - 0.5), 0.0, clampf(at.z, -Rules.TABLE_HZ + 0.5, Rules.TABLE_HZ - 0.5))
 	mlrs.aimed = true
+	if mlrs.high != high:
+		mlrs.due = 0
+	mlrs.high = high
+	if high:
+		mlrs.due = mini(mlrs.due + 1, Rules.SALVO)
 	mlrs.deploy()
 	return true
 

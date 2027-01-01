@@ -104,8 +104,8 @@ static func _make_dust() -> CPUParticles3D:
 	var puff := SphereMesh.new()
 	puff.radius = 0.1
 	puff.height = 0.2
-	puff.radial_segments = 5
-	puff.rings = 2
+	puff.radial_segments = 12
+	puff.rings = 6
 	puff.material = _dust
 	var dust := CPUParticles3D.new()
 	dust.name = "Dust"

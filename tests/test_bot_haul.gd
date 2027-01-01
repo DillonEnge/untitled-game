@@ -8,14 +8,7 @@ func _run() -> void:
 		return
 	Simulated.send_command(director.debug_self_run, [false])
 	Bot.level = 2
-	(current_scene.get_node("Menu").get("_bot") as Button).pressed.emit()
-	var deadline := Time.get_ticks_msec() + 15000
-	await create_timer(0.5).timeout
-	while Time.get_ticks_msec() < deadline and (Match.tick < 20 or Match.tick > 3000 or Ui.me() == null or Bot.side() == null):
-		await process_frame
-	me = Ui.me()
-	director = Simulated.find_all(MatchDirector)[0]
-	var bot := Bot.side()
+	var bot := await _play_bot()
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 	Simulated.send_command(director.debug_dry, [bot.base_position(), Bot.HAUL_FROM])
 	Simulated.send_command(director.debug_store, [bot.slot, 20, 0])

@@ -328,12 +328,22 @@ func _show_paints() -> void:
 	body.disable_fog = true
 	var shining := body.duplicate() as StandardMaterial3D
 	shining.emission_enabled = true
+	var eye := ShaderMaterial.new()
+	eye.shader = preload("res://battlefield/eye.gdshader")
+	# Their clothes and shoes, painted on their points.
+	var cloth := BoardView.painted(BoardView.material("suit"))
+	cloth.disable_fog = true
+	var leather := BoardView.painted(BoardView.material("shoe"))
+	leather.disable_fog = true
+	var hair := ShaderMaterial.new()
+	hair.shader = preload("res://battlefield/hair.gdshader")
+	var hall: Array[Material] = [body, shining, eye, cloth, leather, hair]
 	# What the war leaves behind.
 	var war := get_node("../WarView")
 	# Drawing many at once is a shader of its own, and each one takes a while to compile. So only what is drawn that way gets it.
 	var white := Fx._glow(Color.WHITE)
 	var burnt := war.call("_color", "char") as Material
-	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), body, shining, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
+	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), BoardView.material("pane"), body, shining, eye, cloth, leather, hair, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
 	var many: Array[Material] = [WarView.lying(Color.WHITE), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "tree"), plan, lit, placed.material_override, burnt, white]
 	for paint in single:
 		_kept.append(paint)
@@ -341,7 +351,7 @@ func _show_paints() -> void:
 		one.mesh = box
 		one.material_override = paint
 		one.position.x = _paints.get_child_count() * 0.12 - 1.0
-		if paint == body or paint == shining:
+		if paint in hall:
 			one.layers = SkyView.HALL_LAYER
 		_paints.add_child(one)
 	for paint in many:
@@ -596,29 +606,7 @@ func pointer() -> Vector3:
 
 
 func ground(at: Vector2) -> Vector3:
-	var from := _cam.project_ray_origin(at)
-	var dir := _cam.project_ray_normal(at)
-	# Level or upward looks never meet the table: aim far ahead instead.
-	if dir.y > -0.02:
-		return Vector3(from.x + dir.x * 100.0, 0.0, from.z + dir.z * 100.0)
-	# From the height of the hilltops down to the table, until the ray is under the ground.
-	var near := maxf(0.0, (Rules.HILL_TOP - from.y) / dir.y)
-	var last := -from.y / dir.y
-	var steps := clampi(ceili((last - near) / 2.0), 1, 200)
-	for i in steps:
-		var next := near + (last - near) / (steps - i)
-		var spot := from + dir * next
-		if spot.y < WarView.ground(spot):
-			for turn in 6:
-				var half := (near + next) * 0.5
-				spot = from + dir * half
-				if spot.y < WarView.ground(spot):
-					next = half
-				else:
-					near = half
-			return from + dir * next
-		near = next
-	return from + dir * last
+	return WarView.land(_cam.project_ray_origin(at), _cam.project_ray_normal(at))
 
 
 func _local_commander() -> Commander:

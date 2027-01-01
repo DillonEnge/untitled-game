@@ -10,10 +10,10 @@ const UP := 1.5
 const WORN := 2.4
 const DONE := 3.1
 # Where they lie, seen from the middle of the table with the player at +Z.
-const LIES := Vector3(-34.0, 4.0, 172.0)
+const LIES := Vector3(-34.0, 10.0, 160.0)
 # The middle of the eyes in the head, and how far before the eyes the lens is while it is held up and once it is on.
-const EYES := Vector3(0.0, 7.5, -16.6)
-const HELD := Vector3(0.0, -3.0, -58.0)
+const EYES := Vector3(0.0, 5.0, -11.0)
+const HELD := Vector3(0.0, -3.0, -50.0)
 const SITS := Vector3(0.0, 0.0, -15.0)
 # The inside of the frame, as visor.sculta has it.
 const LENS := Vector2(23.5, 9.0)
@@ -43,10 +43,21 @@ static func since() -> float:
 	return -1.0
 
 
-# How much the left hand holds them.
+# How far the left hand has come to them, and has not gone again.
 static func held() -> float:
 	var t := since()
-	return smoothstep(0.0, TAKEN - 0.1, t) * (1.0 - smoothstep(WORN, DONE, t))
+	return smoothstep(0.0, TAKEN - 0.15, t) * (1.0 - smoothstep(WORN + 0.1, DONE, t))
+
+
+# How far its thumb and finger have closed on them.
+static func shut() -> float:
+	var t := since()
+	return smoothstep(TAKEN - 0.2, TAKEN, t) * (1.0 - smoothstep(WORN, WORN + 0.15, t))
+
+
+# How far they have come up from the table.
+static func raised() -> float:
+	return smoothstep(TAKEN, UP, since())
 
 
 func _process(_delta: float) -> void:
@@ -58,9 +69,12 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var eyes := cam.global_transform.orthonormalized() if own and not me.away else view.global_transform * Transform3D(Basis.IDENTITY, EYES)
 	var body := head.get_node("Body") as BodyView
-	var lies := body.global_transform * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), LIES)
+	var lies := body.global_transform * Transform3D(Basis.IDENTITY, LIES)
 	var up := eyes * Transform3D(Basis.IDENTITY, HELD)
-	global_transform = lies.interpolate_with(up, smoothstep(TAKEN, UP, t)).interpolate_with(eyes * Transform3D(Basis.IDENTITY, SITS), smoothstep(UP, WORN, t))
+	global_transform = lies.interpolate_with(up, raised()).interpolate_with(eyes * Transform3D(Basis.IDENTITY, SITS), smoothstep(UP, WORN, t))
+	# The ends of the arms go over the ears, and then they come down on the nose.
+	var above := smoothstep(0.3, 0.6, (t - UP) / (WORN - UP)) * (1.0 - smoothstep(0.65, 0.95, (t - UP) / (WORN - UP)))
+	global_transform = global_transform * Transform3D(Basis(Vector3.RIGHT, -0.16 * above), Vector3(0.0, 5.0 * above, 0.0))
 	# Once they are on, they are part of the head, which its own player does not see.
 	visible = t < WORN or view.visible
 	if held() > 0.0:

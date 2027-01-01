@@ -1,9 +1,14 @@
 # Iron dome battery: a box of tubes tipped up toward +Y on a turntable, with its radar beside it. 3 m in radius. Z-up meters.
-_table = cyl(3, 0.5, segs=12, at=(0, 0, 0.25)) | add(cyl(1.6, 0.7, segs=10, at=(0, 0, 0.8)))
-_tubes = cyl(0.28, 1.2, segs=8, axis=y, at=(-0.9, 1.7, -0.45)) | add(cyl(0.28, 1.2, segs=8, axis=y, at=(0, 1.7, -0.45))) | add(cyl(0.28, 1.2, segs=8, axis=y, at=(0.9, 1.7, -0.45))) | add(cyl(0.28, 1.2, segs=8, axis=y, at=(-0.9, 1.7, 0.45))) | add(cyl(0.28, 1.2, segs=8, axis=y, at=(0, 1.7, 0.45))) | add(cyl(0.28, 1.2, segs=8, axis=y, at=(0.9, 1.7, 0.45)))
-_pod = box(2.9, 3.6, 1.8) | cut(_tubes) | rot(50, 0, 0) | move(0, 0.1, 2.9)
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+_table = cyl(3, 0.5, segs=24, at=(0, 0, 0.25)) | add(cyl(1.6, 0.7, segs=24, at=(0, 0, 0.8)))
+_tubes = cyl(0.28, 1.2, segs=24, axis=y, at=(-0.9, 1.7, -0.45)) | add(cyl(0.28, 1.2, segs=24, axis=y, at=(0, 1.7, -0.45))) | add(cyl(0.28, 1.2, segs=24, axis=y, at=(0.9, 1.7, -0.45))) | add(cyl(0.28, 1.2, segs=24, axis=y, at=(-0.9, 1.7, 0.45))) | add(cyl(0.28, 1.2, segs=24, axis=y, at=(0, 1.7, 0.45))) | add(cyl(0.28, 1.2, segs=24, axis=y, at=(0.9, 1.7, 0.45)))
+_pod = rbox(2.9, 3.6, 1.8) | cut(_tubes) | rot(50, 0, 0) | move(0, 0.1, 2.9)
 dome = _table | add(_pod)
-_arm = box(0.3, 0.9, 1.6, at=(1.65, -0.2, 1.8))
-_mast = cyl(0.15, 2.6, segs=6, at=(-2.3, -0.9, 1.7))
-_dish = box(1.3, 0.2, 0.9) | rot(20, 0, 25) | move(-2.3, -0.7, 3.2)
+_arm = rbox(0.3, 0.9, 1.6, at=(1.65, -0.2, 1.8))
+_mast = cyl(0.15, 2.6, segs=24, at=(-2.3, -0.9, 1.7))
+_dish = rbox(1.3, 0.2, 0.9) | rot(20, 0, 25) | move(-2.3, -0.7, 3.2)
 steel = _arm | add(_arm | mirror(x)) | add(_mast) | add(_dish)

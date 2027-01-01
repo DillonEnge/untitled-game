@@ -75,7 +75,7 @@ At 1080p the processor does much of the work, and no graphics option fixes that.
 ## Left out
 
 - FSR, TAA, FXAA, SMAA, screen reflections, bounced light and Godot's volumetric fog need a renderer that does not run on the web.
-- Texture quality: the models have no textures.
+- Texture quality: the models have no picture files. Their small bumps and grain are made by the game itself (`BoardView.bumps`, `noise.gdshaderinc`), at one size.
 - Motion blur and depth of field hurt reading the board.
 - Shadow map size: changing it while the game ran had no visible effect. The cause is not known, so there is no option for it.
 - VSync: the browser decides on the web. Add it for the Windows build if players see tearing.

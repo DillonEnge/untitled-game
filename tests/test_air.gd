@@ -30,7 +30,6 @@ func _run() -> void:
 	var high := 0.0
 	var ms := 0.0
 	var worst_total := 0.0
-	var rows := {}
 	var apart := 0.0
 	var size := 0.0
 	simulation.profile(true)

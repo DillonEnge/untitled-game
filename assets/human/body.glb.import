@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c77io5g6qfbd5"
-path="res://.godot/imported/thigh.glb-4d06f48ab5afbdd273c1e34eadda132f.scn"
+uid="uid://f2ngpxf3mkjq"
+path="res://.godot/imported/body.glb-e916cee2d3768ac697464148d82d2c71.scn"
 
 [deps]
 
-source_file="res://assets/sculta/thigh.glb"
-dest_files=["res://.godot/imported/thigh.glb-4d06f48ab5afbdd273c1e34eadda132f.scn"]
+source_file="res://assets/human/body.glb"
+dest_files=["res://.godot/imported/body.glb-e916cee2d3768ac697464148d82d2c71.scn"]
 
 [params]
 

@@ -1,5 +1,0 @@
-# A right hand that hangs from the wrist: the thumb to the front, the palm to the body. The other hand is its mirror. Z-up meters.
-_palm = loft([(-26, [(-4, -11), (4, -11), (5, 11), (-4, 11)]), (4, [(-5, -7), (5, -7), (5, 7), (-5, 7)])])
-_fingers = [tube([(0, -8.4 + i * 5.6, -24), (-2, -8.6 + i * 5.7, -37), (-6, -8.4 + i * 5.6, -46 + (i - 1.5) * (i - 1.5) * 1.6)], r=2.7) for i in range(4)]
-_thumb = tube([(-1, 8, -6), (-3, 15, -15), (-4, 17, -26)], r=3.1)
-skin = _palm | add(_fingers) | add(_thumb)

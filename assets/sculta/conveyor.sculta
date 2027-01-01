@@ -1,16 +1,21 @@
 # The belt that brings new units out of the side of the forge and over the edge of the base. It runs along +Y from the forge's wall at 0 to 9.2.
 # Rules.BELT_* and the box in base.tscn follow it. The part named after the file takes the team's color. Z-up meters.
-_side = box(0.22, 9.3, 0.5, at=(1.5, 4.55, 0.5))
-_post = box(0.3, 0.3, 0.5, at=(1.5, 0, 0.2))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+_side = rbox(0.22, 9.3, 0.5, at=(1.5, 4.55, 0.5))
+_post = rbox(0.3, 0.3, 0.5, at=(1.5, 0, 0.2))
 # A gate on the wall, and black inside: units come out of the dark.
-_jamb = box(0.5, 0.9, 3, at=(1.65, 0.3, 1.5))
-_head = box(3.8, 0.9, 0.6, at=(0, 0.3, 3.2))
+_jamb = rbox(0.5, 0.9, 3, at=(1.65, 0.3, 1.5))
+_head = rbox(3.8, 0.9, 0.6, at=(0, 0.3, 3.2))
 conveyor = _side | add(_side | mirror(x)) | add(_jamb) | add(_jamb | mirror(x)) | add(_head)
-_drum = cyl(0.27, 2.8, segs=10, axis=x, at=(0, 9.05, 0.42))
+_drum = cyl(0.27, 2.8, segs=24, axis=x, at=(0, 9.05, 0.42))
 steel = union([_post | move(0, y, 0) for y in (1.8, 4.2, 6.6, 9)]) | add(union([_post | mirror(x) | move(0, y, 0) for y in (1.8, 4.2, 6.6, 9)])) | add(_drum)
-dark = box(2.78, 9, 0.34, at=(0, 4.5, 0.48)) | add(box(2.8, 0.1, 2.9, at=(0, 0.1, 1.45)))
+dark = rbox(2.78, 9, 0.34, at=(0, 4.5, 0.48)) | add(rbox(2.8, 0.1, 2.9, at=(0, 0.1, 1.45)))
 # The cleats on the belt, 0.6 m apart. belt_view.gd moves them along by up to one gap.
-tread = union([box(2.7, 0.12, 0.07, at=(0, 0.3 + 0.6 * i, 0.67)) for i in range(14)])
-_stripe = box(0.24, 0.35, 0.06, at=(1.5, 0, 0.77))
+tread = union([rbox(2.7, 0.12, 0.07, at=(0, 0.3 + 0.6 * i, 0.67)) for i in range(14)])
+_stripe = rbox(0.24, 0.35, 0.06, at=(1.5, 0, 0.77))
 brass = union([_stripe | move(0, 1.4 + 0.9 * i, 0) for i in range(9)]) | add(union([_stripe | mirror(x) | move(0, 1.4 + 0.9 * i, 0) for i in range(9)]))
-light = box(2.4, 0.08, 0.14, at=(0, 0.78, 3.2))
+light = rbox(2.4, 0.08, 0.14, at=(0, 0.78, 3.2))

@@ -1,8 +1,10 @@
 shader_type spatial;
-// Grass and mud on hills of low poly facets, burned where war_view.gd says. The facets are STEP meters wide, so distance and speed still read from the table and on foot.
+// Grass and mud on rolling hills, burned where war_view.gd says. Turf, clods and pebbles come from one picture of small bumps, read at several sizes.
 render_mode specular_disabled;
 
-const float STEP = 4.0;
+// How high the small bumps of the ground are, and which way they slope. They repeat.
+uniform sampler2D fine : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slopes : filter_linear_mipmap_anisotropic, repeat_enable, hint_normal;
 uniform vec3 mud : source_color = vec3(0.27, 0.21, 0.15);
 uniform vec3 grass : source_color = vec3(0.23, 0.28, 0.13);
 uniform vec3 straw : source_color = vec3(0.35, 0.35, 0.17);
@@ -47,12 +49,9 @@ void vertex() {
 	top = NORMAL.y;
 }
 
-// The clods: one shade for each half of each square, which splits along either diagonal.
-float facets(vec2 grid) {
-	vec2 cell = floor(grid) + 600.0;
-	vec2 inside = fract(grid);
-	bool far_half = chance(cell + 7.0) > 0.5 ? inside.x + inside.y > 1.0 : inside.x > inside.y;
-	return chance(cell + (far_half ? 57.0 : 0.0));
+// The picture turned by some angle, so that its repeats do not line up between sizes.
+vec2 turned(vec2 p, float angle, float wide) {
+	return mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * p / wide;
 }
 
 void fragment() {
@@ -79,27 +78,33 @@ void fragment() {
 	if (lean > 0.0) {
 		NORMAL = normalize((VIEW_MATRIX * vec4(-sign(off) * lean * 0.6, 1.0, 0.0, 0.0)).xyz);
 	}
-	vec2 grid = (at.xz + TABLE * 0.5) / STEP;
-	// Too small to see far off, where facets would only shimmer.
-	float near = 1.0 - smoothstep(0.3, 1.0, max(fwidth(grid.x), fwidth(grid.y)));
-	// These are the triangles of the hills, all split the same way.
-	vec2 cut = fract(grid);
-	float facet = chance(floor(grid) + 600.0 + (cut.x > cut.y ? 57.0 : 0.0));
-	// Clods underfoot.
-	float clod = facets(grid * 5.0);
-	float close = 1.0 - smoothstep(0.05, 0.2, max(fwidth(grid.x), fwidth(grid.y)));
-	// One mix of colors for each facet, but a burn keeps its round edge.
-	vec2 middle = (floor(grid) + 0.5) * STEP - TABLE * 0.5;
-	float green = texture(ground_map, middle / TABLE + 0.5).r + (facet - 0.5) * 0.35;
-	float burn = texture(ground_map, at.xz / TABLE + 0.5).g;
-	vec3 color = mix(grass, straw, smoothstep(0.35, 0.8, patches(at.xz / 27.0 + 50.0)));
+	vec2 broad_at = turned(at.xz, 0.4, 31.0);
+	vec2 clod_at = turned(at.xz, 1.3, 5.3);
+	vec2 blade_at = turned(at.xz, 2.5, 1.15);
+	float facet = clamp((texture(fine, broad_at).r - 0.5) * 1.5 + 0.5, 0.0, 1.0);
+	float clod = clamp((texture(fine, clod_at).r - 0.5) * 1.6 + 0.5, 0.0, 1.0);
+	float blade = texture(fine, blade_at).r;
+	vec4 marks = texture(ground_map, at.xz / TABLE + 0.5);
+	float burn = smoothstep(0.1, 0.8, marks.g + (clod - 0.5) * 0.35 * smoothstep(0.02, 0.2, marks.g));
+	vec3 color = mix(grass, straw, smoothstep(0.3, 0.8, patches(at.xz / 27.0 + 50.0) * 0.75 + facet * 0.25));
+	color = mix(color, straw * 1.1, smoothstep(0.55, 0.85, patches(at.xz / 3.7 + 9.0)) * 0.35);
 	// Low ground is lush and high ground dry, so the hills read from straight above.
 	color *= mix(vec3(0.72, 0.84, 0.8), vec3(1.4, 1.28, 1.05), smoothstep(0.0, 9.0, at.y));
-	// Bare mud along a pond.
-	green *= smoothstep(1.0, 1.0 + 0.14 * (0.6 + facet), pond);
-	color = mix(mud, color, smoothstep(0.3, 0.6, green));
-	color = mix(color, burnt, burn * 0.92);
-	ALBEDO = color * mix(1.0, 0.82 + 0.36 * facet, near) * mix(1.0, 0.72 + 0.56 * clod, close);
+	// Bare mud along a pond, and where a slope is too steep for turf.
+	float green = marks.r * smoothstep(1.0, 1.0 + 0.14 * (0.6 + facet), pond) - 0.5 * smoothstep(0.9, 0.8, top);
+	// Turf wears through at its low places first, so its edge is ragged.
+	float turf = smoothstep(0.38, 0.56, green + (clod - 0.5) * 0.5 + (blade - 0.5) * 0.25);
+	vec3 soil = mud * (0.62 + 0.5 * clod + 0.35 * blade);
+	// Pebbles.
+	soil = mix(soil, vec3(0.36, 0.33, 0.29), smoothstep(0.66, 0.74, blade) * 0.55);
+	color = mix(soil, color * (0.62 + 0.45 * blade + 0.4 * clod), turf);
+	color = mix(color, burnt * (0.5 + 0.9 * blade), burn * 0.92);
+	color = mix(color, vec3(dot(color, vec3(0.3, 0.6, 0.1))), 0.18);
+	ALBEDO = color * (0.86 + 0.28 * facet);
+	if (top > 0.5) {
+		vec2 bump = (texture(slopes, clod_at).xy - 0.5) * mix(1.5, 0.9, turf) + (texture(slopes, blade_at).xy - 0.5) * mix(0.9, 1.3, turf);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
+	}
 	// Where the way to the light passes the clouds.
 	vec2 over = at.xz + (lamp.xz - at.xz) * 43.0 / max(lamp.y, 60.0);
 	ALBEDO *= 1.0 - cloud_shade * smoothstep(0.1, 0.7, texture(air_new, over / TABLE + 0.5).r * 2.0);

@@ -1,7 +1,7 @@
 # A pine, ragged and a little crooked. Its skirts fill the block that stops walkers, shots and sight. Z-up meters.
-_low = cone(1.95, 0.55, 2.0, segs=7) | rot(3, -2, 0) | move(0, 0, 1.75)
-_mid = cone(1.6, 0.35, 1.8, segs=7) | rot(-4, 3, 25) | move(0.06, 0.05, 3.0)
-_high = cone(1.15, 0.14, 1.6, segs=6) | rot(3, 4, 50) | move(-0.05, 0.04, 4.15)
-_tip = cone(0.68, 0.0, 1.3, segs=5) | rot(-3, -5, 10) | move(0.04, -0.03, 5.15)
-tree = _low | add(_mid) | add(_high) | add(_tip) | scale(1.3, 1.3, 1.38)
-bark = cone(0.42, 0.26, 1.6, segs=6, at=(0, 0, 0.8)) | add(cone(0.13, 0.03, 1.1, segs=5) | rot(0, 74, 20) | move(0.5, 0.2, 0.62)) | add(cone(0.7, 0.3, 0.3, segs=6, at=(0, 0, 0.15))) | scale(1.4, 1.4, 1.38)
+# Each skirt is a ring of boughs that droop, with fans of needles along them.
+def _bough(l, w, h) = loft([(0, ellipse2d(w * 0.5, h, segs=8)), (l * 0.35, ellipse2d(w, h * 0.9, at=(0, -l * 0.03), segs=8)), (l * 0.7, ellipse2d(w * 0.72, h * 0.55, at=(0, -l * 0.13), segs=8)), (l, ellipse2d(w * 0.06, h * 0.1, at=(0, -l * 0.3), segs=8))]) | rot(90, 0, 90)
+def _skirt(n, l, w, z, tilt, off) = union([_bough(l * (0.88 + 0.16 * sin(i * 2.3 + off)), w, l * 0.1) | rot(0, tilt + 5 * sin(i * 1.7 + off), 360 / n * i + off * 30) | move(0, 0, z + 0.1 * sin(i * 3.1)) for i in range(n)])
+_core = cone(0.95, 0.08, 4.6, segs=14, at=(0, 0, 3.1))
+tree = _core | add(_skirt(11, 1.95, 0.5, 1.25, 8, 0)) | add(_skirt(11, 1.8, 0.47, 1.8, 6, 1)) | add(_skirt(10, 1.58, 0.43, 2.4, 4, 2)) | add(_skirt(9, 1.34, 0.38, 3.0, 2, 3)) | add(_skirt(8, 1.1, 0.33, 3.6, 0, 4)) | add(_skirt(7, 0.84, 0.28, 4.15, -6, 5)) | add(_skirt(6, 0.58, 0.22, 4.7, -14, 6)) | add(_skirt(5, 0.36, 0.15, 5.15, -28, 7)) | add(cone(0.1, 0, 0.7, segs=8, at=(0, 0, 5.45))) | rot(1.5, -1, 0) | scale(1.3, 1.3, 1.38) | smooth(45)
+bark = loft([(0, regpoly2d(9, 0.62)), (0.14, regpoly2d(9, 0.44)), (0.5, regpoly2d(9, 0.34)), (1.5, regpoly2d(9, 0.27))]) | add(union([cone(0.18, 0.03, 0.9, segs=7) | rot(0, 98, 72 * i + 10) | move(0.5 * cos(1.2566 * i + 0.17), 0.5 * sin(1.2566 * i + 0.17), 0.1) for i in range(5)])) | scale(1.3, 1.3, 1.38) | smooth(50)

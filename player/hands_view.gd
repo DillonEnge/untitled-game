@@ -61,8 +61,8 @@ func _ready() -> void:
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
-	ball.radial_segments = 7
-	ball.rings = 3
+	ball.radial_segments = 16
+	ball.rings = 8
 	_flash.mesh = ball
 	_flash.material_override = Fx._glow(Fx.hot(Color(1.0, 0.8, 0.4), 2.5))
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -91,7 +91,7 @@ func _paint(slot: int) -> void:
 		if mesh == _flash:
 			continue
 		var part := String(mesh.name)
-		var mat := BoardView.material()
+		var mat := BoardView.material(part)
 		mat.albedo_color = Color(0.1, 0.1, 0.12) if part == "gun" else team.darkened(0.35 if part == "cab" else 0.1) if not BoardView.PARTS.has(part) else BoardView.PARTS[part]
 		# It is drawn at another place than it stands, so the shadows there are not its own.
 		mat.disable_receive_shadows = true

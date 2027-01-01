@@ -163,7 +163,8 @@ func _shoot_closing(cam: Camera3D, slot: int, table: Transform3D, t: float) -> v
 	cam.global_transform = from.interpolate_with(heart, near)
 	cam.fov = lerpf(Rules.CAM_FOV if t < LOOK else 60.0 if slot == lost else 46.0, 9.0, near)
 	if slot == lost:
-		_dark.modulate.a = 0.85 * smoothstep(LANDS + 0.3, Rules.CLOSING - 0.8, t)
+		# All goes black for who dies, before the table is there.
+		_dark.modulate.a = smoothstep(FALL + 0.1, LANDS, t)
 
 
 static func _body(slot: int) -> BodyView:

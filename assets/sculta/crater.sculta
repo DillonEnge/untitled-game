@@ -1,4 +1,9 @@
 # A shell hole, one meter in radius, seen from above: burned ground in a ring of thrown earth. The view scales it.
 # The table is flat for units, so the ring stays low enough to hide only a boot. Z-up meters.
-char = cyl(0.76, 0.03, segs=9, at=(0, 0, 0))
-earth = revolve([(0, -0.02), (1.28, -0.02), (0.94, 0.058), (0.8, 0.052), (0.62, 0.005), (0, 0.005)], segs=9) | cut(cyl(0.7, 1, segs=9))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+char = cyl(0.76, 0.03, segs=24, at=(0, 0, 0))
+earth = revolve([(0, -0.02), (1.28, -0.02), (0.94, 0.058), (0.8, 0.052), (0.62, 0.005), (0, 0.005)], segs=24) | cut(cyl(0.7, 1, segs=24))
