@@ -486,6 +486,11 @@ func verb(target: Node3D) -> String:
 	return ""
 
 
+# Whether a click here means the launcher, and not the work that is near it as well.
+func serves(launcher: Node3D, work: Node3D, ground: Vector3) -> bool:
+	return work == null or Rules.apart(launcher.position, ground) <= Rules.apart(work.position, ground)
+
+
 # Whatever this sends is added to what the units have to do, if later is true.
 func chained(later: bool, what: Callable) -> void:
 	if later:
@@ -516,6 +521,9 @@ func _order(at: Vector2) -> void:
 	if what == "" or what == "Supply":
 		var hands := workers()
 		var work := site(at)
+		if what == "Supply" and serves(target, work, ground):
+			work = null
+			ground = target.position
 		if work is Machine:
 			operate()
 			return
