@@ -30,6 +30,9 @@ const BLIND := 17.0
 const FIGHT := 14.0
 # How far off it shoots at a launcher.
 const REACH := 26.0
+# Who is this near the leader goes along to the wall of the heart. The leader waits so many seconds there for them.
+const ALONG := 25.0
+const WAIT := 5.0
 # On guard it looks out for enemies this near its base, goes after those that got this near, and leaves the soldier once none
 # has shown for so many seconds.
 const WATCH := 75.0
@@ -46,6 +49,8 @@ var _squad: Array = []
 var _since := 0.0
 # Where this raid shoots from.
 var _stand := Vector3.ZERO
+# When its leader got to the wall of the heart, to plant charges.
+var _at_wall := 0.0
 
 
 func has(soldier: Soldier) -> bool:
@@ -161,7 +166,8 @@ func lead(me: Commander, knowledge: BotKnowledge) -> Array:
 	# The clock runs only while it is at the table.
 	_since = Match.time
 	_squad = _squad.filter(func(one: Variant) -> bool: return is_instance_valid(one) and (one as Soldier).hp > 0)
-	if body.rounds <= 0 or _outmatched(knowledge):
+	var carriers := _squad.filter(func(one: Soldier) -> bool: return one.charge and one.ride == null and (one == body or one.leader == body and body.flat(one.position) <= ALONG))
+	if body.rounds <= 0 and carriers.is_empty() or _outmatched(knowledge):
 		return [me.step_out, []]
 	# At the heart only those that can shoot back matter. Workers are not worth the rounds.
 	var foes := knowledge.near(body.position, FIGHT).filter(func(foe: Node3D) -> bool: return foe is Soldier and knowledge.sees(foe))
@@ -176,6 +182,17 @@ func lead(me: Commander, knowledge: BotKnowledge) -> Array:
 		return [Callable(me, "steer"), [at, at + Vector3(0.0, 1.0, 0.0), body.flat(at) <= REACH and knowledge.sees(launcher)]]
 	var target := heart(1 - me.slot)
 	var at := target.position + Vector3(0.0, AIM_Y, 0.0)
+	# Charges first. All get away from the fuses by themselves, and shoot from farther off after the blast.
+	if not carriers.is_empty() and target.glass_hp > 0:
+		var wall := target.position + Vector3((Rules.PLINTH.x + 1.5) * signf(_stand.x - target.position.x), 0.0, clampf(_stand.z - target.position.z, -12.0, 12.0))
+		var close := me.planters()
+		if body.flat(wall) > 2.0:
+			_at_wall = Match.time
+			return [Callable(me, "steer"), [wall, at, false]]
+		if close.size() < carriers.size() and Match.time - _at_wall < WAIT:
+			return [Callable(me, "steer"), [body.position, at, false]]
+		if not close.is_empty():
+			return [Callable(me, "plant"), []]
 	if body.flat(_stand) > 2.0 and body.flat(target.position) > _stand.distance_to(target.position):
 		return [Callable(me, "steer"), [_stand, at, false]]
 	# In cloud or fog it goes nearer, until the heart shows.

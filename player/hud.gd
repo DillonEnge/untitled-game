@@ -547,7 +547,7 @@ func _refresh_info(me: Commander, director: MatchDirector) -> void:
 	if units.size() == 1:
 		var unit: Node3D = units[0]
 		if unit is Soldier:
-			_describe("soldier", "Soldier", "%s, %d of %d rounds%s" % [_duty_word(unit), (unit as Soldier).rounds, Rules.ROUNDS, "" if (unit as Soldier).helmet else ", no helmet"], float(unit.hp) / Rules.SOLDIER_HP)
+			_describe("soldier", "Soldier", "%s, %d of %d rounds%s" % [_duty_word(unit), (unit as Soldier).rounds, Rules.ROUNDS, (", a charge" if (unit as Soldier).charge else "") + ("" if (unit as Soldier).helmet else ", no helmet")], float(unit.hp) / Rules.SOLDIER_HP)
 		elif unit is Worker:
 			_describe("worker", "Worker", _task_word(unit) + (", with metal" if (unit as Worker).carry_metal > 0 else ""), float(unit.hp) / 3.0)
 		elif unit is Mlrs:
@@ -874,6 +874,9 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 		out.append(_prompt("R", "Deliver", "store it"))
 	elif me.carry_metal > 0 and me.bridge_near() != null:
 		out.append(_prompt("R", "Deliver", "build the bridge"))
+	var charges := me.planters().size()
+	if charges > 0 and (Rules.bank(me.possessed.position) < 0.0) == (me.slot == 0):
+		out.append(_prompt("C", "Charge", "plant %s" % ("a charge" if charges == 1 else "%d charges" % charges)))
 	if me.ride_near() != null:
 		out.append(_prompt("E", "Ride", "get in"))
 	var look: Vector3 = _rig.sight()
@@ -890,7 +893,7 @@ func _prompt(key: String, button: String, what: String) -> String:
 
 func _refresh_body(me: Commander) -> void:
 	var body := me.possessed
-	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Rounds %d/%d" % [body.rounds, Rules.ROUNDS], "Helmet on" if body.helmet else "No helmet"]
+	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Rounds %d/%d" % [body.rounds, Rules.ROUNDS], "Helmet on" if body.helmet else "No helmet", "Charge" if body.charge else "No charge"]
 	if me.carry_metal > 0:
 		words.append("Metal %d" % me.carry_metal)
 	if me.carry_oil > 0:

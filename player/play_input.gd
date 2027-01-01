@@ -13,6 +13,7 @@ var fire := false
 var use := false
 var squad := false
 var deploy := false
+var plant := false
 
 
 func _init() -> void:

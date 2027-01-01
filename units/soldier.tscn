@@ -1,10 +1,12 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://units/soldier.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/soldier.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/sculta/gun.glb" id="5"]
 [ext_resource type="PackedScene" path="res://combat/bullet.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://assets/sculta/helmet.glb" id="7"]
+
+[ext_resource type="PackedScene" path="res://combat/charge.tscn" id="8"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_soldier"]
 radius = 0.22
@@ -14,6 +16,7 @@ height = 1.48
 script = ExtResource("1")
 collision_mask = 17
 bullet_scene = ExtResource("6")
+charge_scene = ExtResource("8")
 rewind = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

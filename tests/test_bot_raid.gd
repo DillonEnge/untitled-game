@@ -43,12 +43,17 @@ func _run() -> void:
 	_check(led.call(), "it walks, and others follow")
 
 	var glass := BotArmy.heart(me.slot)
-	# Whole glass takes more than one raid.
-	Simulated.send_command(director.debug_hurt_heart, [glass, Rules.GLASS_HP - 24])
+	# Whole glass takes more than one raid. This much takes the charges of three, and some rounds.
+	Simulated.send_command(director.debug_hurt_heart, [glass, Rules.GLASS_HP - 3 * Rules.CHARGE_HEAVY - 8])
+	var planted := [0]
+	var count := func() -> void: planted[0] = maxi(planted[0], Simulated.find_all(Charge).size())
+	process_frame.connect(count)
 	# A cloud that drifts by would cut the bot off. If the first raid falls, the next one has to walk there as well.
 	for i in 40:
 		Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 		await _until(func() -> bool: return glass.glass_hp <= 0, 5.0)
+	process_frame.disconnect(count)
+	_check(planted[0] >= 3, "the raid plants its charges together: %d" % planted[0])
 	_check(glass.glass_hp <= 0, "the raid breaks the glass")
 	await _until(func() -> bool: return bot.mode == Commander.Mode.TABLE, 60.0)
 	_check(bot.mode == Commander.Mode.TABLE, "it goes back to the table")

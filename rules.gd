@@ -107,7 +107,7 @@ const LATE := 60.0
 # How long a match lasts, in seconds, once both seats are taken. Then the side with more heart and glass left wins.
 const MATCH_SEC := 900.0
 # Glass around the heart takes hits first. The heart can be hurt only after this is gone.
-const GLASS_HP := 100
+const GLASS_HP := 200
 # After the glass breaks, the heart loses 1 hp on this beat.
 const HEART_BLEED := 1.0
 # Covers the whole base, the top of the heart included.
@@ -264,6 +264,12 @@ const ARMS_OIL := 8
 const METAL_KEEP := 3
 # One round for a gun takes 1. The dome, and a humvee that no launcher waits for, leave the last ARMS_KEEP for the guns.
 const ROCKET_ARMS := 4
+# A soldier carries one charge, and fills up with another where it fills its gun. At the base the last ARMS_KEEP stay for the guns.
+const CHARGE_ARMS := 8
+const CHARGE_HEAVY := 40
+const CHARGE_FUSE := 5.0
+# The squad near its leader plants its charges along with it.
+const CHARGE_CALL := 10.0
 # What a rocket in every tube takes. A launcher loads from its own rack, which holds twice that. It fills near its base, or beside a humvee.
 const SALVO_ARMS := 24
 const MLRS_ARMS := 48

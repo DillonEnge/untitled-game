@@ -11,7 +11,7 @@ const READ_RANGE := 40.0
 const NEAR := 16.0
 const HOVER := 14.0
 # The picture beside the pointer for what a right click would do.
-const VERBS := {"Attack": "attack", "Get in": "board", "Mine": "mine", "Build": "build", "Patch": "build", "Operate": "operate", "Haul": "haul", "Boil": "steam", "Supply": "arms"}
+const VERBS := {"Attack": "attack", "Blow up": "attack", "Get in": "board", "Mine": "mine", "Build": "build", "Patch": "build", "Operate": "operate", "Haul": "haul", "Boil": "steam", "Supply": "arms"}
 
 # How often a piece is looked at again, in seconds, and how fast its mark then comes or goes.
 const LOOK := 0.25
@@ -350,7 +350,7 @@ func _stop(order: Commander.Spoken) -> Vector3:
 		if is_instance_valid(thing):
 			return thing.position
 	match order.what:
-		"move", "walk", "drive":
+		"move", "walk", "drive", "plant":
 			return order.at
 		"board":
 			return order.humvee.position if is_instance_valid(order.humvee) else Vector3.INF
@@ -402,10 +402,10 @@ func _draw_pointer() -> void:
 	if text == "" and _orders.placing != "":
 		text = _orders.place_error(get_node("../../MacroRig").pointer())
 	if text == "":
-		text = _orders.verb(_orders.hovered)
+		text = _orders.verb(_orders.hovered if _orders.hovered != null else _orders.building_at(mouse, 1 - Ui.me().slot))
 		if text == "":
 			text = _orders.work_verb(_orders.site(mouse))
-		color = Ui.BAD if text == "Attack" else Ui.GOOD
+		color = Ui.BAD if text in ["Attack", "Blow up"] else Ui.GOOD
 	if text != "":
 		var at := mouse + Vector2(18.0, 26.0)
 		if VERBS.has(text):

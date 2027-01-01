@@ -322,14 +322,14 @@ func select_forge() -> void:
 	building = forge()
 
 
-# The own building under this spot on screen.
-func building_at(at: Vector2) -> Node3D:
+# The building of this side under this spot on screen.
+func building_at(at: Vector2, slot: int = Ui.me().slot) -> Node3D:
 	var cam := get_viewport().get_camera_3d()
 	var best: Node3D = null
 	var near := 1000.0
 	for kind: Script in [Machine, Dome, Heart]:
 		for one: Node3D in Simulated.find_all(kind):
-			if one.slot != Ui.me().slot:
+			if one.slot != slot:
 				continue
 			var half := Rules.HEART_HALF.y if one is Heart else 4.0
 			var middle := one.global_position + Vector3(0.0, half, 0.0)
@@ -477,6 +477,8 @@ func verb(target: Node3D) -> String:
 	var walkers := selected.any(func(unit: Node3D) -> bool: return unit is Soldier)
 	if walkers and ((target is Soldier and (target as Soldier).team_slot != me.slot) or (target is Worker and (target as Worker).team_slot != me.slot)):
 		return "Attack"
+	if (target is Heart or target is Machine or target is Humvee) and target.slot != me.slot and not _charged().is_empty():
+		return "Blow up"
 	if target is Humvee and (target as Humvee).slot == me.slot and (target as Humvee).boardable() and (walkers or not target is Mlrs and not workers().is_empty()):
 		return "Get in"
 	if target is Mlrs and (target as Mlrs).slot == me.slot and selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
@@ -507,6 +509,8 @@ func _order(at: Vector2) -> void:
 		_refuse("Select units first")
 		return
 	var target := pick(at)
+	if target == null:
+		target = building_at(at, 1 - Ui.me().slot)
 	var what := verb(target)
 	var ground: Vector3 = _rig.ground(at)
 	if what == "" or what == "Supply":
@@ -533,12 +537,30 @@ func _order(at: Vector2) -> void:
 		return
 	var me := Ui.me()
 	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
-	_flash(target.position, Ui.BAD if what == "Attack" else Ui.GOOD)
+	_flash(target.position, Ui.BAD if what in ["Attack", "Blow up"] else Ui.GOOD)
+	if what == "Blow up":
+		_blow_up(target)
+		return
 	if what == "Attack":
 		for soldier: Soldier in soldiers:
 			Simulated.send_command(me.send_attack if target is Soldier else me.send_attack_worker, [soldier, target])
 		return
 	_board(target)
+
+
+func _charged() -> Array:
+	return selected.filter(func(unit: Node3D) -> bool: return unit is Soldier and (unit as Soldier).charge)
+
+
+# Each soldier with a charge plants it at the near side of this. The rest stay where they are.
+func _blow_up(target: Node3D) -> void:
+	var rules: Rules = Simulated.find_all(Rules)[0]
+	var middle := rules.machine_middle(target as Machine) if target is Machine else target.position
+	var half := Rules.PLINTH if target is Heart else rules.machine_half(target as Machine) if target is Machine else Vector3(1.0, 0.0, 1.5)
+	half += Vector3(1.5, 0.0, 1.5)
+	for soldier: Soldier in _charged():
+		var at := Vector3(clampf(soldier.position.x, middle.x - half.x, middle.x + half.x), 0.0, clampf(soldier.position.z, middle.z - half.z, middle.z + half.z))
+		Simulated.send_command(Ui.me().send_plant, [soldier, at, middle])
 
 
 # Fills the seats of this one with the nearest, a soldier for the wheel first. Those left over go to the next humvees around it.
