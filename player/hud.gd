@@ -31,7 +31,7 @@ const CARDS := {
 	"deploy": ["D", "deploy", "Deploy", ["mlrs"]],
 	"one": ["Z", "fire", "Fire 1", ["mlrs"]],
 	"all": ["X", "fire_all", "Fire all", ["mlrs"]],
-	"fuse": ["W", "burst", "Airburst", ["mlrs"]],
+	"burst": ["W", "burst", "Airburst", ["mlrs"]],
 	"worker": ["Z", "worker", "Worker", ["forge"]],
 	"soldier": ["X", "soldier", "Soldier", ["forge"]],
 	"humvee": ["C", "humvee", "Humvee", ["forge"]],
@@ -54,9 +54,9 @@ const TIPS := {
 	"hold": "Stop here. Soldiers shoot what comes near, workers drop their task.",
 	"operate": "Stand at the terminal of the forge. It makes nothing without an operator.",
 	"out": "Everybody gets out.",
-	"aim": "Pick the ground it fires at.",
+	"aim": "Pick the ground it fires at. It deploys by itself.",
 	"deploy": "Raise the pod to fire, or lower it to drive.",
-	"fuse": "Rockets go off up in the clouds: the rain falls out and the sky opens for a while. They hurt nobody.",
+	"burst": "Click under a cloud: one rocket goes off up there, the rain falls out and the sky opens for a while. It hurts nobody. Each click is one rocket, for 4 arms.",
 	"one": "One rocket at the spot it is aimed at.",
 	"all": "Every rocket it has loaded.",
 	"worker": "Mines, builds and operates the forge. Shift queues 5.",
@@ -272,7 +272,7 @@ func _run(name: String, shift: bool) -> void:
 			_orders.idle_worker()
 		"forge":
 			_orders.select_forge()
-		"rally", "ping", "aim":
+		"rally", "ping", "aim", "burst":
 			_orders.start(name)
 		"squad":
 			_orders.squad()
@@ -286,8 +286,6 @@ func _run(name: String, shift: bool) -> void:
 			_orders.chained(shift, _orders.get_out)
 		"deploy":
 			_orders.chained(shift, _orders.deploy)
-		"fuse":
-			_orders.chained(shift, _orders.fuse)
 		"one":
 			_orders.chained(shift, _orders.fire.bind(false))
 		"all":
@@ -713,6 +711,7 @@ func _refresh_cards(me: Commander, director: MatchDirector) -> void:
 		states["trench"] = "%d/%d" % [digging, dug]
 	if mlrs_up != null:
 		states["deploy"] = _deploy_word(mlrs_up)
+		states["all"] = "Fire %d" % mlrs_up.left if mlrs_up.left > 1 else "Fire all"
 	if _orders.one_squad():
 		states["squad"] = "Split"
 	var names: Array = pages.map(func(page: String) -> String: return PAGES[page])
@@ -729,7 +728,7 @@ func _refresh_cards(me: Commander, director: MatchDirector) -> void:
 		_write(card.get_node("Cost"), str(cost) if cost > 0 else "", Ui.INK if metal >= cost else Ui.BAD)
 		card.disabled = UNIT_OF.has(name) and full or name == "squad" and _orders.selected.size() < 2 or name == "idle" and not (_stock["idle"] as Button).visible
 		card.toggle_mode = true
-		card.set_pressed_no_signal(name == "add" and _orders.adding or name == "fuse" and mlrs_up != null and mlrs_up.high or _orders.placing != "" and (_orders.placing == PLAN_OF.get(name, name) or name == "mlrs" and _orders.placing == "aim"))
+		card.set_pressed_no_signal(name == "add" and _orders.adding or _orders.placing != "" and (_orders.placing == PLAN_OF.get(name, name) or name == "mlrs" and _orders.placing == "aim"))
 	(_cards["squad"] as Button).icon = Ui.icon("split" if states.has("squad") else "squad")
 
 
@@ -824,6 +823,8 @@ func _table_help() -> String:
 			return "%s your side to place it.%s" % [pick, cancel]
 		"aim":
 			return "%s any ground inside the ring to aim the MLRS.%s" % [pick, cancel]
+		"burst":
+			return "%s under the cloud you want open, inside the ring. Each click sends one rocket.%s" % [pick, cancel]
 		"rally":
 			return "%s where new soldiers should go.%s" % [pick, cancel]
 		"ping":
@@ -836,6 +837,8 @@ func _table_help() -> String:
 		return "%s metal to mine it, a plan to build it, a pond to boil it into cloud, or the forge to run it.%s" % (["Tap", ""] if _touching() else ["Right-click", " Shift adds it after the last."])
 	if _orders.selected.is_empty() and (_stock["idle"] as Button).visible:
 		return "Your worker is idle. %s it, then %s metal or a plan." % ([pick, "tap"] if _touching() else [pick, "right-click"])
+	if _orders.selected.any(func(unit: Node3D) -> bool: return unit is Mlrs):
+		return "Airburst, then %s under a cloud: one rocket opens it. Aim, then Fire 1 or Fire all, hits the ground." % pick.to_lower()
 	if _touching():
 		return "Tap a soldier to select it" if _orders.selected.is_empty() else "Tap ground to move, an enemy to attack, or a humvee to get in"
 	if _orders.selected.is_empty():

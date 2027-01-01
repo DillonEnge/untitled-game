@@ -100,14 +100,14 @@ func _process(delta: float) -> void:
 	_neck.set_bone_pose(1, global_transform.affine_inverse() * body.global_transform * body.chest * Transform3D(Basis.IDENTITY, COLLAR))
 	# Last, as the eyes look from where the head has come to be.
 	_eyes(body, goal, delta)
-	# At the table your camera is inside your own head. It appears once the camera has flown clear of it.
+	# At the table your camera is inside your own head. It appears once the camera has flown clear of it, but never as you watch your heart stop.
 	# Under the table your own legs would stand between the water and what it mirrors.
 	var layer := MirrorView.HIDDEN_HALL if _is_mine(head) else SkyView.HALL_LAYER
 	if _layer != layer:
 		_layer = layer
 		for mesh: MeshInstance3D in head.get_node("Body/Model").find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = layer
-	visible = not _is_mine(head) or get_viewport().get_camera_3d().global_position.distance_to(global_position) > CLEAR
+	visible = not _is_mine(head) or Ceremony.closing() < 0.0 and get_viewport().get_camera_3d().global_position.distance_to(global_position) > CLEAR
 
 
 # The eyes are at the goal before the head is, dart about it, and blink. Away, they roll back under half shut lids, and the dead do not blink.

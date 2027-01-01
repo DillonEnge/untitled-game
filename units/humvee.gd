@@ -5,6 +5,15 @@ extends SimulatedCharacterBody3D
 # While a player possesses the driver, that player owns the humvee and steers it.
 enum Duty { HOLD, MOVE }
 
+# How many steps of AHEAD seconds it looks ahead for others, and how far off it looks for them.
+const LOOKS := 10
+const AHEAD := 0.25
+const LOOK_FAR := 60.0
+# How far from the middle of a bridge it waits for one that comes over it.
+const WAITS_FROM := 13.0
+# The ways it can turn to get past them, in radians. To the right first, so that two who meet do not dodge to the same side.
+const DODGES: Array[float] = [0.0, -0.3, 0.3, -0.6, 0.6, -0.9, 0.9, -1.3, 1.3]
+
 var slot := 0
 # The far foot of the pipe ramp it is on its way over, see Rules.crossing().
 var over := Vector3.ZERO
@@ -468,19 +477,124 @@ func drive_to(at: Vector3, delta: float) -> void:
 		if over != Vector3.ZERO:
 			dest = over
 		rest = rules.rested(rest, position, at, delta)
-		if rules.stuck(rest):
+		var lost := rules.stuck(rest)
+		if lost:
 			dest = rules.way(position, rules.aside(rest, at), 1.5)
 		rate = pull(rules.pace(rate, position))
-	var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
-	if to.length() > 0.4:
-		var dir := to.normalized()
-		velocity.x = dir.x * rate
-		velocity.z = dir.z * rate
-		quaternion = Quaternion(Vector3.UP, atan2(-dir.x, -dir.z))
-	else:
-		velocity.x = 0.0
-		velocity.z = 0.0
+		var to := Vector3(dest.x - position.x, 0.0, dest.z - position.z)
+		var go := to.normalized() * rate if to.length() > 0.4 else Vector3.ZERO
+		# A ramp leaves no room to turn, and who is stuck gets out first.
+		if go != Vector3.ZERO and over == Vector3.ZERO and not lost:
+			go = Vector3.ZERO if gives_way(at, rules) else past(go, at, rules)
+		velocity.x = go.x
+		velocity.z = go.z
+		if go != Vector3.ZERO:
+			quaternion = Quaternion(Vector3.UP, atan2(-go.x, -go.z))
 	step_body(delta)
+
+
+# Where it will be in so many seconds: along its way while it drives, and no further than where it goes.
+func later(seconds: float) -> Vector3:
+	var left := velocity.length() * seconds
+	if left < 0.05:
+		return position
+	if owner_id != 0 or duty != Duty.MOVE:
+		return position + velocity * seconds
+	var at := position
+	for i in range(path.size() + 2):
+		var stop := path[i] if i < path.size() else path_end if i == path.size() else goal
+		var leg := Vector2(stop.x - at.x, stop.z - at.z).length()
+		if leg >= left:
+			return at + Vector3(stop.x - at.x, 0.0, stop.z - at.z) * (left / leg)
+		left -= leg
+		at = stop
+	return at
+
+
+# The speed that gets it past whoever is in its way, now or by the time it gets there: the least turn or the least braking that does.
+func past(go: Vector3, at: Vector3, rules: Rules) -> Vector3:
+	# Where each of them will be at every look, one after the other, and how near it may come to them.
+	var spots: Array[Vector3] = []
+	var rooms: Array[float] = []
+	var on_deck := absf(rules.bank(position)) < Rules.BRIDGE_HX
+	for other: Humvee in Simulated.find_all(Humvee):
+		# Who is on a bridge goes on, and the others wait for it. Parked ones are cover, see Rules.detour().
+		if other == self or other.hp <= 0 or other.velocity.length() < 0.1 or flat(other.position) > LOOK_FAR or on_deck and absf(rules.bank(other.position)) >= Rules.BRIDGE_HX:
+			continue
+		for i in range(LOOKS):
+			spots.append(other.later(float(i + 1) * AHEAD))
+		rooms.append(room(3.4, other.position, at))
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.hp > 0 and soldier.ride == null and soldier.board_for != self and flat(soldier.position) <= LOOK_FAR:
+			for i in range(LOOKS):
+				spots.append(soldier.position + soldier.velocity * (float(i + 1) * AHEAD))
+			rooms.append(room(1.1 if on_deck else 2.0, soldier.position, at))
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.hp > 0 and worker.ride == null and worker.board_for != self and flat(worker.position) <= LOOK_FAR:
+			for i in range(LOOKS):
+				spots.append(worker.position + worker.velocity * (float(i + 1) * AHEAD))
+			rooms.append(room(1.1 if on_deck else 2.0, worker.position, at))
+	var least := trouble(go, at, spots, rooms)
+	if least <= 0.0:
+		return go
+	var best := go
+	for brake in range(3):
+		for turn in DODGES:
+			# Standing still has no heading.
+			if brake == 2 and turn != 0.0:
+				continue
+			var way := Quaternion(Vector3.UP, turn) * go * (1.0 - 0.5 * float(brake))
+			var cost := absf(turn) + 0.7 * float(brake)
+			if cost >= least:
+				continue
+			cost += trouble(way, at, spots, rooms)
+			if cost < least and (turn == 0.0 or on_deck and absf(turn) < 0.7 or open_way(way, rules)):
+				least = cost
+				best = way
+	return best
+
+
+# A bridge is too narrow for two. Of those who come from both banks the nearest goes first, and the others wait clear of its end.
+func gives_way(at: Vector3, rules: Rules) -> bool:
+	var ahead := 1.0 if rules.bank(at) >= 0.0 else -1.0
+	if rules.bank(position) * ahead >= 0.0:
+		return false
+	for bridge: Bridge in Simulated.find_all(Bridge):
+		var mine := flat(bridge.position)
+		if not bridge.built() or mine < WAITS_FROM or mine > WAITS_FROM + 4.0:
+			continue
+		for other: Humvee in Simulated.find_all(Humvee):
+			var heads := other.velocity.x if other.owner_id != 0 else rules.bank(other.goal) - rules.bank(other.position)
+			var theirs := other.flat(bridge.position)
+			if other != self and other.hp > 0 and other.velocity.length() > 0.1 and heads * ahead < 0.0 and theirs < mine and rules.bank(other.position) * ahead > -Rules.BRIDGE_HX - 1.5:
+				return true
+	return false
+
+
+# How near it may come to somebody. Less when they are that near already, or stand where it goes.
+func room(most: float, who: Vector3, at: Vector3) -> float:
+	return minf(most, minf(flat(who), Vector2(who.x - at.x, who.z - at.z).length()) - 0.1)
+
+
+# 0 when it meets nobody this way, and more the sooner it does.
+func trouble(way: Vector3, at: Vector3, spots: Array[Vector3], rooms: Array[float]) -> float:
+	var worst := 0.0
+	var stop := flat(at)
+	for i in range(LOOKS):
+		var after := float(i + 1) * AHEAD
+		# It does not drive on past where it goes.
+		var mine := position + way * minf(after, stop / maxf(way.length(), 0.1))
+		for j in range(rooms.size()):
+			var spot := spots[j * LOOKS + i]
+			if Vector2(spot.x - mine.x, spot.z - mine.z).length() < rooms[j]:
+				worst = maxf(worst, 6.0 - after)
+	return worst
+
+
+# Whether there is nothing but open ground that way for a moment.
+func open_way(way: Vector3, rules: Rules) -> bool:
+	var to := position + way.normalized() * 6.0
+	return rules.way(position, to, 1.5).distance_to(to) < 0.1 and absf(rules.bank(to)) > Rules.RIVER_HX + 1.5 and rules.on_table(to).distance_to(to) < 0.1 and rules.drive_route(position, to).is_empty()
 
 
 func step_body(delta: float) -> void:

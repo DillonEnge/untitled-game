@@ -66,7 +66,8 @@
       <section>
         <h3>Seats</h3>
         <div>
-        <p>Whoever has a humvee as <span class="path">ride</span> sits in it, four at most, and <span class="path">driver</span> is the soldier at the wheel. <span class="path">Orders._board()</span> shares a group out over the humvees near the one it was sent to.</p>
+        <p>Soldiers and workers share how they walk in <span class="path">units/walker.gd</span>.</p>
+        <p>Whoever has a humvee as <span class="path">ride</span> sits in it, four at most, and <span class="path">driver</span> is the soldier at the wheel. <span class="path">Orders._board()</span> shares a group out over the humvees near the one it was sent to. While it drives by itself, <span class="path">past()</span> looks 2.5 s ahead. <span class="path">later()</span> says where another vehicle on orders will be along its route, and people go on as they walk now. It takes the least turn or braking that meets nobody. <span class="path">gives_way()</span> keeps one of two at the end of a bridge.</p>
         </div>
       </section>
     </div>

@@ -409,12 +409,8 @@ func _clear_sky(me: Commander, director: MatchDirector) -> Array:
 	var at := _overcast(me, plan)
 	if at == Vector3.INF or plan.due > 0 or Match.time - _burst_at < BURST_GAP:
 		return []
-	if not plan.high:
-		return [me.send_fuse, [plan, true]]
-	if not plan.aimed or Vector2(plan.aim.x - at.x, plan.aim.z - at.z).length() > 6.0:
-		return [me.order_aim, [at]]
 	_burst_at = Match.time
-	return [me.send_fire, [plan, false]]
+	return [me.order_burst, [at]]
 
 
 # Where its launcher has to open the sky, or INF.
@@ -495,9 +491,7 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 		# The clouds first, then the heart again.
 		if _overcast(me, plan) != Vector3.INF:
 			return []
-		if plan.driver != null and plan.high:
-			return [me.send_fuse, [plan, false]]
-		if plan.driver != null and plan.rooted() and plan.due == 0 and plan.aim.distance_to(target.position) > 5.0:
+		if plan.driver != null and plan.rooted() and plan.due == 0 and (plan.high or plan.aim.distance_to(target.position) > 5.0):
 			return [me.order_aim, [target.position]]
 		# All at once is more than the dome can take. The last few go too when no more are coming.
 		if plan.can_fire() and plan.due == 0 and (plan.left >= Rules.SALVO or plan.left > 0 and plan.arms < Rules.ROCKET_ARMS):

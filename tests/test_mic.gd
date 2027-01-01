@@ -18,7 +18,7 @@ func _run() -> void:
 			clear = clear and root.get_camera_3d().unproject_position(part.global_transform * point).y > root.size.y * 0.75
 	var body := head.get_node("Body") as BodyView
 	var key := mic.find_child("key", true, false) as MeshInstance3D
-	var gap := func() -> float: return body.fingertip().y - BodyView.FINGER_R + _edge(key, 1.0, key)
+	var gap := func() -> float: return body.tips("R")[1].y - BodyView.FINGER_R + _edge(key, 1.0, key)
 	var up: float = gap.call()
 	_check(up > 1.0, "a finger waits over its key")
 	var least := [up]

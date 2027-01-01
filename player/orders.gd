@@ -28,7 +28,9 @@ var building: Node3D
 var adding := false
 # How far around the humvee a group was sent to it looks for others with free seats.
 const OVERFLOW := 40.0
-# "" while selecting. Else a plan kind (B P M T), or "aim", "rally" or "ping": the next click on the table places it.
+const NO_ROCKETS := "No rockets. Send a humvee with arms to the MLRS"
+
+# "" while selecting. Else a plan kind (B P M T), or "aim", "burst", "rally" or "ping": the next click on the table places it.
 var placing := "":
 	set(what):
 		placing = what
@@ -620,15 +622,6 @@ func _boil(hands: Array, pond: Vector3) -> void:
 	_flash(pond, Ui.GOOD)
 
 
-# Has the rockets of the launcher go off in the clouds, or on the ground again.
-func fuse() -> void:
-	var mlrs := _director().built_mlrs(Ui.me().slot)
-	if mlrs != null and mlrs.driver != null:
-		Simulated.send_command(Ui.me().send_fuse, [mlrs, not mlrs.high])
-	else:
-		_refuse("The MLRS has no crew")
-
-
 func work_verb(work: Node3D) -> String:
 	if work == null and not workers().is_empty() and _pond(_rig.pointer()) != Vector3.INF:
 		return "Boil"
@@ -740,10 +733,13 @@ func deploy() -> void:
 # The launcher of this side, picked or not: there is only one.
 func fire(all: bool) -> void:
 	var mlrs := _director().built_mlrs(Ui.me().slot)
-	if mlrs == null or not mlrs.aimed:
+	# An order to aim that is still on its way counts.
+	if mlrs == null or not mlrs.aimed and not Ui.me().spoken.any(func(order: Commander.Spoken) -> bool: return order.what == "aim"):
 		_refuse("Aim an MLRS first")
 	elif mlrs.driver == null:
 		_refuse("The MLRS has no crew")
+	elif _empty(mlrs):
+		_refuse(NO_ROCKETS)
 	else:
 		Simulated.send_command(Ui.me().send_fire, [mlrs, all])
 
@@ -794,6 +790,8 @@ func place(at: Vector2) -> void:
 	match placing:
 		"aim":
 			Simulated.send_command(me.order_aim, [spot])
+		"burst":
+			Simulated.send_command(me.order_burst, [spot])
 		"rally":
 			Simulated.send_command(me.order_rally, [spot])
 		"ping":
@@ -867,14 +865,20 @@ func place_error(at: Vector3) -> String:
 	var slot := Ui.me().slot
 	if absf(at.x) > Rules.TABLE_HX or absf(at.z) > Rules.TABLE_HZ:
 		return "Off the table"
-	if placing == "aim":
+	if placing == "aim" or placing == "burst":
 		var mlrs := _director().built_mlrs(slot)
+		if placing == "burst" and mlrs != null and _empty(mlrs):
+			return NO_ROCKETS
 		return "" if mlrs != null and mlrs.in_range(at) else "Out of range. Drive the MLRS closer"
 	if placing == "rally" or placing == "ping":
 		return ""
 	if placing == "T":
 		return trench_why
 	return _director().plan_error(slot, placing, at)
+
+
+func _empty(mlrs: Mlrs) -> bool:
+	return mlrs.left <= 0 and mlrs.arms < Rules.ROCKET_ARMS
 
 
 func ping(at: Vector3) -> void:
@@ -932,7 +936,7 @@ func _show_range() -> void:
 	if me == null or not at_table():
 		return
 	for mlrs: Mlrs in Simulated.find_all(Mlrs):
-		if mlrs.slot == me.slot and mlrs.built() and (placing == "aim" or selected.has(mlrs)):
+		if mlrs.slot == me.slot and mlrs.built() and (placing == "aim" or placing == "burst" or selected.has(mlrs)):
 			_reach.visible = true
 			_reach.position = mlrs.global_position * GROUND + Vector3(0.0, 0.1, 0.0)
 
@@ -1001,6 +1005,8 @@ func _lay_ghost(ghost: MeshInstance3D, pieces: Array[Transform3D], colors: Array
 func _make_ghost(kind: String) -> MeshInstance3D:
 	if kind == "aim":
 		return Fx.make_ring(Rules.MLRS_SCATTER, 0.6, Ui.GOOD)
+	if kind == "burst":
+		return Fx.make_ring(Air.BURST, 0.6, Ui.GOOD)
 	if kind == "rally":
 		return Fx.make_ring(3.0, 0.6, Ui.GOOD)
 	var ghost := MeshInstance3D.new()

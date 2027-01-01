@@ -242,6 +242,18 @@ func _enemy_heart() -> Heart:
 	return null
 
 
+# A new match against the bot.
+func _play_bot() -> Commander:
+	(current_scene.get_node("Menu").get("_bot") as Button).pressed.emit()
+	var deadline := Time.get_ticks_msec() + 15000
+	await create_timer(0.5).timeout
+	while Time.get_ticks_msec() < deadline and (Match.tick < 20 or Match.tick > 3000 or Ui.me() == null or Bot.side() == null):
+		await process_frame
+	me = Ui.me()
+	director = Simulated.find_all(MatchDirector)[0]
+	return Bot.side()
+
+
 # Waits for something a bot does from the table. While it is in a soldier it orders nobody, so that time does not count.
 func _until_bot(done: Callable, seconds: float) -> void:
 	var table := 0.0
