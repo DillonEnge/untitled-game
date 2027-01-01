@@ -101,10 +101,13 @@ func _process(delta: float) -> void:
 	var rules: Rules = null if found.is_empty() else found[0]
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		_paint(humvee, team(humvee.slot).darkened(0.1))
-		# It leans with the hill it stands on.
-		var lean := humvee.global_basis.orthonormalized().inverse() * WarView.tip(humvee.global_position, humvee.global_basis, Vector2(0.6, 1.2), rules)
-		(humvee.get_node("Model") as Node3D).basis = lean
-		humvee.set_meta("lean", lean)
+		# It leans with the hill it stands on. Feeling the ground costs time, so one that stands does it only now and then, for a bridge
+		# or a ramp built under it.
+		if humvee.get_meta("leant_at", Transform3D()) != humvee.global_transform or (Engine.get_process_frames() + humvee.get_index()) % 30 == 0:
+			humvee.set_meta("leant_at", humvee.global_transform)
+			var lean := humvee.global_basis.orthonormalized().inverse() * WarView.tip(humvee.global_position, humvee.global_basis, Vector2(0.6, 1.2), rules)
+			(humvee.get_node("Model") as Node3D).basis = lean
+			humvee.set_meta("lean", lean)
 		_roll(humvee)
 		if not humvee is Mlrs or (humvee as Mlrs).built():
 			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
@@ -160,7 +163,9 @@ func _process(delta: float) -> void:
 			var middle := heart.global_position + Vector3(0.0, Rules.HEART_HALF.y, 0.0)
 			var nearest := eye.clamp(middle - Rules.HEART_HALF, middle + Rules.HEART_HALF)
 			Fx.live.play("beat" if heart.glass_hp > 0 else "bare", nearest, 3.5, true, Fx.REACH * (4.0 if own else 1.0))
-		for mesh: MeshInstance3D in _meshes(heart.get_node("Model")):
+		if not heart.has_meta("meshes"):
+			heart.set_meta("meshes", _meshes(heart.get_node("Model")))
+		for mesh: MeshInstance3D in heart.get_meta("meshes"):
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("beat", beat(heart))
 			(mesh.material_override as ShaderMaterial).set_shader_parameter("squeeze", squeeze(heart))
 		# Its front is toward the enemy, and the aorta where the cable takes it over.

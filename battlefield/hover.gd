@@ -56,8 +56,10 @@ static func step(unit: Node3D, close: bool, delta: float) -> void:
 	var model := unit.get_node("Model")
 	_swing(model, jet, flame)
 	# From inside, the head would fill the view.
-	for part: String in HEAD:
-		(model.find_child(part, true, false) as Node3D).visible = not close
+	if not model.has_meta("head"):
+		model.set_meta("head", HEAD.map(func(part: String) -> Node: return model.find_child(part, true, false)))
+	for part: Node3D in model.get_meta("head"):
+		part.visible = not close
 	var glow := unit.get_node_or_null("Glow") as Node3D
 	if glow != null and glow.visible:
 		_swing(glow, jet, flame)

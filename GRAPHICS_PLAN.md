@@ -53,18 +53,32 @@ Picking a preset sets the options under it. Changing one of those turns the pres
 
 ## Cost
 
-Whole frame in Chromium on an Intel Arc A770, with a crowd of soldiers:
+Whole frame in Chromium on an Intel Arc A770, with 26 soldiers, 4 workers, 8 vehicles, trenches, bridges and pipes. Measured on 2027-01-01, before and after the work on frame times, in the same session. Each number is the mean, with the slowest 5% of frames in brackets, in milliseconds.
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| 1080p, table | 10.8 ms | 10.9 ms | 13.1 ms | 13.1 ms |
-| 1080p, on foot | 10.2 ms | 11.0 ms | 12.5 ms | 12.9 ms |
-| 4K, table | 16.3 ms | 22.4 ms | 24.7 ms | 26.6 ms |
-| 4K, on foot | 15.9 ms | 24.2 ms | 24.2 ms | 24.8 ms |
+| 1080p, table, before | 18.1 (24.6) | 16.8 (21.6) | 17.9 (21.0) | 20.3 (24.8) |
+| 1080p, table, now | 16.8 (23.4) | 14.6 (17.7) | 16.4 (19.8) | 15.6 (18.3) |
+| 1080p, solid cloud, before | 15.0 (20.0) | 14.9 (19.7) | 17.6 (22.5) | 19.3 (26.0) |
+| 1080p, solid cloud, now | 13.0 (14.5) | 13.5 (14.7) | 17.1 (17.9) | 16.2 (16.8) |
+| 1080p, on foot, before | 16.2 (21.3) | 15.2 (19.8) | 20.1 (25.2) | 19.4 (24.9) |
+| 1080p, on foot, now | 16.0 (16.9) | 13.5 (15.3) | 16.7 (19.2) | 15.5 (16.9) |
+| 4K, table, before | 23.0 (29.8) | 26.0 (35.7) | 29.5 (37.9) | 30.8 (40.9) |
+| 4K, table, now | 21.0 (23.8) | 24.3 (25.6) | 24.4 (26.5) | 25.6 (28.4) |
+| 4K, solid cloud, before | 23.2 (32.4) | 25.0 (34.9) | 41.1 (60.6) | 42.3 (58.7) |
+| 4K, solid cloud, now | 22.0 (22.9) | 22.9 (24.3) | 29.6 (31.6) | 31.0 (33.4) |
+| 4K, on foot, before | 27.3 (36.6) | 24.5 (30.8) | 39.4 (62.4) | 44.9 (67.0) |
+| 4K, on foot, now | 22.4 (24.6) | 22.5 (23.8) | 31.4 (33.4) | 34.0 (36.4) |
 
-Each option alone, at 4K: 3D resolution 70% saves 5.5 to 5.9 ms, and medium clouds save 3.1 to 3.3 ms. MSAA 2x costs 1.5 to 1.6 ms, bloom 1.0 to 1.5, reflections 1.0 to 1.8, corner shade 0.2 to 1.9, and the ACES curve about 1. At 1080p each is about 1 ms or less, near the noise.
+Two runs each, except Ultra at 1080p now, which is one. Runs differ by about 1 ms. An older table in the history of this page is from before the mid-poly look, with a smaller crowd.
 
-At 1080p the processor does much of the work, and no graphics option fixes that. Weak laptops and phones are not measured.
+**Where the time goes at 1080p.** The processor does nearly all of it, so Low is hardly faster than High. About half is scripts and the match itself. About 3 ms is the browser handing over the picture, which the Windows build does not have. Taking away 700 draw calls of soldiers saved nothing that could be measured, so merging their parts is not worth the work.
+
+**Where it goes at 4K.** Clouds take about 22 of 40 ms under a solid sky on Ultra. Bloom, MSAA, reflections, corner shade, soft shadows and grass are each lost in the noise there. The 3D resolution and the cloud detail are the two options that help a slow graphics card.
+
+**What was done.** The picture of the clouds is no longer read back from the graphics card, which stalled it five times a second. Lines of sight skip what is nowhere near them. Parked vehicles do not feel the ground again every frame. The small map and the panels are written 20 times a second, and at once for what the player does. Fingers move only when they bend. Above 1080 lines the clouds take fewer steps, down to 60%, which leaves a faint grain that only shows when a 4K picture is magnified.
+
+**Not measured.** The Windows build, weaker graphics cards, laptops and phones.
 
 ## Fairness
 

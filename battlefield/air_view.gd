@@ -13,7 +13,10 @@ const SPLASHES := 900
 const SPLASH_NEAR := 22.0
 
 # How many steps each pixel takes through the air, for each detail in the menu.
+# They are uneven, and the eye evens them out over neighboring pixels. So a picture higher than this needs fewer, down to FEWEST of them.
 const STEPS: Array[int] = [56, 32, 18]
+const SHARP := 1080.0
+const FEWEST := 0.6
 # And how much of the rain is drawn.
 const SHARE: Array[float] = [1.0, 0.6, 0.3]
 
@@ -22,6 +25,8 @@ static var cover: ImageTexture
 
 var _old: ImageTexture
 var _new: ImageTexture
+# What is in _new. Reading it back from the graphics card would stall it.
+var _last: Image
 var _mat: ShaderMaterial
 # The same air, only where it is seen through the case of a heart. It is drawn before the glass.
 var _far: ShaderMaterial
@@ -63,8 +68,9 @@ func _process(delta: float) -> void:
 		if air.warm != _seen:
 			_seen = air.warm.duplicate()
 			var image := _paint(air)
-			_old.update(_new.get_image())
+			_old.update(_last)
 			_new.update(image)
+			_last = image
 			_busy.update(_mark(air))
 			# A step can come a little before or after its time. What is left over is carried on, or the clouds would jump there.
 			_blend = clampf(_blend - 1.0, -0.1, 0.1)
@@ -83,7 +89,8 @@ func _process(delta: float) -> void:
 		_blend = minf(1.2, _blend + delta / Air.STEP)
 		_tell("blend", _blend)
 		_tell("thin", smoothstep(0.0, 0.8, Ceremony.closing()))
-		_tell("steps", STEPS[int(Prefs.now("clouds"))])
+		var high := get_tree().root.size.y * get_tree().root.scaling_3d_scale
+		_tell("steps", int(STEPS[int(Prefs.now("clouds"))] * clampf(SHARP / high, FEWEST, 1.0)))
 		_tell("lamp", air.shine())
 		var day := smoothstep(0.0, SkyView.FULL, air.lamp().y)
 		_tell("day", day)
@@ -110,6 +117,7 @@ func _process(delta: float) -> void:
 
 func _setup() -> void:
 	var blank := Image.create(Air.COLS * FINE, Air.ROWS * FINE, false, Image.FORMAT_RGBA8)
+	_last = blank
 	_old = ImageTexture.create_from_image(blank)
 	_new = ImageTexture.create_from_image(blank)
 	_busy = ImageTexture.create_from_image(Image.create(Air.COLS, Air.ROWS, false, Image.FORMAT_RGBA8))

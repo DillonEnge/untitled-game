@@ -9,6 +9,10 @@ const SIZE := Vector2(196.0, 104.0)
 var alert := Vector3.ZERO
 var alert_left := 0.0
 
+# It is drawn this often, in seconds. That is smooth enough at its size.
+const REDRAW := 0.05
+
+var _wait := 0.0
 var _side := 1.0
 @onready var _orders := get_node("../../Orders") as Orders
 @onready var _rig := get_node("../../MacroRig")
@@ -22,7 +26,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	alert_left = maxf(0.0, alert_left - delta)
-	queue_redraw()
+	_wait -= delta
+	if _wait <= 0.0:
+		_wait = REDRAW
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

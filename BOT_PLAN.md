@@ -168,6 +168,8 @@ Each phase ends playable, tested and live.
 
 ## Later: a local model that decides the plans
 
+Local models were measured on 2027-01-01 for spoken orders, see [VOICE_PLAN.md](VOICE_PLAN.md). If that is built, its model server can do this job too.
+
 Desktop players should be able to turn on a language model, or a small decision model, that runs on their own computer and makes the key decisions. It is a switch, off by default. Nothing leaves the computer.
 
 **What phases 1 to 4 must keep true, so this stays a small addition:**

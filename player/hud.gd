@@ -70,6 +70,8 @@ const PAGES := {"none": "", "worker": "Workers", "soldier": "Soldiers", "humvee"
 # More units than this are shown as a number.
 const PORTRAITS := 14
 const ALERT_SEC := 4.0
+# How often the panels look at the match, in seconds.
+const REFRESH := 0.05
 # The same alert stays quiet this long after it was shown.
 const QUIET_SEC := 8.0
 
@@ -114,6 +116,9 @@ var _heart := -1
 var _players := 0
 var _manned := false
 var _low := false
+var _wait := 0.0
+# What the player had selected and was about to place when the panels were last written.
+var _hand := []
 @onready var _orders := get_node("../Orders") as Orders
 @onready var _menu := get_node("../Menu")
 @onready var _rig := get_node("../MacroRig")
@@ -407,15 +412,25 @@ func _process(delta: float) -> void:
 	_strip.visible = table
 	_foot.visible = foot
 	_cross.visible = foot and me.possessed != null and is_instance_valid(me.possessed) and me.possessed.ride == null
+	# The panels follow the match this often, and the player's own hand at once.
+	_wait -= delta
+	var hand := [_orders.selected, _orders.building, _orders.placing, _orders.adding, me.mode]
+	if _wait <= 0.0 or hand != _hand:
+		_wait = REFRESH
+		_hand = [_orders.selected.duplicate(), _orders.building, _orders.placing, _orders.adding, me.mode]
+		_refresh(me, director, table)
+	_refresh_help(me)
+	_watch(me)
+	_age_alerts(delta)
+	_place(foot or me.mode == Commander.Mode.SPECTATING)
+
+
+func _refresh(me: Commander, director: MatchDirector, table: bool) -> void:
 	_refresh_top(me, director)
 	if table:
 		_refresh_info(me, director)
 		_refresh_cards(me, director)
 		_refresh_groups()
-	_refresh_help(me)
-	_watch(me)
-	_age_alerts(delta)
-	_place(foot or me.mode == Commander.Mode.SPECTATING)
 
 
 # ---- Layout
