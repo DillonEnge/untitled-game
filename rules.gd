@@ -1341,6 +1341,9 @@ func wall(from: Vector3, to: Vector3) -> String:
 
 func hits_box(from: Vector3, to: Vector3, center: Vector3, half: Vector3) -> bool:
 	var dir := to - from
+	# Most things are nowhere near the line.
+	if absf(from.x + to.x - 2.0 * center.x) > absf(dir.x) + 2.0 * half.x or absf(from.z + to.z - 2.0 * center.z) > absf(dir.z) + 2.0 * half.z:
+		return false
 	var span := Vector2(0.0, 1.0)
 	span = slab(span, from.x - center.x, dir.x, half.x)
 	span = slab(span, from.y - center.y, dir.y, half.y)

@@ -6,6 +6,9 @@ extends SimulatedAnimatableBody3D
 
 
 func blocks_line(from: Vector3, to: Vector3, rules: Rules) -> bool:
+	# The whole house first: most lines miss it.
+	if not rules.hits_box(from, to, position + Vector3(0.0, 2.25, 0.0), Vector3(4.0, 2.25, 3.0)):
+		return false
 	var centers: Array[Vector3] = [
 		Vector3(-2.45, 2.25, 2.8),
 		Vector3(2.45, 2.25, 2.8),

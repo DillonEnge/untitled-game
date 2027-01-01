@@ -74,6 +74,8 @@ var _frame: Skeleton3D
 # The skeleton as it stands in body.glb, and how it is bent now, by the names of its bones.
 var _was := {}
 var _now := {}
+# How each finger was bent last, by side and number.
+var _fingers := {}
 # In which frame it was bent last.
 var _bent := -1
 
@@ -359,7 +361,7 @@ func tips(side: String) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for i in range(1, 6):
 		var bone := "Finger%d3%s" % [i, side]
-		out.append(global_transform * ((_now[bone] as Transform3D) * (_was[bone] as Transform3D).affine_inverse() * _end(bone)))
+		out.append(global_transform * (_frame.get_bone_global_pose(_frame.find_bone(bone)) * (_was[bone] as Transform3D).affine_inverse() * _end(bone)))
 	return out
 
 
@@ -445,6 +447,11 @@ func _arm(side: String, to: Transform3D, much: Array[float], out_to: Vector3, pi
 	to.origin = joints[1]
 	_take("Hand" + side, palm, to)
 	for i in 5:
+		# They hang on the hand, so only one that bends anew has to be put in place.
+		var bent := [much[i], much[3] if i == 4 and pinch > 0.0 else 0.0, pinch if i == 4 else 0.0]
+		if _fingers.get(side + str(i)) == bent:
+			continue
+		_fingers[side + str(i)] = bent
 		_finger(side, i, much[i], palm, to, _tip(side, much[3]) + APART * Vector3(1.0 if side == "L" else -1.0, 1.0, 1.0) if i == 4 and pinch > 0.0 else Vector3.ZERO, pinch)
 
 
