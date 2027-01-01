@@ -4,14 +4,14 @@ extends Node
 # Plays the other seat in a match on this machine. It is no part of the match: it looks at the table and sends the same commands
 # as orders.gd, through its own Commander. The strategist picks a plan, this carries it out, and the army leads the raids.
 
-# name, seconds between two orders, seconds until it notices something new, how far its shots stray in radians, how often it takes
+# name, about how many seconds between two orders, how long it takes until something new to do comes to its mind, seconds until it notices something new, how far its shots stray in radians, how often it takes
 # the second best plan, whether it uses the launcher, how much stronger an enemy may be before it runs, whether it hunts
 # while it raids, the most soldiers it keeps, how many it has before it lays a pipe, and whether it holds its line with trenches
 # and from inside a soldier.
 const LEVELS: Array[Dictionary] = [
-	{"name": "Easy", "pace": 3.0, "delay": 2.5, "stray": 0.06, "slips": 0.5, "siege": false, "fear": 99.0, "hunts": false, "guns": 6, "pipe": 6, "digs": false},
-	{"name": "Normal", "pace": 1.2, "delay": 1.2, "stray": 0.025, "slips": 0.15, "siege": true, "fear": 2.0, "hunts": false, "guns": 10, "pipe": 4, "digs": true},
-	{"name": "Hard", "pace": 0.5, "delay": 0.5, "stray": 0.012, "slips": 0.0, "siege": true, "fear": 1.5, "hunts": true, "guns": 12, "pipe": 2, "digs": true},
+	{"name": "Easy", "pace": 3.0, "thinks": Vector2(4.0, 8.0), "delay": 2.5, "stray": 0.06, "slips": 0.5, "siege": false, "fear": 99.0, "hunts": false, "guns": 6, "pipe": 6, "digs": false},
+	{"name": "Normal", "pace": 1.2, "thinks": Vector2(2.5, 5.0), "delay": 1.2, "stray": 0.025, "slips": 0.15, "siege": true, "fear": 2.0, "hunts": false, "guns": 10, "pipe": 4, "digs": true},
+	{"name": "Hard", "pace": 0.5, "thinks": Vector2(1.5, 3.0), "delay": 0.5, "stray": 0.012, "slips": 0.0, "siege": true, "fear": 1.5, "hunts": true, "guns": 12, "pipe": 2, "digs": true},
 ]
 # Seconds between two looks around while it is in a soldier.
 const GLANCE := 0.25
@@ -80,6 +80,8 @@ var _hunters: Array = []
 # The soldier that operates the forge while there is no worker, or null.
 var _clerk: Variant = null
 var _burst_at := -100.0
+# For each part of think() with something to do, when that comes to its mind.
+var _minds := {}
 var _wait := 0.0
 # Until it looks at something else.
 var _look_left := 0.0
@@ -94,7 +96,7 @@ func _process(delta: float) -> void:
 		return
 	var me := side(seat)
 	var how := LEVELS[level if skill < 0 else skill]
-	_wait = GLANCE if me != null and me.mode != Commander.Mode.TABLE else float(how.pace)
+	_wait = GLANCE if me != null and me.mode != Commander.Mode.TABLE else float(how.pace) * randf_range(0.7, 1.5)
 	for director: MatchDirector in Simulated.find_all(MatchDirector):
 		if me == null:
 			# The match refuses this until its player is in, and once the seat is taken.
@@ -106,6 +108,7 @@ func _process(delta: float) -> void:
 				army = BotArmy.new()
 				strategist = BotStrategist.new()
 				_burst_at = -100.0
+				_minds = {}
 			knowledge.delay = how.delay
 			army.fear = how.fear
 			knowledge.look(me)
@@ -147,13 +150,26 @@ static func side(slot := -1) -> Commander:
 	return null
 
 
-# The next order as [command, values], or [] when all is well.
+# The next order as [command, values], or [] when all is well. A fight is as quick as it notices the enemy. Everything else, like a
+# bridge that broke or a forge that ran empty, takes a moment to come to its mind, and once it has, the orders for it follow each other.
 func think(me: Commander, director: MatchDirector) -> Array:
 	for part: Callable in [_recall, _man_line, _defend, _operate, _haul, _put_to_work, _pipe, _bridge, _train, _dig, _clear_sky, _attack, _siege, _steam, _hunt, _line_up]:
 		var order: Array = part.call(me, director)
-		if not order.is_empty():
-			return order
+		var kind := part.get_method()
+		if order.is_empty():
+			_minds.erase(kind)
+			continue
+		if not part in [_recall, _man_line, _defend, _clear_sky, _attack, _hunt]:
+			var thinks: Vector2 = LEVELS[level if skill < 0 else skill].thinks
+			if Match.time < float(_minds.get_or_add(kind, Match.time + randf_range(thinks.x, thinks.y))):
+				continue
+		return order
 	return []
+
+
+# Whether it can pick this one out from its seat. A player cannot give a new order to a unit in thick cloud or fog either.
+func _shown(one: Node3D) -> bool:
+	return not side(seat).in_fog(one)
 
 
 # All the strategist goes by: plain words and numbers, and nothing the bot may not know.
@@ -206,7 +222,7 @@ func _recall(me: Commander, _director: MatchDirector) -> Array:
 	var all := _guards(me)
 	for i in all.size():
 		var one := all[i]
-		if one.duty != Soldier.Duty.ATTACK or one.flat(me.base_position()) <= CLOSE:
+		if one.duty != Soldier.Duty.ATTACK or one.flat(me.base_position()) <= CLOSE or not _shown(one):
 			continue
 		var hunts := one in _hunters
 		var foes := knowledge.near(one.position, AROUND).filter(func(foe: Node3D) -> bool: return foe is Soldier)
@@ -263,7 +279,7 @@ func _defend(me: Commander, _director: MatchDirector) -> Array:
 		return []
 	for soldier in _guards(me):
 		# One without rounds fetches some by itself.
-		if soldier.rounds <= 0 or soldier.duty == Soldier.Duty.MOVE and soldier.flat(me.base_position()) > CLOSE or soldier.board_for != null or soldier.duty == Soldier.Duty.ATTACK and soldier.prey_alive():
+		if soldier.rounds <= 0 or soldier.duty == Soldier.Duty.MOVE and soldier.flat(me.base_position()) > CLOSE or soldier.board_for != null or soldier.duty == Soldier.Duty.ATTACK and soldier.prey_alive() or not _shown(soldier):
 			continue
 		foes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return soldier.flat(a.position) < soldier.flat(b.position))
 		return [me.send_attack if foes[0] is Soldier else me.send_attack_worker, [soldier, foes[0]]]
@@ -278,10 +294,13 @@ func _operate(me: Commander, director: MatchDirector) -> Array:
 		_clerk = null
 	for worker: Worker in hands:
 		if worker.task == "F":
-			return [me.send_rest, [worker]] if broke and hands.size() == 1 else []
+			return [me.send_rest, [worker]] if broke and hands.size() == 1 and _shown(worker) else []
 	if hands.is_empty() and workers(me).is_empty():
 		return _send_clerk(me)
 	if hands.is_empty() or broke and hands.size() == 1:
+		return []
+	hands = hands.filter(_shown)
+	if hands.is_empty():
 		return []
 	hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(Rules.post(me.slot)) < b.flat(Rules.post(me.slot)))
 	return [me.send_operate, [hands[0]]]
@@ -290,17 +309,17 @@ func _operate(me: Commander, director: MatchDirector) -> Array:
 func _send_clerk(me: Commander) -> Array:
 	var post := Rules.post(me.slot)
 	if not is_instance_valid(_clerk) or _clerk.hp <= 0:
-		var free := _guards(me).filter(func(one: Soldier) -> bool: return one.belt <= 0.0 and one.board_for == null)
+		var free := _guards(me).filter(func(one: Soldier) -> bool: return one.belt <= 0.0 and one.board_for == null and _shown(one))
 		if free.is_empty():
 			return []
 		free.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(post) < b.flat(post))
 		_clerk = free[0]
-	return [me.send_move, [_clerk, post]] if _clerk.duty == Soldier.Duty.HOLD and not _clerk.operates() else []
+	return [me.send_move, [_clerk, post]] if _clerk.duty == Soldier.Duty.HOLD and not _clerk.operates() and _shown(_clerk) else []
 
 
 func _put_to_work(me: Commander, _director: MatchDirector) -> Array:
 	for worker in workers(me):
-		if not worker.idle() or worker.belt > 0.0 or worker.board_for != null:
+		if not worker.idle() or worker.belt > 0.0 or worker.board_for != null or not _shown(worker):
 			continue
 		var best := _metal(me, worker)
 		if best != null:
@@ -336,21 +355,21 @@ func _haul(me: Commander, _director: MatchDirector) -> Array:
 		var crew := workers(me).filter(func(one: Worker) -> bool: return one.ride == ride or one.truck == ride or one.board_for == ride)
 		if ride.serves != null:
 			# It brings arms now, and has no use for them.
-			return [me.send_leave_ride, [ride]] if not crew.is_empty() else []
+			return [me.send_leave_ride, [ride]] if not crew.is_empty() and _shown(ride) else []
 		var metal := _metal(me)
 		if not _is_far(me, metal) or ride.haul != Vector3.ZERO:
 			return []
 		if ride.driver == null:
-			var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.board_for == null)
+			var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.board_for == null and _shown(one))
 			if free.is_empty() or ride.coming() > 0:
 				return []
 			free.sort_custom(func(a: Soldier, b: Soldier) -> bool: return a.flat(ride.position) < b.flat(ride.position))
 			return [me.send_board, [free[0], ride]]
-		var hands := workers(me).filter(func(one: Worker) -> bool: return not one in crew and one.belt <= 0.0 and one.carry_metal == 0 and (one.task == "O" or one.idle()))
+		var hands := workers(me).filter(func(one: Worker) -> bool: return not one in crew and one.belt <= 0.0 and one.carry_metal == 0 and (one.task == "O" or one.idle()) and _shown(one))
 		if crew.size() < HAULERS and not hands.is_empty():
 			hands.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(ride.position) < b.flat(ride.position))
 			return [me.send_board_worker, [hands[0], ride]]
-		if not crew.is_empty() and ride.duty == Humvee.Duty.HOLD:
+		if not crew.is_empty() and ride.duty == Humvee.Duty.HOLD and _shown(ride):
 			return [Callable(me, "send_drive"), [ride, metal.position]]
 		return []
 	return []
@@ -378,7 +397,7 @@ func _builder(me: Commander, kind: String, most: int) -> Array:
 	if hands.filter(func(worker: Worker) -> bool: return worker.task == kind).size() >= most:
 		return []
 	for worker in hands:
-		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0 and worker.ride == null:
+		if (worker.task == "O" or worker.task == "") and worker.belt <= 0.0 and worker.ride == null and _shown(worker):
 			return [me.send_build, [worker, kind]]
 	return []
 
@@ -410,11 +429,11 @@ func _steam(me: Commander, director: MatchDirector) -> Array:
 	for worker in workers(me):
 		if worker.task == "S":
 			# One can, and then back to the metal.
-			return [me.send_rest, [worker]] if worker.loads > 0 and worker.job != Worker.Job.BOIL else []
+			return [me.send_rest, [worker]] if worker.loads > 0 and worker.job != Worker.Job.BOIL and _shown(worker) else []
 	var plan := director.built_mlrs(me.slot)
 	if not LEVELS[level if skill < 0 else skill].digs or plan == null or not plan.rooted() or int(director.oil_bank.get(me.slot, 0)) < Rules.CAN:
 		return []
-	var hands := workers(me).filter(func(one: Worker) -> bool: return one.task == "O" and one.belt <= 0.0 and one.carry_metal == 0)
+	var hands := workers(me).filter(func(one: Worker) -> bool: return one.task == "O" and one.belt <= 0.0 and one.carry_metal == 0 and _shown(one))
 	if hands.size() < 2:
 		return []
 	var air: Air = Simulated.find_all(Air)[0]
@@ -462,13 +481,13 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 			return _builder(me, "M", BUILDERS)
 		var spot := _launch_spot(me, director, target)
 		return [] if spot == Vector3.ZERO else [me.order_plan, ["M", spot]]
-	var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0)
+	var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and _shown(one))
 	var called := soldiers(me).filter(func(one: Soldier) -> bool: return one.board_for != null).size()
 	var home := me.base_position() + Vector3(-LINE if me.slot == 0 else LINE, 0.0, 14.0)
 	var foes := knowledge.near(plan.position, GUARD_WORK).filter(func(foe: Node3D) -> bool: return foe is Soldier)
 	var mates := _guards(me).filter(func(one: Soldier) -> bool: return one.flat(plan.position) <= GUARD_WORK)
 	if plan.driver != null and BotKnowledge.strength(foes) > BotKnowledge.strength(mates):
-		return [Callable(me, "send_drive"), [plan, home]] if plan.duty != Humvee.Duty.MOVE and plan.flat(home) > 4.0 else []
+		return [Callable(me, "send_drive"), [plan, home]] if plan.duty != Humvee.Duty.MOVE and plan.flat(home) > 4.0 and _shown(plan) else []
 	if plan.in_range(target.position):
 		if plan.driver == null and called == 0 and not free.is_empty() or plan.driver != null and not plan.rooted() and plan.duty == Humvee.Duty.HOLD:
 			return [me.order_aim, [target.position]]
@@ -485,7 +504,7 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 	elif plan.driver == null:
 		if called == 0 and not free.is_empty():
 			return [me.send_board, [free[0], plan]]
-	elif foes.is_empty() and plan.duty == Humvee.Duty.HOLD:
+	elif foes.is_empty() and plan.duty == Humvee.Duty.HOLD and _shown(plan):
 		var spot := _launch_spot(me, director, target)
 		if spot != Vector3.ZERO:
 			return [Callable(me, "send_drive"), [plan, spot]]
@@ -495,7 +514,7 @@ func _siege(me: Commander, director: MatchDirector) -> Array:
 		if humvee.driver == null:
 			if called == 0 and not free.is_empty():
 				return [me.send_board, [free[0], humvee]]
-		elif humvee.serves != plan and plan.rooted():
+		elif humvee.serves != plan and plan.rooted() and _shown(humvee):
 			return [Callable(me, "send_drive"), [humvee, plan.position]]
 	return []
 
@@ -538,7 +557,7 @@ func _hunt(me: Commander, _director: MatchDirector) -> Array:
 	var how := LEVELS[level if skill < 0 else skill]
 	if army.way_over() == null or strategist.posture != BotStrategist.Posture.PRESS and not (how.hunts and strategist.posture == BotStrategist.Posture.RAID and army.state != BotArmy.State.HOME):
 		return []
-	var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.rounds > Rules.ROUNDS / 2)
+	var free := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.HOLD and one.belt <= 0.0 and one.rounds > Rules.ROUNDS / 2 and _shown(one))
 	var out := _guards(me).filter(func(one: Soldier) -> bool: return one.duty == Soldier.Duty.ATTACK).size()
 	var lair := BotArmy.heart(1 - me.slot).position
 	var known := knowledge.near(Vector3.ZERO, 1000.0)
@@ -557,9 +576,9 @@ func _hunt(me: Commander, _director: MatchDirector) -> Array:
 
 # One unit at a time, so what it makes always fits what it lacks now.
 func _train(me: Commander, director: MatchDirector) -> Array:
-	# With metal to spare the next one waits its turn, so the forge never stands still.
+	# With metal for it the next one waits its turn, so the forge does not stand still until this comes to mind again.
 	var queue := str(director.forge_queue.get(me.slot, ""))
-	if queue.length() > (1 if int(director.metal_bank.get(me.slot, 0)) > 10 else 0) or not director.machines_up(me.slot):
+	if queue.length() > (1 if int(director.metal_bank.get(me.slot, 0)) > 3 else 0) or not director.machines_up(me.slot):
 		return []
 	# The operator mines nothing.
 	var hands := workers(me).size() - 1 + queue.count("W")
@@ -584,7 +603,7 @@ func _line_up(me: Commander, _director: MatchDirector) -> Array:
 	var all := _guards(me)
 	for i in all.size():
 		var post := place(me, i)
-		if all[i].duty == Soldier.Duty.HOLD and all[i].board_for == null and all[i].belt <= 0.0 and all[i].flat(post) > (1.5 if _dug(me, post) else STRAY):
+		if all[i].duty == Soldier.Duty.HOLD and all[i].board_for == null and all[i].belt <= 0.0 and all[i].flat(post) > (1.5 if _dug(me, post) else STRAY) and _shown(all[i]):
 			return [me.send_move, [all[i], post]]
 	return []
 

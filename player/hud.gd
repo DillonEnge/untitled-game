@@ -61,7 +61,7 @@ const TIPS := {
 	"all": "Every rocket it has loaded.",
 	"worker": "Mines, builds and operates the forge. Shift queues 5.",
 	"soldier": "Fights, drives, and can be stepped into. Shift queues 5.",
-	"humvee": "Four seats, and room for 12 metal. A soldier drives. Send it to metal with workers aboard: they dig, ride home with it, and go again. Shift queues 5.",
+	"humvee": "Four seats, and room for 12 metal. A soldier drives. Send it to metal with workers aboard: they dig, ride home with it, and go again. Send it to a plan, and they build that. Shift queues 5.",
 	"arms": "A box of 16 arms for the base. Shift queues 5.",
 }
 const PLAN_OF := {"trench": "T", "mlrs": "M", "pipe": "P", "bridge": "B"}
@@ -765,7 +765,7 @@ func _task_word(worker: Worker) -> String:
 	if worker.task == "F":
 		return "Operates the forge"
 	if worker.task == "S":
-		return "Boils a pond" if worker.job == Worker.Job.BOIL else "Brings oil to a pond" if worker.carry_oil > 0 else "Waits for oil" if worker.oil_left() < Rules.CAN else "Fetches oil"
+		return "Boils a pond" if worker.job == Worker.Job.BOIL else "Brings oil to a pond" if worker.carry_oil > 0 else "Waits for oil" if worker.oil_left() <= 0 else "Fetches oil"
 	if worker.task != "":
 		return "Building: %s" % PLANS[worker.task]
 	return "Idle" if worker.idle() else "Walking"
@@ -841,7 +841,7 @@ func _table_help() -> String:
 	if _orders.selected.is_empty():
 		return "Click a soldier or drag a box to select. Wheel or hold F zooms, arrows look around."
 	if _orders.selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
-		return "Right-click ground to drive, metal to haul it with the workers aboard, or an MLRS to bring it arms. Shift adds the order after the last."
+		return "Right-click ground to drive, metal to haul it or a plan to build it with the workers aboard, or an MLRS to bring it arms. Shift adds the order after the last."
 	return "Right-click to move or attack, Shift adds the order after the last. E steps into the soldier."
 
 

@@ -9,9 +9,10 @@ const MEMORY := 25.0
 # A launcher is big and slow.
 const MEMORY_LAUNCHER := 90.0
 
-# How long it takes to notice something new.
+# How long it takes to notice something new in clear air, and how many times longer when cloud or fog all but hides it.
+const HAZE := 4.0
 var delay := 0.0
-# For each enemy unit it knows of, by instance: {unit, at, when, since}.
+# For each enemy unit it knows of, by instance: {unit, at, when, from}. It has noticed that one from then on.
 var _known := {}
 
 
@@ -27,7 +28,7 @@ func look(me: Commander) -> void:
 		var at: Vector3 = (foe as Soldier).seen_at() if foe is Soldier else foe.position
 		if rules.clear_line(eye, at + Vector3(0.0, 0.6, 0.0)):
 			var old: Dictionary = _known.get(foe.get_instance_id(), {})
-			_known[foe.get_instance_id()] = {"unit": foe, "at": foe.position, "when": Match.time, "since": old.get("since", Match.time)}
+			_known[foe.get_instance_id()] = {"unit": foe, "at": foe.position, "when": Match.time, "from": old.from if not old.is_empty() else Match.time + delay * lerpf(1.0, HAZE, _haze(eye, at))}
 	for key: int in _known.keys():
 		var unit: Variant = _known[key].unit
 		# A kill is told to both sides by its blast.
@@ -35,12 +36,19 @@ func look(me: Commander) -> void:
 			_known.erase(key)
 
 
+# How much of the sight to a spot the air takes, 0 to 1.
+static func _haze(eye: Vector3, at: Vector3) -> float:
+	for air: Air in Simulated.find_all(Air):
+		return clampf(air.depth(eye, at) / Air.HIDES, 0.0, 1.0)
+	return 0.0
+
+
 # Enemies it believes to be this near a spot.
 func near(at: Vector3, reach: float) -> Array:
 	var out := []
 	for fact: Dictionary in _known.values():
 		# One can be destroyed between two looks.
-		if is_instance_valid(fact.unit) and Match.time - float(fact.since) >= delay and (fact.at as Vector3).distance_to(at) <= reach:
+		if is_instance_valid(fact.unit) and Match.time >= float(fact.from) and (fact.at as Vector3).distance_to(at) <= reach:
 			out.append(fact.unit)
 	return out
 

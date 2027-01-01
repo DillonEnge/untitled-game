@@ -71,7 +71,8 @@ func _run() -> void:
 	await _teleport(soldier, _by(10.0, AT - 10.0))
 	_look_at(bridge.position + Vector3(3.0, 0.1, 0.0))
 	_mouse(true)
-	await _ticks(30)
+	# Its deck is thin, and rounds drift.
+	await _until(func() -> bool: return bridge.hp < Rules.BRIDGE_HP, 5.0)
 	_check(is_instance_valid(bridge) and bridge.hp < Rules.BRIDGE_HP, "shots damage the bridge")
 	var deadline := Time.get_ticks_msec() + 30000
 	while not _bridges().is_empty() and Time.get_ticks_msec() < deadline:

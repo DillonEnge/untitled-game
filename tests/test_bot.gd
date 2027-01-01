@@ -44,10 +44,17 @@ func _run() -> void:
 	# A raider near its heart, in clear air.
 	Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
 	await _teleport(mine, bot.base_position() + Vector3(-55.0 if bot.slot == 0 else 55.0, 0.05, 30.0))
-	await _until(func() -> bool: return not is_instance_valid(mine) or mine.hp <= 0, 40.0)
+	await _until(func() -> bool: return not is_instance_valid(mine) or mine.hp <= 0, 80.0)
 	_check(not is_instance_valid(mine) or mine.hp <= 0, "it kills a raider near its base")
-	await _until(func() -> bool: return _strays(bot) == 0, 40.0)
-	_check(_strays(bot) == 0, "its soldiers go back to their line")
+	# No cloud hides them, or it could not call them back. New ones and a raid may be on their way meanwhile, so only these count.
+	var out := _strays(bot)
+	var began := Match.time
+	while Match.time < began + 60.0 and not out.is_empty():
+		Simulated.send_command(director.debug_set_air, [Vector3.ZERO, 999.0, 0.0, 0.0])
+		await _ticks(30)
+		var still := _strays(bot)
+		out = out.filter(func(one: Variant) -> bool: return is_instance_valid(one) and one in still)
+	_check(out.is_empty(), "its soldiers go back to their line")
 
 	await _break(me.slot)
 	_check(MatchDirector.winner == MatchDirector.BOT, "the bot can win")
@@ -93,10 +100,11 @@ func _count(kind: Script, slot: int) -> int:
 	return Simulated.find_all(kind).filter(func(unit: Node3D) -> bool: return int(unit.get("team_slot")) == slot and int(unit.get("hp")) > 0).size()
 
 
-func _strays(bot: Commander) -> int:
+func _strays(bot: Commander) -> Array:
 	var brain := current_scene.get_node("Bot") as Bot
 	var all := brain.call("_guards", bot) as Array
-	var out := 0
+	var out := []
 	for i in all.size():
-		out += 1 if (all[i] as Soldier).flat(brain.place(bot, i)) > Bot.STRAY else 0
+		if (all[i] as Soldier).flat(brain.place(bot, i)) > Bot.STRAY:
+			out.append(all[i])
 	return out

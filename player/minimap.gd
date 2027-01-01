@@ -1,6 +1,7 @@
 extends Control
 
-# The whole table from above, own base on the left. A click turns the view there. A right click sends the selection.
+# The whole table from above, own base on the left: the ground, the weather and what your side has. Of the enemy it shows only where
+# the base is. To find the rest, look at the table. A click turns the view there. A right click sends the selection.
 
 const SIZE := Vector2(196.0, 104.0)
 
@@ -97,14 +98,14 @@ func _draw() -> void:
 		if deposit.remaining > 0:
 			_dot(deposit.position, Color(0.75, 0.82, 0.92), 2.5)
 	for bridge: Bridge in Simulated.find_all(Bridge):
-		_dot(bridge.position, Color(Ui.team(bridge.slot), 1.0 if bridge.built() else 0.45), 5.0)
+		if bridge.slot == me.slot:
+			_dot(bridge.position, Color(Ui.team(bridge.slot), 1.0 if bridge.built() else 0.45), 5.0)
 	for slot in 2:
 		_dot(Vector3(Rules.BASE_X if slot == 0 else -Rules.BASE_X, 0.0, 0.0), Color(Ui.team(slot), 0.45), 10.0)
-	# The board view hides an enemy that is out of sight, so it stays off the map too.
 	for kind: Script in [Worker, Soldier, Humvee]:
 		for unit: Node3D in Simulated.find_all(kind):
-			if unit.visible:
-				var slot: int = unit.slot if unit is Humvee else unit.team_slot
+			var slot: int = unit.slot if unit is Humvee else unit.team_slot
+			if slot == me.slot and unit.visible:
 				_dot(unit.position, Color.WHITE if _orders.selected.has(unit) else Ui.team(slot), 3.0 if unit is Worker else 4.0)
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.ping_left > 0.0:

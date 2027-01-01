@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://units/soldier.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/sculta/soldier.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/sculta/gun.glb" id="5"]
-[ext_resource type="PackedScene" path="res://combat/tracer.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://combat/bullet.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://assets/sculta/helmet.glb" id="7"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_soldier"]
@@ -13,7 +13,7 @@ height = 1.48
 [node name="Soldier" type="CharacterBody3D"]
 script = ExtResource("1")
 collision_mask = 17
-_tracer = ExtResource("6")
+bullet_scene = ExtResource("6")
 rewind = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

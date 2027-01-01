@@ -23,6 +23,8 @@ var shown: Array[String] = []
 # For each piece, by instance: how well the player sees it, 0 to 1, what that is going to, and when to look again.
 var _sights := {}
 var _items: Array[Dictionary] = []
+# How many lines show the way of a unit now.
+var ways := 0
 var _cam: Camera3D
 var _font: Font
 var _pictures := {}
@@ -76,7 +78,7 @@ func _gather(me: Commander) -> void:
 			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.hauled() if humvee.hauled() > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
+			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.hauled() if humvee.hauled() > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "build" if humvee.builds != "" else "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
@@ -298,22 +300,33 @@ func _draw_bar(at: Vector2, part: float, clear: float) -> void:
 
 # Where the selected units are going, and where the last orders went.
 func _draw_orders(me: Commander) -> void:
+	ways = 0
+	# A squad goes as one, so it has one line, from its middle. The first of it that is on its way stands for all.
+	var told := {}
 	for unit: Node3D in _orders.selected:
+		var squad := (unit as Soldier).squad if unit is Soldier else 0
+		if squad != 0 and told.has(squad):
+			continue
 		if unit is Soldier and (unit as Soldier).duty == Soldier.Duty.ATTACK:
 			if (unit as Soldier).prey_alive():
-				_draw_way(unit.position, (unit as Soldier).prey_at(), Ui.BAD)
+				told[squad] = true
+				_draw_way(_orders.middle(unit), (unit as Soldier).prey_at(), Ui.BAD)
 		elif (unit is Soldier and (unit as Soldier).duty == Soldier.Duty.MOVE) or (unit is Humvee and (unit as Humvee).duty == Humvee.Duty.MOVE):
-			_draw_way(unit.position, WarView.on_ground(unit.goal), Ui.GOOD)
+			told[squad] = true
+			_draw_way(_orders.middle(unit), WarView.on_ground(unit.goal), Ui.GOOD)
 	# What they do after that, one stop after the other. A group goes the same way, so it is drawn once for each.
 	var ends := {}
+	var voices := {}
 	for order in me.waiting:
 		var unit := me.who(order)
 		if unit == null or not _orders.selected.has(unit):
 			continue
+		if unit is Soldier and (unit as Soldier).squad != 0 and voices.get_or_add((unit as Soldier).squad, unit) != unit:
+			continue
 		var stop := _stop(order)
 		if stop == Vector3.INF:
 			continue
-		var from: Vector3 = ends.get(unit, unit.goal if (unit is Soldier and unit.duty == Soldier.Duty.MOVE) or (unit is Humvee and unit.duty == Humvee.Duty.MOVE) or (unit is Worker and unit.job == Worker.Job.WALK) else unit.position)
+		var from: Vector3 = ends.get(unit, unit.goal if (unit is Soldier and unit.duty == Soldier.Duty.MOVE) or (unit is Humvee and unit.duty == Humvee.Duty.MOVE) or (unit is Worker and unit.job == Worker.Job.WALK) else _orders.middle(unit))
 		_draw_way(WarView.on_ground(from), WarView.on_ground(stop), Ui.ACCENT)
 		ends[unit] = stop
 	# Where the steam of a pond would drift, for whoever could boil one.
@@ -346,8 +359,8 @@ func _stop(order: Commander.Spoken) -> Vector3:
 		"task":
 			for kind: Script in [Bridge, Pipe, Mlrs, Trench]:
 				for work: Node3D in Simulated.find_all(kind):
-					if work.slot == order.worker.team_slot and not work.built() and order.kind == {Bridge: "B", Pipe: "P", Mlrs: "M", Trench: "T"}[kind]:
-						return work.near_point(order.worker.position) if work is Pipe else work.position
+					if work.slot == Ui.me().slot and not work.built() and order.kind == {Bridge: "B", Pipe: "P", Mlrs: "M", Trench: "T"}[kind]:
+						return work.near_point(Ui.me().who(order).position) if work is Pipe else work.position
 	return Vector3.INF
 
 
@@ -369,6 +382,7 @@ func _draw_drift(air: Air, from: Vector3) -> void:
 
 
 func _draw_way(from: Vector3, to: Vector3, color: Color) -> void:
+	ways += 1
 	if _cam.is_position_behind(from) or _cam.is_position_behind(to):
 		return
 	draw_line(_cam.unproject_position(from), _cam.unproject_position(to), Color(color, 0.55), 1.5, true)

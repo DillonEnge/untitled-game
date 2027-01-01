@@ -24,9 +24,10 @@ const NEAR: Array[float] = [28.0, 24.0, 32.0]
 const ASIDE: Array[float] = [14.0, -14.0, 7.0, -7.0, 20.0, -20.0, 0.0]
 # It aims this high on the case, over the machines and most of the ground.
 const AIM_Y := 8.0
-# How near an enemy has to be before it stops to fight. Farther off most shots miss, and it would reach the heart with no rounds left.
-# Soldiers on guard notice it at 16 meters, so this is outside their sight until it shoots.
-const FIGHT := 22.0
+# How near it goes to a heart that it does not see. From there it can hardly miss.
+const BLIND := 17.0
+# How near an enemy has to be before it stops to fight. Farther off most rounds miss, and it would reach the heart with none left.
+const FIGHT := 14.0
 # How far off it shoots at a launcher.
 const REACH := 26.0
 # On guard it looks out for enemies this near its base, goes after those that got this near, and leaves the soldier once none
@@ -99,6 +100,9 @@ func _gather(me: Commander, bridge: Bridge) -> Array:
 		var one := _squad[i] as Soldier
 		if one.flat(camp) <= THERE:
 			there += 1
+		elif me.in_fog(one):
+			# Nobody can pick it out up there. It counts as late.
+			continue
 		elif one.duty != Soldier.Duty.MOVE or one.flat(camp) > THERE and Vector2(one.goal.x - camp.x, one.goal.z - camp.z).length() > THERE:
 			return [me.send_move, [one, camp + Vector3(0.0, 0.0, (i - (_squad.size() - 1) * 0.5) * 2.0)]]
 	var late := Match.time - _since > PATIENCE
@@ -160,8 +164,7 @@ func lead(me: Commander, knowledge: BotKnowledge) -> Array:
 	if body.rounds <= 0 or _outmatched(knowledge):
 		return [me.step_out, []]
 	# At the heart only those that can shoot back matter. Workers are not worth the rounds.
-	var reach := Rules.HOLD_SIGHT if body.flat(_stand) <= 3.0 else FIGHT
-	var foes := knowledge.near(body.position, reach).filter(func(foe: Node3D) -> bool: return foe is Soldier and knowledge.sees(foe))
+	var foes := knowledge.near(body.position, FIGHT).filter(func(foe: Node3D) -> bool: return foe is Soldier and knowledge.sees(foe))
 	if not foes.is_empty():
 		foes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return body.flat(a.position) < body.flat(b.position))
 		return [Callable(me, "steer"), [body.position, _aim(foes[0]), true]]
@@ -172,7 +175,15 @@ func lead(me: Commander, knowledge: BotKnowledge) -> Array:
 		var at := knowledge.last(launcher)
 		return [Callable(me, "steer"), [at, at + Vector3(0.0, 1.0, 0.0), body.flat(at) <= REACH and knowledge.sees(launcher)]]
 	var target := heart(1 - me.slot)
-	return [Callable(me, "steer"), [_stand, target.position + Vector3(0.0, AIM_Y, 0.0), body.flat(_stand) <= 2.0]]
+	var at := target.position + Vector3(0.0, AIM_Y, 0.0)
+	if body.flat(_stand) > 2.0 and body.flat(target.position) > _stand.distance_to(target.position):
+		return [Callable(me, "steer"), [_stand, at, false]]
+	# In cloud or fog it goes nearer, until the heart shows.
+	var near := target.position + (_stand - target.position).normalized() * BLIND
+	var shows := body.flat(near) <= 2.0
+	for air: Air in Simulated.find_all(Air):
+		shows = shows or air.depth(body.position + Vector3(0.0, Rules.EYE_H, 0.0), at) < Air.HIDES
+	return [Callable(me, "steer"), [body.position if shows else near, at, shows]]
 
 
 # Steps into this soldier to hold the line at this spot. Those near it follow, and shoot what it hits, as far as a player can.
@@ -186,14 +197,16 @@ func guard(me: Commander, soldier: Soldier, post: Vector3) -> Array:
 func _hold(me: Commander, knowledge: BotKnowledge, body: Soldier) -> Array:
 	var foes := knowledge.near(me.base_position(), WATCH).filter(func(foe: Node3D) -> bool: return foe is Soldier)
 	foes.sort_custom(func(a: Node3D, b: Node3D) -> bool: return body.flat(knowledge.last(a)) < body.flat(knowledge.last(b)))
-	var shown := foes.filter(func(foe: Node3D) -> bool: return knowledge.sees(foe) and body.flat(foe.position) <= Rules.GUN_RANGE)
+	var shown := foes.filter(func(foe: Node3D) -> bool: return knowledge.sees(foe) and body.flat(foe.position) <= Rules.AI_REACH)
 	var close := foes.filter(func(foe: Node3D) -> bool: return knowledge.last(foe).distance_to(me.base_position()) <= INSIDE)
 	if not shown.is_empty() or not close.is_empty():
 		_since = Match.time
 	if body.rounds <= 0 or Match.time - _since > CALM:
 		return [me.step_out, []]
 	if not shown.is_empty():
-		return [Callable(me, "steer"), [_stand, _aim(shown[0]), true]]
+		# From far off it would only waste its rounds, so it goes nearer first.
+		var near := body.flat(shown[0].position) <= FIGHT
+		return [Callable(me, "steer"), [body.position if near else shown[0].position, _aim(shown[0]), near]]
 	return [Callable(me, "steer"), [_stand if close.is_empty() else knowledge.last(close[0]), _stand, false]]
 
 

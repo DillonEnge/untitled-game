@@ -1,0 +1,5 @@
+# The glasses through which a player sees what is not really on the table: names, orders and maps. One wide lens in a thin frame, in front of eye.sculta. The origin is the middle of the lens, which looks along +Y. Z-up meters.
+_rim = box(50, 1.6, 21) | cut(box(47, 4, 18))
+_arm = box(1.6, 34, 3, at=(25.6, -16.5, 4)) | add(box(2.4, 5, 7, at=(25.4, -1.5, 4)))
+iron = _rim | add(_arm) | add(_arm | mirror(x))
+lens = box(47, 0.4, 18)

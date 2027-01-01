@@ -38,8 +38,9 @@ func _run() -> void:
 		return
 	_check(body.possessed_by == MatchDirector.BOT and body.owner_id == 0, "nobody else can take that one")
 	_check(me.mode == Commander.Mode.TABLE and Ui.me() == me, "the player stays at the table")
-	await _ticks(20)
-	_check(body.duty == Soldier.Duty.STEERED and brain.soldiers(bot).any(func(one: Soldier) -> bool: return one.leader == body), "it walks, and others follow")
+	var led := func() -> bool: return body.duty == Soldier.Duty.STEERED and brain.soldiers(bot).any(func(one: Soldier) -> bool: return one.leader == body)
+	await _until(led, 2.0)
+	_check(led.call(), "it walks, and others follow")
 
 	var glass := BotArmy.heart(me.slot)
 	# Whole glass takes more than one raid.

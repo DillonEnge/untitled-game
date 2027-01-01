@@ -60,7 +60,7 @@ func _process(_delta: float) -> void:
 	lines.append("bases +X slot0  -X slot1")
 	lines.append("possess owner %d glow %s spectator %.1f" % [owner, str(glow), spectator])
 	lines.append("carry metal %d oil %d L" % [carry_m, carry_o])
-	lines.append("gun reload %.2f range %.0f" % [maxf(0.0, reload), Rules.GUN_RANGE])
+	lines.append("gun reload %.2f" % maxf(0.0, reload))
 	for deposit: Deposit in Simulated.find_all(Deposit):
 		lines.append("deposit %d left %d" % [deposit.deposit_id, deposit.remaining])
 	for machine: Machine in Simulated.find_all(Machine):

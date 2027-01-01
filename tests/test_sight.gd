@@ -133,10 +133,11 @@ func _run() -> void:
 			foe = s
 	Simulated.send_command(director.debug_teleport, [foe, stand + Vector3(6.0, 0.0, 0.0)])
 	await _ticks(10)
-	_check(foe.visible, "in fog a soldier still sees an enemy a short way off")
+	_check(foe.visible and rules.clear_line(soldier.position + Vector3(0.0, Rules.EYE_H, 0.0), foe.position + Vector3(0.0, 0.6, 0.0)), "in fog a soldier still sees an enemy a short way off")
 	Simulated.send_command(director.debug_teleport, [foe, stand + Vector3(18.0, 0.0, 0.0)])
 	await _ticks(10)
-	_check(not foe.visible, "in fog a soldier loses an enemy past the short way")
+	_check(rules.blocker(soldier.position + Vector3(0.0, Rules.EYE_H, 0.0), foe.position + Vector3(0.0, 0.6, 0.0)) == "cloud", "in fog a soldier loses an enemy past the short way")
+	_check(foe.visible, "only the fog itself covers it: on foot no enemy is ever left out of the picture")
 
 	var building: Building = Simulated.find_all(Building)[0]
 	var beside := building.position + Vector3(6.0, 0.05, 0.0)

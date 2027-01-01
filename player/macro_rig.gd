@@ -89,10 +89,7 @@ func _ready() -> void:
 		# A drawn line has a shader of its own, and the sight on foot would be the first. This one does not show.
 		sheet.draw.connect(func() -> void: sheet.draw_line(Vector2.ZERO, Vector2(9.0, 9.0), sheet.color, 2.0))
 		_cover.add_child(sheet)
-		_logo = TextureRect.new()
-		_logo.texture = preload("res://assets/logo/logo.webp")
-		_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_logo = LogoView.new()
 		_logo.anchor_right = 1.0
 		_logo.anchor_top = 0.03
 		_logo.anchor_bottom = 0.84

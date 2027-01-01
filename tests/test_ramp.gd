@@ -40,6 +40,8 @@ func _run() -> void:
 		if over:
 			_check(off < -1.5 and top > 0.8, "a ramp takes a soldier over the pipe: %.2f m past it, %.2f m up" % [-off, top])
 		else:
+			# The pipe may turn between here and the ramp.
+			off = walker.flat(pipe.near_point(walker.position))
 			_check(off > 0.4 and off < 1.0, "the pipe stops a soldier %.2f m from its middle" % off)
 
 	# Half of it stands, and only that half stops anybody.

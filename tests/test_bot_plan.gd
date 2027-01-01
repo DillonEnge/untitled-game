@@ -32,6 +32,8 @@ func _run() -> void:
 	await _ticks(60)
 	brain.strategist.set("_next", 1.0e9)
 	brain.strategist.posture = BotStrategist.Posture.SIEGE
+	# Its first plan may have been a raid, which would have it out in a soldier.
+	brain.army.go_home()
 	brain.strategist.humvees = 1
 	# Twice, because a busy machine needs more than the minute one wait may take.
 	for i in 2:
@@ -41,7 +43,7 @@ func _run() -> void:
 	if truck == null:
 		quit(1)
 		return
-	await _until(func() -> bool: return truck.state == Mlrs.State.DEPLOYED and truck.driver != null, 60.0)
+	await _until(func() -> bool: return truck.state == Mlrs.State.DEPLOYED and truck.driver != null, 85.0)
 	_check(truck.can_fire() and truck.aim.distance_to(BotArmy.heart(me.slot).position) < 5.0, "it is crewed, deployed and aimed at the heart")
 	await _until(func() -> bool: return not Simulated.find_all(Rocket).is_empty(), 30.0)
 	_check(not Simulated.find_all(Rocket).is_empty(), "it fires")

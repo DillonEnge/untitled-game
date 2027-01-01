@@ -144,6 +144,11 @@ func pose() -> void:
 	var left_hand := Transform3D(_hand(Vector3.DOWN, Vector3.FORWARD), root + hang * Vector3(-1.0, 1.0, 1.0) + Vector3(0.0, 0.0, swing * 60.0))
 	left_hand = left_hand.interpolate_with(upper * Transform3D(_hand(Vector3(1.0, 0.1, 0.0), Vector3.UP), Vector3(-50.0, 86.0, 198.0)), clutch)
 	left_hand = left_hand.interpolate_with(Transform3D(_hand(Vector3(-0.35, -0.02, -1.0), Vector3.RIGHT), Vector3(-104.0, 69.0, 42.0)), fall)
+	# It holds the glasses by their left end, from below.
+	var held := VisorView.held()
+	if held > 0.0:
+		var visor := (get_parent().get_node("Visor") as Node3D).global_transform
+		left_hand = left_hand.interpolate_with(global_transform.affine_inverse() * visor * Transform3D(_hand(Vector3(0.2, 1.0, -0.1), Vector3(0.6, 0.0, 1.0)), Vector3(-38.0, -50.0, 4.0)), held)
 	var right_hand := Transform3D(_hand(Vector3.DOWN, Vector3.FORWARD), root + hang - Vector3(0.0, 0.0, swing * 60.0))
 	var pumps := 5.0 * sin((start - Ceremony.MEET) * TAU * 2.2) * smoothstep(Ceremony.MEET, Ceremony.MEET + 0.2, start) * (1.0 - smoothstep(Ceremony.PART - 0.3, Ceremony.PART, start))
 	right_hand = right_hand.interpolate_with(Transform3D(_hand(ALONG, Vector3.UP.cross(ALONG)), Vector3(103.0, 10.0, 190.0)), desk)

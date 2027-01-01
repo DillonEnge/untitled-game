@@ -355,7 +355,7 @@ func _raid(me) -> void:
 		if not _alive(me) or me.possessed == null:
 			return
 		body = me.possessed
-	if body.position.distance_to(heart.position) > Rules.GUN_RANGE - 2.0:
+	if body.position.distance_to(heart.position) > Rules.AI_REACH - 2.0:
 		return
 	_look_at(heart.position + Vector3(0.0, 1.6, 0.0))
 	_mouse(true)

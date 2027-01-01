@@ -524,12 +524,12 @@ func _order(at: Vector2) -> void:
 				ground = work.position
 				if not Simulated.find_all(Worker).any(func(w: Worker) -> bool: return w.team_slot == Ui.me().slot and (w.task == "O" or selected.has(w.ride) or selected.has(w.board_for))):
 					_refuse("Workers have to load it: let some ride along, or send them to the metal")
-			_move(selected, ground)
+			_go(selected, work, ground)
 			return
 		_assign(hands, work, ground)
 		var others := selected.filter(func(unit: Node3D) -> bool: return not unit is Worker)
 		if not others.is_empty():
-			_move(others, work.position if work is Deposit or work is Pickup else ground)
+			_go(others, work, work.position if work is Deposit or work is Pickup else ground)
 		return
 	var me := Ui.me()
 	var soldiers := selected.filter(func(unit: Node3D) -> bool: return unit is Soldier)
@@ -582,7 +582,7 @@ func _pond(at: Vector3) -> Vector3:
 
 
 func _boil(hands: Array, pond: Vector3) -> void:
-	if int(_director().oil_bank.get(Ui.me().slot, 0)) < Rules.CAN and hands.all(func(hand: Worker) -> bool: return hand.carry_oil == 0):
+	if int(_director().oil_bank.get(Ui.me().slot, 0)) <= 0 and hands.all(func(hand: Worker) -> bool: return hand.carry_oil == 0):
 		_refuse("Boiling a pond burns oil, and the base has none")
 		return
 	for hand: Worker in hands:
@@ -606,7 +606,7 @@ func work_verb(work: Node3D) -> String:
 		return "Operate"
 	if (work is Deposit or work is Pickup) and workers().is_empty() and selected.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
 		return "Haul"
-	if work == null or workers().is_empty():
+	if work == null or workers().is_empty() and (plan_kind(work) == "" or not selected.any(_crewed)):
 		return ""
 	if work is Pipe and (work as Pipe).built():
 		return "Patch"
@@ -642,12 +642,37 @@ func _assign(hands: Array, work: Node3D, at: Vector3) -> void:
 		elif work is Trench:
 			Simulated.send_command(me.send_dig, [hand, work])
 		else:
-			Simulated.send_command(me.send_build, [hand, "B" if work is Bridge else "P" if work is Pipe else "M"])
+			Simulated.send_command(me.send_build, [hand, plan_kind(work)])
 	# A pipe is long: show the leak, or the part of the plan that was meant.
 	var spot := work.position
 	if work is Pipe:
 		spot = (work as Pipe).tear if (work as Pipe).built() else (work as Pipe).near_point(at)
 	_flash(spot, Ui.GOOD)
+
+
+# The letter of the plan this is, or "".
+static func plan_kind(work: Node3D) -> String:
+	return "B" if work is Bridge else "P" if work is Pipe else "T" if work is Trench else "M" if work is Mlrs else ""
+
+
+# A humvee with a worker in it, or on the way there.
+func _crewed(unit: Node3D) -> bool:
+	return unit is Humvee and not unit is Mlrs and Simulated.find_all(Worker).any(func(w: Worker) -> bool: return w.ride == unit or w.board_for == unit)
+
+
+# Humvees with workers aboard build the plan there. All others go to the spot.
+func _go(units: Array, work: Node3D, at: Vector3) -> void:
+	var kind := plan_kind(work)
+	var crewed := units.filter(_crewed) if kind != "" else []
+	for ride: Humvee in crewed:
+		Simulated.send_command(Ui.me().send_build_ride, [ride, kind])
+	var others := units.filter(func(unit: Node3D) -> bool: return not crewed.has(unit))
+	if kind != "" and others.any(func(unit: Node3D) -> bool: return unit is Humvee and not unit is Mlrs):
+		_refuse("Workers have to build it: let some ride along")
+	if others.is_empty():
+		_flash(at, Ui.GOOD)
+	else:
+		_move(others, at)
 
 
 # Units sent to one spot stand side by side there, so they do not push for the same place.
@@ -751,11 +776,14 @@ func place(at: Vector2) -> void:
 	placing = ""
 
 
-# The workers that are selected go and build what is planned. Without any the plan waits, and nobody leaves what they do.
+# The workers that are selected, on foot or in a humvee, go and build what is planned. Without any the plan waits, and nobody leaves what they do.
 func _build_it() -> void:
 	for hand: Worker in workers():
 		if hand.task != placing or placing != "T":
 			Simulated.send_command(Ui.me().send_build, [hand, placing])
+	for ride: Humvee in selected.filter(_crewed):
+		if ride.builds != placing:
+			Simulated.send_command(Ui.me().send_build_ride, [ride, placing])
 
 
 # The first click starts a line. Each one after it plans trenches up to there, and goes on from the end of them.
