@@ -426,8 +426,8 @@ func steam(pond: Vector3, fire: Vector3) -> void:
 	var ball := SphereMesh.new()
 	ball.radius = 2.6
 	ball.height = 5.2
-	ball.radial_segments = 8
-	ball.rings = 4
+	ball.radial_segments = 20
+	ball.rings = 10
 	ball.material = _glow(Color(0.86, 0.9, 0.94, 0.16))
 	(ball.material as StandardMaterial3D).vertex_color_use_as_albedo = true
 	puffs.mesh = ball
@@ -629,8 +629,8 @@ func _flash(at: Vector3, radius: float, color: Color, seconds: float) -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 2.0
-	sphere.radial_segments = 12
-	sphere.rings = 6
+	sphere.radial_segments = 24
+	sphere.rings = 12
 	ball.mesh = sphere
 	var mat := _glow(hot(color, 2.5))
 	ball.material_override = mat

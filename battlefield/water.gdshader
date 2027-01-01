@@ -3,6 +3,7 @@ shader_type spatial;
 // and the picture of what stands over it.
 render_mode specular_disabled;
 #include "res://battlefield/mirror.gdshaderinc"
+#include "res://battlefield/noise.gdshaderinc"
 
 uniform vec3 shallow : source_color = vec3(0.36, 0.34, 0.24);
 uniform vec3 deep : source_color = vec3(0.05, 0.2, 0.24);
@@ -61,13 +62,14 @@ void fragment() {
 	float depth = 1.6 * (1.0 - dot(out_by, out_by));
 	vec3 down = refract(look, up, 0.75);
 	vec2 bed = at.xz + down.xz / max(-down.y, 0.3) * depth;
-	float stone = chance(floor(bed * 1.7) + 300.0);
+	vec2 pebble = stones(bed * 2.1);
+	float stone = pebble.y * (0.4 + 0.6 * pebble.x);
 	float murk = 1.0 - exp(-depth * 1.1);
 	vec3 color = mix(shallow * mix(1.0, 0.75 + 0.5 * stone, close), deep, murk);
 	// Up close it is a sharp net. From the table it would be a pattern of tiles, so only a shimmer is left.
 	float light = mix(0.12, net(bed * 1.3) + 0.4 * net(bed * 2.1 + 9.0), 0.25 + 0.75 * close) * mix(0.35, 1.0, day) * (1.0 - 0.5 * murk);
-	color *= 1.0 + 1.8 * light;
-	color += vec3(0.05, 0.09, 0.085) * light;
+	color *= 1.0 + 1.1 * light;
+	color += vec3(0.03, 0.055, 0.05) * light;
 	float slant = 1.0 - clamp(dot(-look, up), 0.0, 1.0);
 	float shine = 0.06 + 0.94 * pow(slant, 5.0);
 	// Rain breaks up the picture.

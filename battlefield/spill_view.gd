@@ -143,8 +143,8 @@ func _make_drops() -> CPUParticles3D:
 	var bit := SphereMesh.new()
 	bit.radius = 0.06
 	bit.height = 0.12
-	bit.radial_segments = 6
-	bit.rings = 3
+	bit.radial_segments = 12
+	bit.rings = 6
 	var paint := WarView.smoke_paint()
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	bit.material = paint

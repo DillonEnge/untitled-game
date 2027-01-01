@@ -1,10 +1,15 @@
 # A ramp over the pipeline, in the middle of a 6 m length that runs along X. Units cross it along Y, and pipe_view.gd puts one on every third length.
 # Rules.RAMP_HALF and RAMP_TOP follow it: 5.4 by 6.4 at the ground, 4 by 2 on top, 0.85 high. Its slopes run on down to -0.6 (RAMP_ROOT) and a steep foot below them, so no gap shows where the ground falls away. Z-up meters.
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
 iron = loft([(-3, [(-3.6, -5.5), (3.6, -5.5), (3.6, 5.5), (-3.6, 5.5)]), (-0.6, [(-3.2, -4.75), (3.2, -4.75), (3.2, 4.75), (-3.2, 4.75)]), (0, [(-2.7, -3.2), (2.7, -3.2), (2.7, 3.2), (-2.7, 3.2)]), (0.85, [(-2, -1), (2, -1), (2, 1), (-2, 1)])])
 # Cleats across each slope, for grip.
-_cleat = [box(3.9 + 0.32 * i, 0.12, 0.08, at=(0, 1.3 + 0.5 * i, 0.735 - 0.193 * i)) for i in range(4)]
+_cleat = [rbox(3.9 + 0.32 * i, 0.12, 0.08, at=(0, 1.3 + 0.5 * i, 0.735 - 0.193 * i)) for i in range(4)]
 _cleats = union(_cleat)
-dark = _cleats | add(_cleats | mirror(y)) | add(box(3.6, 0.12, 0.06, at=(0, 0.45, 0.86))) | add(box(3.6, 0.12, 0.06, at=(0, -0.45, 0.86)))
+dark = _cleats | add(_cleats | mirror(y)) | add(rbox(3.6, 0.12, 0.06, at=(0, 0.45, 0.86))) | add(rbox(3.6, 0.12, 0.06, at=(0, -0.45, 0.86)))
 # Edges to steer by.
 _edge = tube([(2.5, 3.0, 0.1), (1.94, 1, 0.88), (1.94, -1, 0.88), (2.5, -3.0, 0.1)], r=0.07)
 brass = _edge | add(_edge | mirror(x))

@@ -49,7 +49,8 @@
       <section>
         <h3>Meshes</h3>
         <div>
-        <p>Sculta sources in <span class="path">assets/sculta</span>, Z-up meters, exported to Y-up glTF.</p>
+        <p>Sculta sources in <span class="path">assets/sculta</span>, Z-up meters, exported to Y-up glTF. Run <span class="path">build_assets.sh</span> with names to build only those. The name of a part picks its paint in <span class="path">board_view.gd</span>, and a part like <span class="path">tyre_front</span> takes the one for <span class="path">tyre</span>.</p>
+        <p>The heads and bodies of the two players are in <span class="path">assets/human</span>. They start from CC0 models: the head from the Blender Studio human base meshes, and the suit, hands and skeleton from MakeHuman. <span class="path">build_head.py</span> and <span class="path">build_body.py</span> cut, paint and export them with Blender's Python module. The README there names every source.</p>
         </div>
       </section>
     </div>

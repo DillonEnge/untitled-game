@@ -7,9 +7,9 @@ const HEART := Color(0.78, 0.13, 0.17)
 # A model's part with one of these names keeps this color. The rest takes the color of what it belongs to.
 # These parts are living tissue, on the hearts and the players.
 const TISSUE: Array[String] = ["artery", "vein", "crimson", "coronary"]
-const FLESH: Array[String] = ["skin", "finger", "lips", "crease", "scar", "stubble"]
+const FLESH: Array[String] = ["skin", "lid", "lips", "nail"]
 # These parts give off light of their own color, this many times over.
-const HOT := {"fire": 3.0, "visor": 0.7, "core": 0.7, "fuel": 0.9, "crude": 0.25, "light": 2.5, "iris": 0.25, "tally": 0.0, "screen": 0.3}
+const HOT := {"fire": 3.0, "visor": 0.7, "core": 0.7, "fuel": 0.9, "crude": 0.25, "light": 2.5, "window": 0.7, "tally": 0.0, "screen": 0.3}
 # The strokes below are drawn for a beat this long. A faster heart runs through them faster.
 const BEAT_SEC := 1.1
 # Beats a minute of a heart at rest, slowest and fastest. Each has its own.
@@ -24,10 +24,15 @@ const PARTS := {
 	"deck": Color(0.13, 0.135, 0.15),
 	"tread": Color(0.34, 0.345, 0.37),
 	"iron": Color(0.2, 0.205, 0.225),
-	"suit": Color(0.06, 0.06, 0.07),
+	"suit": Color(0.23, 0.25, 0.32),
+	"shoe": Color(0.07, 0.06, 0.06),
+	"button": Color(0.05, 0.05, 0.06),
+	"tyre": Color(0.045, 0.045, 0.05),
+	"hub": Color(0.3, 0.31, 0.33),
 	"dark": Color(0.12, 0.12, 0.14),
 	"helm": Color(0.09, 0.09, 0.1),
 	"pane": Color(0.16, 0.24, 0.3),
+	"window": Color(1.0, 0.55, 0.18),
 	"light": Color(1.0, 0.95, 0.75),
 	"fire": Color(1.0, 0.75, 0.2),
 	"bark": Color(0.26, 0.18, 0.12),
@@ -36,14 +41,9 @@ const PARTS := {
 	"earth": Color(0.25, 0.19, 0.135),
 	"plank": Color(0.36, 0.26, 0.17),
 	"hair": Color(0.13, 0.115, 0.105),
-	"grey": Color(0.36, 0.345, 0.33),
-	"lips": Color(0.47, 0.28, 0.24),
-	"crease": Color(0.42, 0.27, 0.2),
-	"scar": Color(0.86, 0.68, 0.6),
-	"stubble": Color(0.5, 0.385, 0.32),
-	"white": Color(0.94, 0.93, 0.9),
-	"iris": Color(0.22, 0.38, 0.48),
-	"pupil": Color(0.02, 0.02, 0.02),
+	"lips": Color(0.7, 0.45, 0.38),
+	"lid": Color(0.76, 0.54, 0.43),
+	"nail": Color(0.9, 0.72, 0.64),
 	"valve": Color(0.75, 0.12, 0.08),
 	"wheel": Color(0.75, 0.12, 0.08),
 	"skin": Color(0.82, 0.62, 0.48),
@@ -52,7 +52,7 @@ const PARTS := {
 	"vein": Color(0.2, 0.24, 0.55),
 	"crimson": Color(0.62, 0.05, 0.14),
 	"coronary": Color(1.0, 0.45, 0.2),
-	"roof": Color(0.5, 0.2, 0.13),
+	"roof": Color(0.37, 0.17, 0.12),
 	"hammer": Color(0.24, 0.25, 0.28),
 	"crude": Color(0.42, 0.12, 0.6),
 	"fuel": Color(1.0, 0.62, 0.08),
@@ -64,6 +64,16 @@ const PARTS := {
 	"screen": Color(0.1, 0.85, 0.5),
 	"brass": Color(0.8, 0.58, 0.2),
 	"shirt": Color(0.92, 0.92, 0.9),
+}
+# How each part is finished: how much of it is bare metal, how rough it is, and what its surface is like, see grain().
+# The rest is satin paint.
+const FINISH := {
+	"steel": [0.85, 0.34, "scratch"], "plate": [0.7, 0.36, "scratch"], "jet": [0.9, 0.42, "scratch"], "petal": [0.85, 0.5, "scratch"], "iron": [0.6, 0.5, "scratch"],
+	"brass": [0.95, 0.28, "scratch"], "gun": [0.6, 0.42, "scratch"], "Gun": [0.6, 0.42, "scratch"], "deck": [0.2, 0.7, "cast"], "tread": [0.1, 0.8, "cast"], "dark": [0.1, 0.62, "cast"],
+	"suit": [0.0, 0.85, "weave"], "shirt": [0.0, 0.8, "weave"], "tie": [0.0, 0.42, "weave"], "shoe": [0.0, 0.3, ""], "button": [0.0, 0.35, ""], "foam": [0.0, 1.0, "cast"], "concrete": [0.0, 0.95, "cast"], "earth": [0.0, 1.0, "cast"],
+	"bark": [0.0, 1.0, "cast"], "plank": [0.0, 0.85, "cast"], "pane": [0.5, 0.06, ""], "visor": [0.2, 0.1, ""],
+	"tyre": [0.0, 0.9, "cast"], "hub": [0.7, 0.45, "scratch"], "deposit": [0.8, 0.36, "scratch"], "pickup": [0.9, 0.32, "scratch"], "ingot": [0.95, 0.28, "scratch"], "roof": [0.0, 0.85, "cast"],
+	"building": [0.0, 0.95, "cast"], "rocket": [0.4, 0.35, "scratch"], "interceptor": [0.4, 0.35, "scratch"], "hammer": [0.8, 0.45, "scratch"], "fire": [0.0, 1.0, ""], "light": [0.0, 0.3, ""], "screen": [0.0, 0.1, ""],
 }
 # How far a deployed launcher tips its pod up.
 const POD_TILT := 0.75
@@ -97,6 +107,7 @@ func _process(delta: float) -> void:
 		var lean := humvee.global_basis.orthonormalized().inverse() * WarView.tip(humvee.global_position, humvee.global_basis, Vector2(0.6, 1.2), rules)
 		(humvee.get_node("Model") as Node3D).basis = lean
 		humvee.set_meta("lean", lean)
+		_roll(humvee)
 		if not humvee is Mlrs or (humvee as Mlrs).built():
 			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
 	for worker: Worker in Simulated.find_all(Worker):
@@ -106,7 +117,7 @@ func _process(delta: float) -> void:
 			Hover.step(worker, false, delta)
 			Damage.step(worker, float(worker.hp) / Rules.SOLDIER_HP, false, false)
 	for building: Building in Simulated.find_all(Building):
-		_paint(building, Color(0.66, 0.6, 0.48))
+		_paint(building, Color(0.5, 0.45, 0.35))
 	for trench: Trench in Simulated.find_all(Trench):
 		# war_view.gd paints the dug one.
 		var ghost := trench.get_node("Ghost") as Node3D
@@ -179,6 +190,20 @@ func _process(delta: float) -> void:
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		_paint(head, team(head.slot))
 		_show_ping(head)
+
+
+# Turns the wheels as far as the ground went by under them.
+static func _roll(humvee: Humvee) -> void:
+	var at := humvee.global_position
+	var gone: Vector3 = at - (humvee.get_meta("rolled_at", at) as Vector3)
+	humvee.set_meta("rolled_at", at)
+	if gone == Vector3.ZERO or gone.length() > 3.0:
+		return
+	if not humvee.has_meta("wheels"):
+		humvee.set_meta("wheels", humvee.find_children("tyre_*", "Node3D", true, false) + humvee.find_children("hub_*", "Node3D", true, false))
+	var turn := gone.dot(humvee.global_basis.z) / (0.4 if humvee is Mlrs else 0.3)
+	for wheel: Node3D in humvee.get_meta("wheels"):
+		wheel.rotate_x(turn)
 
 
 # Runs a heart on, and says whether a beat starts now. Its pace follows what its player goes through: it jumps when the case or the
@@ -289,14 +314,18 @@ func _paint(node: Node, color: Color) -> void:
 
 
 func _paint_parts(node: Node, color: Color) -> void:
+	# A part that comes more than once has its place behind the name: tyre_front.
+	var part := String(node.name)
+	if not PARTS.has(part):
+		part = part.get_slice("_", 0)
 	# glass_view.gd shades the one, and visor_view.gd the other.
 	if node.name == "GlassBox" or node.name == "lens":
 		return
 	if color.a < 1.0:
 		# A see-through plan or glow is one color, whatever its parts are.
 		pass
-	elif PARTS.has(String(node.name)):
-		color = PARTS[String(node.name)]
+	elif PARTS.has(part):
+		color = PARTS[part]
 	elif node.name == "Glow":
 		color = GLOW
 	elif node.name == "Ghost":
@@ -312,15 +341,23 @@ func _paint_parts(node: Node, color: Color) -> void:
 	if node is MeshInstance3D or node is MultiMeshInstance3D:
 		var mesh := node as GeometryInstance3D
 		var in_hall := absf(mesh.global_position.z) > Rules.TABLE_HZ or owner_is_head(mesh)
+		# The models in assets/human have their paint on their points.
+		var has_paint := in_hall and mesh is MeshInstance3D and (mesh as MeshInstance3D).mesh is ArrayMesh and ((mesh as MeshInstance3D).mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR != 0
 		if mesh.material_override == null and (color == HEART or String(node.name) in TISSUE or in_hall and String(node.name) in FLESH):
-			mesh.material_override = flesh(in_hall, color)
+			mesh.material_override = flesh(in_hall, color, has_paint)
+		if mesh.material_override == null and in_hall and String(node.name) in ["hair", "eyeball"]:
+			var strands := ShaderMaterial.new()
+			strands.shader = preload("res://battlefield/hair.gdshader") if node.name == "hair" else preload("res://battlefield/eye.gdshader")
+			mesh.material_override = strands
 		if mesh.material_override is ShaderMaterial:
 			return
 		var mat := mesh.material_override as StandardMaterial3D
 		if mat == null:
-			mat = material()
+			mat = material(part, 300.0 if in_hall else 1.0)
 			# The smoke over the battlefield does not reach the players.
 			mat.disable_fog = in_hall
+			if has_paint:
+				painted(mat)
 			if HOT.has(String(node.name)) and color.a >= 1.0:
 				mat.emission_enabled = true
 				mat.emission = color
@@ -333,21 +370,81 @@ func _paint_parts(node: Node, color: Color) -> void:
 		_paint_parts(child, color)
 
 
-static func material() -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.roughness = 0.7
-	# Light along the outline lifts a unit off the ground behind it.
-	mat.rim_enabled = true
-	mat.rim = 0.55
-	mat.rim_tint = 0.4
+# For the models in assets/human. The cloth is woven along its cut, so that it goes with the body.
+static func painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.vertex_color_use_as_albedo = true
+	mat.uv1_triplanar = false
+	mat.uv1_scale = Vector3.ONE * 16.0
 	return mat
 
 
-static func flesh(in_hall: bool, color: Color) -> ShaderMaterial:
+# size is how many units a human meter is here: the players are giants.
+static func material(part := "", size := 1.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	var finish: Array = FINISH.get(part, [0.15, 0.44, "paint"])
+	mat.metallic = finish[0]
+	mat.roughness = finish[1]
+	# Light along the outline lifts a unit off the ground behind it.
+	mat.rim_enabled = true
+	mat.rim = 0.45
+	mat.rim_tint = 0.4
+	if finish[2] != "":
+		mat.normal_enabled = true
+		mat.normal_texture = grain(finish[2])
+		mat.normal_scale = {"scratch": 0.25, "cast": 0.35, "paint": 0.07, "weave": 0.5}[finish[2]]
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * {"scratch": 1.6, "cast": 1.3, "paint": 2.6, "weave": 9.0}[finish[2]] / size
+	return mat
+
+
+static var _grains := {}
+static var _bumps := {}
+
+
+# The small unevenness of a surface, as a picture that repeats: brushed metal, rough cast paint, woven cloth or turf.
+static func grain(kind: String) -> Texture2D:
+	if not _grains.has(kind):
+		var slopes := bumps(kind).get_image()
+		slopes.clear_mipmaps()
+		slopes.bump_map_to_normal_map(9.0 if kind in ["cast", "paint"] else 6.0)
+		slopes.generate_mipmaps()
+		_grains[kind] = ImageTexture.create_from_image(slopes)
+	return _grains[kind]
+
+
+# How high the surface is at each point of the same picture.
+static func bumps(kind: String) -> ImageTexture:
+	if not _bumps.has(kind):
+		var wide := 512 if kind == "turf" else 256
+		var noise := FastNoiseLite.new()
+		noise.seed = 7
+		noise.fractal_octaves = 5 if kind == "turf" else 4
+		noise.frequency = 0.03
+		var high := noise.get_seamless_image(wide, wide)
+		if kind in ["scratch", "weave"]:
+			var fine := high.duplicate() as Image
+			for x in wide:
+				for y in wide:
+					var up := 0.0
+					if kind == "weave":
+						# Twill: threads that pass over two and under two, one further on in each row.
+						up = 0.5 + 0.35 * sin((x + y) * TAU / 8.0) * (0.6 + 0.4 * sin((x - y) * TAU / 4.0)) + 0.15 * fine.get_pixel(x, y).r
+					else:
+						# Long thin lines, each at its own depth.
+						up = 0.6 * fine.get_pixel(x / 16, y * 5 % wide).r + 0.4 * fine.get_pixel(x, y).r
+					high.set_pixel(x, y, Color(up, up, up))
+		high.generate_mipmaps()
+		_bumps[kind] = ImageTexture.create_from_image(high)
+	return _bumps[kind]
+
+
+static func flesh(in_hall: bool, color: Color, face := false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://battlefield/skin.gdshader") if in_hall else preload("res://battlefield/heart.gdshader")
 	mat.set_shader_parameter("paint", color)
 	mat.set_shader_parameter("thin", 0.3 if in_hall and color != HEART else 0.55)
+	if in_hall:
+		mat.set_shader_parameter("face", 1.0 if face else 0.0)
 	return mat
 
 

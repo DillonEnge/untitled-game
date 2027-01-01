@@ -16,9 +16,9 @@ func _run() -> void:
 	for part: MeshInstance3D in mic.find_children("*", "MeshInstance3D", true, false):
 		for point in part.mesh.get_faces():
 			clear = clear and root.get_camera_3d().unproject_position(part.global_transform * point).y > root.size.y * 0.75
-	var finger := head.get_node("Body/Arm").find_child("finger", true, false) as MeshInstance3D
+	var body := head.get_node("Body") as BodyView
 	var key := mic.find_child("key", true, false) as MeshInstance3D
-	var gap := func() -> float: return _edge(finger, -1.0, key) + _edge(key, 1.0, key)
+	var gap := func() -> float: return body.fingertip().y - BodyView.FINGER_R + _edge(key, 1.0, key)
 	var up: float = gap.call()
 	_check(up > 1.0, "a finger waits over its key")
 	var least := [up]
@@ -54,7 +54,7 @@ func _run() -> void:
 	_check(seen[0], "the microphone lights while an order is spoken")
 	await _until(func() -> bool: return paint.emission_energy_multiplier < 0.01, 2.0)
 	_check(paint.emission_energy_multiplier < 0.01, "and goes dark after")
-	_check(absf(least[0]) < 0.6 and absf(gap.call() - up) < 0.1, "the finger presses the key and lets go: %.2f" % least[0])
+	_check(absf(least[0]) < 0.6 and absf(gap.call() - up) < 0.1, "the finger presses the key and lets go: %.2f, %.2f" % [least[0], up])
 	Simulated.send_command(me.send_move, [null, goal])
 	await _ticks(10)
 	_check(int(fx.played.get("order", 0)) == 1, "an order to nobody is not spoken")

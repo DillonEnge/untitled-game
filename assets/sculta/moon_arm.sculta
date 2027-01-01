@@ -1,3 +1,8 @@
 # What holds moon.sculta to the rail: a cap over its top and a socket. Z-up meters.
-_cap = revolve([(0, 5), (8, 5), (6.6, 9), (3.4, 11), (3.4, 23), (0, 23)], segs=12)
-moon_arm = _cap | cut(sphere(8.7, segs=12))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+_cap = revolve([(0, 5), (8, 5), (6.6, 9), (3.4, 11), (3.4, 23), (0, 23)], segs=24)
+moon_arm = _cap | cut(sphere(8.7, segs=24))

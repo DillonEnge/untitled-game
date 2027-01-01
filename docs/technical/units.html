@@ -166,6 +166,7 @@
         <p>While a player is in a soldier, the eyes of that player's head roll back and show only white. <span class="path">head_view.gd</span> reads the commander's mode.</p>
         <p>When the game opens, <span class="path">macro_rig.gd</span> draws the views from the ground and from the flight once behind a cover. Their shaders compile there, not during the first way in.</p>
         <p><span class="path">hands_view.gd</span> draws what the player sees of the unit: the arms and the rifle, or the cab and the wheel. It also moves the head: the kick of a shot, the lean into the thrust of the jet, and the push of the engine of a vehicle. Aim and hits do not follow any of that.</p>
+        <p><span class="path">body_view.gd</span> moves the bodies of the players at the table. The model brings its own skeleton, and the script bends its arms, legs and fingers toward what they reach for. Their breath follows the beat of their heart. <span class="path">head_view.gd</span> turns the head, and the eyes go ahead of it. Both eyes meet on the first thing a ray along the gaze hits. The glass has no body, so it does not stop the ray. None of it reaches the match.</p>
         </div>
       </section>
       <section>

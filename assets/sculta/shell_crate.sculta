@@ -1,5 +1,10 @@
 # Munitions in the rack beside a forge: two rockets in a cradle, 2.2 long, pointing along +Y. Z-up meters, bottom at 0.
-_body = cyl(0.3, 1.5, segs=8, axis=y, at=(0.36, -0.2, 0.42))
-_nose = revolve([(0, 0), (0.3, 0), (0.18, 0.4), (0, 0.6)], segs=8) | rot(-90, 0, 0) | move(0.36, 0.55, 0.42)
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+_body = cyl(0.3, 1.5, segs=24, axis=y, at=(0.36, -0.2, 0.42))
+_nose = revolve([(0, 0), (0.3, 0), (0.18, 0.4), (0, 0.6)], segs=24) | rot(-90, 0, 0) | move(0.36, 0.55, 0.42)
 brass = _body | add(_nose) | add(_body | mirror(x)) | add(_nose | mirror(x))
-dark = box(1.5, 0.22, 0.24, at=(0, -0.6, 0.12)) | add(box(1.5, 0.22, 0.24, at=(0, 0.3, 0.12)))
+dark = rbox(1.5, 0.22, 0.24, at=(0, -0.6, 0.12)) | add(rbox(1.5, 0.22, 0.24, at=(0, 0.3, 0.12)))

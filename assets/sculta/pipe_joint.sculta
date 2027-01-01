@@ -1,3 +1,8 @@
 # Where the oil pipeline turns: a round joint on a concrete block, the same from every side, so the pipe can leave it at any angle. Z-up meters.
-steel = sphere(0.5, segs=10, rings=6) | move(0, 0, 0.42)
-concrete = cyl(0.75, 0.24, segs=8, at=(0, 0, 0.12))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+steel = sphere(0.5, segs=24, rings=12) | move(0, 0, 0.42)
+concrete = cyl(0.75, 0.24, segs=24, at=(0, 0, 0.12))

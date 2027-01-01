@@ -1,19 +1,24 @@
 # The arms a player sees holding the rifle of gun.sculta, in the same place as it. Only the possessed soldier's own view has them.
 # +Y is ahead. Z-up meters.
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.0036
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.006, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
 _right = tube([(0.46, -0.2, 0.62), (0.39, 0.06, 0.7), (0.285, 0.2, 0.79)], r=0.026)
 _left = tube([(-0.06, -0.06, 0.6), (0.06, 0.24, 0.66), (0.235, 0.5, 0.835)], r=0.026)
 _piston = tube([(0.43, -0.2, 0.59), (0.37, 0.08, 0.66)], r=0.011)
 _piston2 = tube([(-0.02, -0.06, 0.57), (0.09, 0.24, 0.625)], r=0.011)
 steel = _right | add(_left) | add(_piston) | add(_piston2)
-_wrist = sphere(0.036, segs=8) | move(0.3, 0.18, 0.775)
-_wrist2 = sphere(0.036, segs=8) | move(0.215, 0.475, 0.815)
-_elbow = sphere(0.04, segs=8) | move(0.39, 0.06, 0.7) | add(sphere(0.04, segs=8) | move(0.06, 0.24, 0.66))
-_palm = box(0.03, 0.06, 0.09) | rot(-18, 0, 0) | move(0.29, 0.215, 0.81)
-_fingers = [box(0.062, 0.017, 0.02, at=(0.258, 0.253 - 0.006 * i, 0.838 - 0.026 * i)) for i in range(3)]
-_palm2 = box(0.07, 0.11, 0.022, at=(0.255, 0.53, 0.84))
-_wraps = [box(0.018, 0.02, 0.055, at=(0.217, 0.492 + 0.028 * i, 0.872)) for i in range(4)]
-_thumb = box(0.018, 0.045, 0.045, at=(0.303, 0.53, 0.866))
+_wrist = sphere(0.036, segs=24) | move(0.3, 0.18, 0.775)
+_wrist2 = sphere(0.036, segs=24) | move(0.215, 0.475, 0.815)
+_elbow = sphere(0.04, segs=24) | move(0.39, 0.06, 0.7) | add(sphere(0.04, segs=24) | move(0.06, 0.24, 0.66))
+_palm = rbox(0.03, 0.06, 0.09) | rot(-18, 0, 0) | move(0.29, 0.215, 0.81)
+_fingers = [rbox(0.062, 0.017, 0.02, at=(0.258, 0.253 - 0.006 * i, 0.838 - 0.026 * i)) for i in range(3)]
+_palm2 = rbox(0.07, 0.11, 0.022, at=(0.255, 0.53, 0.84))
+_wraps = [rbox(0.018, 0.02, 0.055, at=(0.217, 0.492 + 0.028 * i, 0.872)) for i in range(4)]
+_thumb = rbox(0.018, 0.045, 0.045, at=(0.303, 0.53, 0.866))
 dark = _wrist | add(_wrist2) | add(_elbow) | add(_palm) | add(union(_fingers)) | add(_palm2) | add(union(_wraps)) | add(_thumb)
-_cuff = cyl(0.05, 0.15, segs=8, axis=y) | rot(24, 0, 15) | move(0.425, -0.075, 0.66)
-_cuff2 = cyl(0.05, 0.15, segs=8, axis=y) | rot(12, 0, -21) | move(0.005, 0.1, 0.63)
+_cuff = cyl(0.05, 0.15, segs=24, axis=y) | rot(24, 0, 15) | move(0.425, -0.075, 0.66)
+_cuff2 = cyl(0.05, 0.15, segs=24, axis=y) | rot(12, 0, -21) | move(0.005, 0.1, 0.63)
 arms = _cuff | add(_cuff2)

@@ -61,8 +61,8 @@ static func _make(kind: String, vehicle: bool) -> CPUParticles3D:
 		var puff := SphereMesh.new()
 		puff.radius = 0.36 if vehicle else 0.2
 		puff.height = puff.radius * 2.0
-		puff.radial_segments = 6
-		puff.rings = 3
+		puff.radial_segments = 16
+		puff.rings = 8
 		puff.material = WarView.smoke_paint()
 		made.mesh = puff
 		made.amount = 24

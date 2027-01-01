@@ -1,3 +1,8 @@
 # Fire, one meter tall. The view stretches it as it flickers. Z-up meters.
-ember = cone(0.42, 0, 0.8, segs=5, at=(0.06, 0, 0.4)) | add(cone(0.24, 0, 0.6, segs=5, at=(-0.36, 0.14, 0.3))) | add(cone(0.2, 0, 0.5, segs=5, at=(0.38, -0.2, 0.25)))
-fire = cone(0.24, 0, 1.0, segs=5, at=(0.0, 0.0, 0.5))
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+ember = cone(0.42, 0, 0.8, segs=12, at=(0.06, 0, 0.4)) | add(cone(0.24, 0, 0.6, segs=12, at=(-0.36, 0.14, 0.3))) | add(cone(0.2, 0, 0.5, segs=12, at=(0.38, -0.2, 0.25)))
+fire = cone(0.24, 0, 1.0, segs=12, at=(0.0, 0.0, 0.5))

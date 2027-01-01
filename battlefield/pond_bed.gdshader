@@ -6,23 +6,21 @@ uniform vec3 mud : source_color = vec3(0.27, 0.21, 0.15);
 // The part of the way out that the water reaches now.
 uniform float filled = 0.9;
 varying vec3 at;
-
-float chance(vec2 p) {
-	p = fract(p * vec2(0.1031, 0.1137));
-	p += dot(p, p.yx + 33.33);
-	return fract((p.x + p.y) * p.x * 17.0);
-}
+#include "res://battlefield/noise.gdshaderinc"
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec2 grid = at.xz / 0.8;
-	vec2 cut = fract(grid);
-	float clod = chance(floor(grid) + 600.0 + (cut.x > cut.y ? 57.0 : 0.0));
-	float close = 1.0 - smoothstep(0.3, 1.0, max(fwidth(grid.x), fwidth(grid.y)));
-	vec3 color = mix(mud, vec3(0.36, 0.33, 0.29), step(0.93, clod) * close) * mix(1.0, 0.7 + 0.6 * clod, close);
+	float close = 1.0 - smoothstep(0.1, 0.5, fwidth(at.x) + fwidth(at.z));
+	vec4 lump = grain(at * 1.7);
+	vec2 stone = stones(at.xz * 2.1);
+	// Only some of the stones lie bare. Mud covers the rest.
+	float bare = smoothstep(0.45, 0.6, lump.x + 0.35 * (stone.y - 0.5)) * stone.x;
+	vec3 color = mud * (0.6 + 0.7 * lump.x);
+	color = mix(color, mix(vec3(0.3, 0.27, 0.23), vec3(0.42, 0.4, 0.37), stone.y) * (0.55 + 0.45 * stone.x), bare * close);
+	NORMAL = normalize(NORMAL - 0.22 * close * (VIEW_MATRIX * vec4(lump.yzw, 0.0)).xyz);
 	// Darkest at the water.
 	ALBEDO = color * mix(0.45, 0.95, smoothstep(0.0, 0.16, UV.x - filled));
 	ROUGHNESS = 1.0;

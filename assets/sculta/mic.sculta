@@ -1,16 +1,21 @@
 # The microphone each player gives orders into, for the side that sits at -Y, like cable.sculta. It stands on the rim of the table, right of the buttons on the screen, and leans up to the mouth.
 # Its wire goes through the frame of the glass to the field, so orders get there in any weather. The origin is the middle of the table. Z-up meters.
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.36
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.6, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
 _post = tube([(66, -160, 3), (66, -160, 18), (64, -160, 36), (60, -161, 52), (54, -163, 64)], r=1.4)
-_base = revolve([(0, -1.2), (12, -1.2), (12, 0.8), (9.5, 3.2), (3, 4), (0, 4)], segs=14) | move(66, -160, 0)
+_base = revolve([(0, -1.2), (12, -1.2), (12, 0.8), (9.5, 3.2), (3, 4), (0, 4)], segs=24) | move(66, -160, 0)
 _wire = tube([(66, -150, 0.4), (68, -148.6, 0.4), (70, -147.4, 0.4)], r=0.9)
 # Built standing up, then leaned toward the mouth.
 def _lean(part) = part | rot(24, -24, 0) | move(54, -163, 63)
-iron = _post | add(_base) | add(_wire) | add(_lean(cone(2.4, 3.8, 12, segs=10, at=(0, 0, 5))))
+iron = _post | add(_base) | add(_wire) | add(_lean(cone(2.4, 3.8, 12, segs=24, at=(0, 0, 5))))
 # The block for a sign, as reporters have, in the player's color.
-flag = _lean(box(11, 11, 9, at=(0, 0, 15)))
+flag = _lean(rbox(11, 11, 9, at=(0, 0, 15)))
 # Lit while somebody speaks. It is wider than the foam, so its player sees it from above.
-tally = _lean(cyl(8, 1.8, segs=16, at=(0, 0, 20.4)))
+tally = _lean(cyl(8, 1.8, segs=32, at=(0, 0, 20.4)))
 # The foam over the capsule.
-foam = _lean(revolve([(0, 21), (4, 21), (5.8, 24.5), (6.2, 28), (4.9, 32), (2.3, 34), (0, 34.4)], segs=12))
+foam = _lean(revolve([(0, 21), (4, 21), (5.8, 24.5), (6.2, 28), (4.9, 32), (2.3, 34), (0, 34.4)], segs=24))
 # The key to speak, on the right of its foot. body_view.gd pushes it down with the finger of body.sculta.
-key = cyl(3.6, 3, segs=12, at=(71, -157, 3.5))
+key = cyl(3.6, 3, segs=24, at=(71, -157, 3.5))

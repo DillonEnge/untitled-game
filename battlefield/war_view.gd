@@ -20,6 +20,10 @@ const COLORS := {
 	"tree": Color.WHITE,
 	"bark": Color(0.26, 0.18, 0.12),
 }
+# What bends in the wind: how high and wide it is, and how far its top swings, in meters. See sway.gdshader.
+const LEAVES := {"grass": [Vector2(0.5, 0.3), 0.3], "bush": [Vector2(0.7, 0.8), 0.14], "tree": [Vector2(8.3, 2.7), 0.45]}
+# A wind this strong bends them all the way, in meters a second.
+const GALE := 4.0
 # Pairs of bushes, one for each side of the river.
 const BUSHES := 90
 # The most fires, wrecks and pillars of smoke at once. The oldest makes room.
@@ -30,7 +34,7 @@ const SMOKES := 10
 const BURN_SHELL := 14.0
 const BURN_WRECK := 75.0
 # Tufts of grass on the whole table, drawn in squares this wide and only near the camera: from the table they are too small to see.
-const TUFTS := 26000
+const TUFTS := 64000
 const PATCH := 36.0
 const TUFT_SIGHT: Array[float] = [45.0, 85.0, 140.0]
 # The ground map: one point every GRAIN meters. Red is how green the ground is, green is how burned.
@@ -57,6 +61,7 @@ var _seed := -1
 var _ground := MeshInstance3D.new()
 var _damage := 0.0
 var _tread := 0.0
+var _leaves: Array[ShaderMaterial] = []
 var _fires: Array[Node3D] = []
 var _wrecks: Array[Node3D] = []
 var debris := Debris.new()
@@ -95,6 +100,8 @@ func _ready() -> void:
 	_mud.set_shader_parameter("bends", Rules.RIVER_BENDS)
 	_mud.set_shader_parameter("river", Rules.RIVER_HX)
 	_mud.set_shader_parameter("hill_map", hill_map)
+	_mud.set_shader_parameter("fine", BoardView.bumps("turf"))
+	_mud.set_shader_parameter("slopes", BoardView.grain("turf"))
 	_tell_fires()
 	_picture = ImageTexture.create_from_image(_map)
 	_mud.set_shader_parameter("ground_map", _picture)
@@ -167,10 +174,12 @@ func _shape() -> void:
 			var c := _corner(col, row + 1)
 			var d := _corner(col + 1, row + 1)
 			for tri: Array in [[a, b, d], [a, d, c]]:
-				var up: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 				for at: Vector3 in tri:
 					points.append(at)
-					ups.append(up)
+					# The slope between the neighbors, so that light runs smoothly over the hills.
+					var east := ground(at + Vector3(Rules.HILL_CELL, 0.0, 0.0)) - ground(at - Vector3(Rules.HILL_CELL, 0.0, 0.0))
+					var south := ground(at + Vector3(0.0, 0.0, Rules.HILL_CELL)) - ground(at - Vector3(0.0, 0.0, Rules.HILL_CELL))
+					ups.append(Vector3(-east, 2.0 * Rules.HILL_CELL, -south).normalized())
 	# The cut sides of the ground, seen through the glass.
 	for side: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
 		var long := Rules.HILL_COLS if side.x == 0.0 else Rules.HILL_ROWS
@@ -212,6 +221,31 @@ static func ground(at: Vector3) -> float:
 		return hills[i] + (hills[i + 1] - hills[i]) * dx + (far - hills[i + 1]) * dz
 	var side := hills[i + Rules.HILL_COLS + 1]
 	return hills[i] + (side - hills[i]) * dz + (far - side) * dx
+
+
+# Where a look from there in that direction meets the ground.
+static func land(from: Vector3, dir: Vector3) -> Vector3:
+	# Level or upward looks never meet the table: aim far ahead instead.
+	if dir.y > -0.02:
+		return Vector3(from.x + dir.x * 100.0, 0.0, from.z + dir.z * 100.0)
+	# From the height of the hilltops down to the table, until the ray is under the ground.
+	var near := maxf(0.0, (Rules.HILL_TOP - from.y) / dir.y)
+	var last := -from.y / dir.y
+	var steps := clampi(ceili((last - near) / 2.0), 1, 200)
+	for i in steps:
+		var next := near + (last - near) / (steps - i)
+		var spot := from + dir * next
+		if spot.y < ground(spot):
+			for turn in 6:
+				var half := (near + next) * 0.5
+				spot = from + dir * half
+				if spot.y < ground(spot):
+					next = half
+				else:
+					near = half
+			return from + dir * next
+		near = next
+	return from + dir * last
 
 
 static func on_ground(at: Vector3) -> Vector3:
@@ -343,7 +377,6 @@ func _grow() -> void:
 	var tuft := ((scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D", true, false)[0]) as MeshInstance3D).mesh
 	scene.free()
 	var mat := _color("grass")
-	mat.vertex_color_use_as_albedo = true
 	for square: Vector2i in squares:
 		var spots: Array = squares[square]
 		var middle := Vector3((square.x + 0.5) * PATCH, 0.0, (square.y + 0.5) * PATCH)
@@ -483,7 +516,7 @@ func _plant() -> void:
 			var odd := fposmod(now[i].x * 0.37 + now[i].z * 0.61, 1.0)
 			many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, odd * TAU).scaled(Vector3(1.0, 0.9 + 0.3 * odd, 1.0)), now[i]))
 			if many.use_colors:
-				many.set_instance_color(i, Color(0.06, 0.2, 0.13).lerp(Color(0.13, 0.3, 0.11), odd))
+				many.set_instance_color(i, Color(0.13, 0.31, 0.19).lerp(Color(0.25, 0.4, 0.17), odd).srgb_to_linear())
 
 
 # A new match on this machine starts on whole ground, with hills of its own.
@@ -593,16 +626,18 @@ func _paint_walls(trench: Trench) -> void:
 		mesh.layers = MirrorView.HIDDEN
 
 
-func _color(part: String) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.roughness = 1.0
+func _color(part: String) -> Material:
+	if LEAVES.has(part):
+		var leaf := ShaderMaterial.new()
+		leaf.shader = preload("res://battlefield/sway.gdshader")
+		leaf.set_shader_parameter("paint", COLORS[part])
+		leaf.set_shader_parameter("size", LEAVES[part][0])
+		leaf.set_shader_parameter("give", LEAVES[part][1])
+		_leaves.append(leaf)
+		return leaf
+	var mat := BoardView.material("earth")
 	mat.albedo_color = COLORS[part]
-	mat.vertex_color_use_as_albedo = part == "tree"
-	mat.vertex_color_is_srgb = part == "tree"
-	if part in ["tree", "bush", "grass"]:
-		# Leaves let some of the light through.
-		mat.backlight_enabled = true
-		mat.backlight = Color(0.12, 0.16, 0.04)
+	mat.roughness = 1.0
 	return mat
 
 
@@ -645,8 +680,8 @@ func _smoke(at: Vector3, seconds: float) -> void:
 	var puff := SphereMesh.new()
 	puff.radius = 1.0
 	puff.height = 2.0
-	puff.radial_segments = 6
-	puff.rings = 3
+	puff.radial_segments = 16
+	puff.rings = 8
 	puff.material = smoke_paint()
 	var smoke := CPUParticles3D.new()
 	smoke.mesh = puff
@@ -774,6 +809,8 @@ func _process(delta: float) -> void:
 		for smoke in _smokes:
 			smoke.gravity = _lean(air, smoke.position) * 0.22
 		_embers.gravity = _lean(air, eye) * 0.3
+		for leaf in _leaves:
+			leaf.set_shader_parameter("wind", (air.wind(eye) / GALE).limit_length(1.0))
 	for square: Vector2i in _grass:
 		var show: MultiMeshInstance3D = _grass[square]["show"]
 		show.visible = _air.fog_enabled and Vector2(show.position.x - eye.x, show.position.z - eye.z).length() < sight

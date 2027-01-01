@@ -1,6 +1,11 @@
 # What a rocket leaves of a building: low heaps, burned beams and the stumps of two corners. Low, because nothing here stops a walker. Z-up meters.
-_heap = [box(w, w * 0.7, h) | rot(a * 0.4, 11, a) | move(x, y, h * 0.2) for (x, y, w, h, a) in [(-3.4, -2.4, 1.8, 0.7, 12), (-1.6, -2.7, 1.2, 0.5, 50), (2.9, -2.6, 2, 0.7, -20), (3.7, 0.3, 1.5, 0.6, 70), (3, 2.5, 1.9, 0.8, 24), (0.4, 2.7, 1.6, 0.5, -10), (-2.6, 2.4, 2, 0.7, 35), (-3.8, 0.2, 1.3, 0.6, 80), (-0.6, 0.3, 1.7, 0.4, 15), (1.3, -0.7, 1.4, 0.4, 60)]]
-_corner = extrude2d([(-4, 0), (-2.2, 0), (-2.6, 0.5), (-3.1, 0.6), (-3.4, 1.15), (-4, 1)], 2.6, 3, plane="xz")
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+_heap = [rbox(w, w * 0.7, h) | rot(a * 0.4, 11, a) | move(x, y, h * 0.2) for (x, y, w, h, a) in [(-3.4, -2.4, 1.8, 0.7, 12), (-1.6, -2.7, 1.2, 0.5, 50), (2.9, -2.6, 2, 0.7, -20), (3.7, 0.3, 1.5, 0.6, 70), (3, 2.5, 1.9, 0.8, 24), (0.4, 2.7, 1.6, 0.5, -10), (-2.6, 2.4, 2, 0.7, 35), (-3.8, 0.2, 1.3, 0.6, 80), (-0.6, 0.3, 1.7, 0.4, 15), (1.3, -0.7, 1.4, 0.4, 60)]]
+_corner = extrude2d([(-4, 0), (-2.2, 0), (-2.6, 0.5), (-3.1, 0.6), (-3.4, 1.15), (-4, 1)], 2.6, 3, plane="xz") | bevel(sharp, _edge_w, segs=1)
 stone = union(_heap) | add(_corner) | add(_corner | rot(0, 0, 180))
-_beam = [box(0.24, 0.24, l) | rot(b, a, 0) | move(x, y, z) for (x, y, z, l, a, b) in [(-1.2, 0.9, 0.5, 4.6, 82, 14), (1.6, 1.2, 0.5, 4, 80, -30), (0.6, -1.7, 0.45, 5, 84, 6), (-2.6, -0.6, 0.5, 3, 78, 50)]]
+_beam = [rbox(0.24, 0.24, l) | rot(b, a, 0) | move(x, y, z) for (x, y, z, l, a, b) in [(-1.2, 0.9, 0.5, 4.6, 82, 14), (1.6, 1.2, 0.5, 4, 80, -30), (0.6, -1.7, 0.45, 5, 84, 6), (-2.6, -0.6, 0.5, 3, 78, 50)]]
 char = union(_beam)

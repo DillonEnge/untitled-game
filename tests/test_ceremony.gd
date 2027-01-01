@@ -19,14 +19,14 @@ func _run() -> void:
 	_check(mine.carry.origin.length() > 300.0 and other.carry.origin.length() > 300.0, "both start away from the table")
 	await _until(func() -> bool: return Ceremony.opening() > Ceremony.MEET + 0.3, 8.0)
 	await process_frame
-	var gap := (mine.get_node("Model/ArmR/Hand") as Node3D).global_position.distance_to((other.get_node("Model/ArmR/Hand") as Node3D).global_position)
-	_check(gap < 45.0, "their right hands meet over the table: %.0f" % gap)
+	var gap := mine.wrist("R").distance_to(other.wrist("R"))
+	_check(gap < 55.0, "their right hands meet over the table: %.0f" % gap)
 	_check(director.time_left == Rules.MATCH_SEC, "the clock waits")
 	await _until(func() -> bool: return director.stage == MatchDirector.Stage.PLAY, 8.0)
 	await _ticks(3)
 	await process_frame
 	_check(not me.away and me.at_table(me.owner_id), "then the match is on")
-	_check(mine.carry.is_equal_approx(Transform3D.IDENTITY) and (mine.get_node("Arm") as Node3D).visible, "they stand at the table with a hand by the microphone")
+	_check(mine.carry.is_equal_approx(Transform3D.IDENTITY) and mine.fingertip().distance_to(mine.global_transform * BodyView.KEY) < 12.0, "they stand at the table with a hand by the microphone")
 
 	var heart: Heart = Simulated.find_all(Heart).filter(func(one: Heart) -> bool: return one.slot != me.slot)[0]
 	# The player is out in a soldier when it ends.

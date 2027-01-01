@@ -1,2 +1,7 @@
 # The heat lamp's bulb. It glows. battlefield/sky_view.gd turns it to face the table, which lies along -Z here. Z-up meters.
-lamp = revolve([(0, -13), (6.5, -11.5), (10.5, -7), (11, -2), (8, 4), (4, 9), (0, 9)], segs=12)
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
+lamp = revolve([(0, -13), (6.5, -11.5), (10.5, -7), (11, -2), (8, 4), (4, 9), (0, 9)], segs=24)

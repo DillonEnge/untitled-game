@@ -1,3 +1,8 @@
 # Upper half of the lamp's circle, 360 m in radius, standing across the river, from base to base. Z-up meters.
+# Every edge is rounded a little, so that it catches light.
+_edge_w = 0.048
+def least(a, b) = a if a < b else b
+def rbox(x, y, z, at=(0, 0, 0)) = box(x, y, z, at=at) | bevel(all, least(0.08, 0.14 * least(x, least(y, z))), segs=1)
+smooth(42)
 _ring = cyl(361.5, 4, segs=128, axis=y) | cut(cyl(358.5, 6, segs=128, axis=y))
 rail = _ring | cut(box(800, 20, 400, at=(0, 0, -200)))

@@ -137,21 +137,55 @@ func _check_body(cam: Camera3D, screen: Rect2) -> void:
 		var tall_heart := _box(heart.get_node("Model")).size.y / head.global_position.y * 0.67
 		_check(tall_heart > 0.07 and tall_heart < 0.12, "the heart is the size of the player's own")
 		var low := INF
-		for at in _points(head.get_node("Body/Model")):
-			low = minf(low, at.y)
+		for part: MeshInstance3D in head.get_node("Body/Model").find_children("*", "MeshInstance3D", true, false):
+			for at in _posed(part):
+				low = minf(low, at.y)
 		# On a person, the stomach is a bit over half way up.
 		var tall := head.global_position.y + Rules.HEAD_HALF - low
 		_check(-low / tall > 0.5 and -low / tall < 0.62, "the table is at the player's stomach")
+		# The hands rest on the rim, at the foot of the picture, where the microphone is too.
 		var hidden := true
-		for at in _points(head.get_node("Body/Model")):
-			hidden = hidden and (cam.is_position_behind(at) or not screen.has_point(cam.unproject_position(at)))
+		var highest := INF
+		for part: MeshInstance3D in head.get_node("Body/Model").find_children("*", "MeshInstance3D", true, false):
+			var arms: Array[bool] = []
+			var points := _posed(part, arms)
+			for i in points.size():
+				var at := points[i]
+				if not cam.is_position_behind(at) and screen.has_point(cam.unproject_position(at)):
+					hidden = hidden and arms[i]
+					highest = minf(highest, cam.unproject_position(at).y)
 		_check(hidden, "your own body stays out of the resting view")
+		_check(highest > screen.size.y * 0.75, "your hands stay in its lowest quarter: %.0f of %.0f" % [highest, screen.size.y])
 
 
 func _points(node: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for mesh: MeshInstance3D in ([node] if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false)):
 		out.append_array(mesh.global_transform * mesh.mesh.get_faces())
+	return out
+
+
+# The corners of a part as its bones bend it, in the world, and which of them belong to an arm. Without a screen the engine does not bend it.
+func _posed(part: MeshInstance3D, arms: Array[bool] = []) -> PackedVector3Array:
+	if part.skin == null:
+		return part.global_transform * part.mesh.get_faces()
+	var frame := part.get_node(part.skeleton) as Skeleton3D
+	var out := PackedVector3Array()
+	for i in part.mesh.get_surface_count():
+		var parts := part.mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = parts[Mesh.ARRAY_BONES]
+		var shares: PackedFloat32Array = parts[Mesh.ARRAY_WEIGHTS]
+		for k in points.size():
+			var at := Vector3.ZERO
+			for way in 4:
+				var bind := bones[k * 4 + way]
+				var bone := part.skin.get_bind_bone(bind) if part.skin.get_bind_name(bind) == &"" else frame.find_bone(part.skin.get_bind_name(bind))
+				at += frame.get_bone_global_pose(bone) * part.skin.get_bind_pose(bind) * points[k] * shares[k * 4 + way]
+				if way == 0:
+					var called := frame.get_bone_name(bone)
+					arms.append(["Arm", "Fore", "Wrist", "Hand", "Finger"].any(func(one: String) -> bool: return called.begins_with(one)))
+			out.append(frame.global_transform * at)
 	return out
 
 
