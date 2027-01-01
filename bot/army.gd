@@ -184,7 +184,8 @@ func lead(me: Commander, knowledge: BotKnowledge) -> Array:
 	var at := target.position + Vector3(0.0, AIM_Y, 0.0)
 	# Charges first. All get away from the fuses by themselves, and shoot from farther off after the blast.
 	if not carriers.is_empty() and target.glass_hp > 0:
-		var wall := target.position + Vector3((Rules.PLINTH.x + 1.5) * signf(_stand.x - target.position.x), 0.0, clampf(_stand.z - target.position.z, -12.0, 12.0))
+		# Far enough from the corner that those beside it have the wall before them too.
+		var wall := target.position + Vector3((Rules.PLINTH.x + 1.5) * signf(_stand.x - target.position.x), 0.0, clampf(_stand.z - target.position.z, -7.0, 7.0))
 		var close := me.planters()
 		if body.flat(wall) > 2.0:
 			_at_wall = Match.time
