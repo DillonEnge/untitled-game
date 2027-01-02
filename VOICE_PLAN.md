@@ -1,6 +1,6 @@
 # Voice plan: speak your orders
 
-Status on 2027-01-01: built, for the Windows build only, and off at first. The trained add-on comes close to the goal and misses it, see [What the training did](#what-the-training-did). The add-on is downloaded from the release `voice-orders-1` of this repository. Open: a run on a real Windows desktop with a graphics card, and real voices.
+Status on 2027-01-01: built, for the Windows build only, and off at first. The trained add-on comes close to the goal and misses it, see [What the training did](#what-the-training-did). The add-on is downloaded from the release `voice-orders-1` of this repository. The licenses are in `licenses/Spoken orders.txt`, and the player docs in `docs/command.html`. Open: a run on a real Windows desktop with a graphics card, and real voices.
 
 ## What the player gets
 

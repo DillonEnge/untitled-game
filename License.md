@@ -33,7 +33,8 @@ This repository contains source code, tools, tests, documentation, models, sound
    a. `addons/purr`, see `addons/purr/LICENSE`
    b. The Barlow fonts in `docs/fonts` and `launcher/fonts`, see the `OFL.txt` in each
    c. The public domain (CC0) recordings that some files in `assets/sound` were made from, named in the scripts in that folder
-   d. The Godot Engine in the compiled releases, see https://godotengine.org/license
+   d. The Godot Engine in the compiled releases, and the works in it, see `licenses/Godot.txt`
+   e. The programs and models for spoken orders, which the game downloads from their makers when a player asks for them, see `licenses/Spoken orders.txt`. The add-on `oil-and-iron-orders-1.gguf` is not among them: it is part of the Software
 
 7. Contributions. If you send a change, you confirm that it is yours to give, and you give the copyright holder a permanent, worldwide, irrevocable, royalty-free right to use, change, license and sell it.
 
