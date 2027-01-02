@@ -10,7 +10,7 @@ enum Quality { AUTO, LOW, MEDIUM, HIGH, ULTRA, CUSTOM }
 const FIRST := {
 	"look": 1.0, "invert": false, "fullscreen": false, "labels": true, "hints": true, "ui": 1.0, "sound": 0.8, "music": 0.6, "fps": false,
 	"flashes": true, "shake": 1.0, "colors": 0, "bright": 1.0, "limit": 0, "quality": Quality.AUTO,
-	"res": 1.0, "msaa": 1, "shadows": 2, "bloom": true, "ao": true, "mirror": true, "clouds": 0, "grass": 1, "effects": true,
+	"res": 1.0, "msaa": 1, "shadows": 2, "bloom": true, "ao": true, "mirror": true, "clouds": 0, "grass": 1, "effects": true, "voice": false,
 }
 const LIMITS := {
 	"look": [0.4, 2.5], "ui": [0.8, 1.6], "sound": [0.0, 1.0], "music": [0.0, 1.0], "shake": [0.0, 1.0], "colors": [0, 1], "bright": [0.85, 1.2],
@@ -66,6 +66,8 @@ var clouds := 0
 # How far the grass reaches: 0 is near.
 var grass := 1
 var effects := true
+# Spoken orders. Only a desktop has them, see voice/store.gd.
+var voice := false
 
 # How many of DROPS Auto has taken.
 var dropped := 0

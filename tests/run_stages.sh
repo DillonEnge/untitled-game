@@ -20,6 +20,8 @@ for name in stage0 stage1 stage2 stage3 stage4 stage5 stage6 legible controls to
     pipe settings possess sight air storm arms mlrs trench economy forge humvee drive squad feedback rts orders ai auth_off busy dig neck route scenery woods bot bot_raid bot_plan bot_guard operator clock mic base belt hills ponds ramp supply ceremony visor flash reserve seats queue volley bullet ram charge duo weather bot_weather bot_human pace haul build_ride bot_haul traffic; do
   run "$name" --fixed-fps 120 --script "res://tests/test_$name.gd"
 done
+# Stands in for a folder with the programs. The test has its own in their place.
+run voice --fixed-fps 120 --script res://tests/test_voice.gd -- --voice=/nowhere
 run host_leave --script res://tests/host_leave.gd
 # These two log in to a real auth-me service, so they need its accounts.
 if [ -n "${AUTH_TEST_EMAIL:-}" ]; then

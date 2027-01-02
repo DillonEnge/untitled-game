@@ -1,6 +1,9 @@
 class_name Orders
 extends Node3D
 
+# These units get an order by hand.
+signal by_hand(units: Array)
+
 # Table play on this machine: what is selected, what is being placed, and the orders sent for it.
 # Nothing here is part of the match. Every order goes out as a command, one for each unit.
 
@@ -495,6 +498,7 @@ func serves(launcher: Node3D, work: Node3D, ground: Vector3) -> bool:
 
 # Whatever this sends is added to what the units have to do, if later is true.
 func chained(later: bool, what: Callable) -> void:
+	by_hand.emit(selected)
 	if later:
 		Simulated.send_command(Ui.me().send_chain, [true])
 	what.call()
@@ -565,12 +569,9 @@ func _charged() -> Array:
 # Each soldier with a charge plants it at the near side of this. The rest stay where they are.
 func _blow_up(target: Node3D) -> void:
 	var rules: Rules = Simulated.find_all(Rules)[0]
-	var middle := rules.machine_middle(target as Machine) if target is Machine else target.position
-	var half := Rules.PLINTH if target is Heart else rules.machine_half(target as Machine) if target is Machine else Vector3(1.0, 0.0, 1.5)
-	half += Vector3(1.5, 0.0, 1.5)
 	for soldier: Soldier in _charged():
-		var at := Vector3(clampf(soldier.position.x, middle.x - half.x, middle.x + half.x), 0.0, clampf(soldier.position.z, middle.z - half.z, middle.z + half.z))
-		Simulated.send_command(Ui.me().send_plant, [soldier, at, middle])
+		var spots := rules.plant_spot(target, soldier.position)
+		Simulated.send_command(Ui.me().send_plant, [soldier, spots[0], spots[1]])
 
 
 # Fills the seats of this one with the nearest, a soldier for the wheel first. Those left over go to the next humvees around it.

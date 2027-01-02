@@ -71,14 +71,14 @@ func _gather(me: Commander) -> void:
 				continue
 		if soldier.visible and soldier != me.possessed:
 			var holds := soldier.duty == Soldier.Duty.HOLD and soldier.belt <= 0.0
-			_add(soldier, "Soldier" + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "soldier", float(soldier.hp) / Rules.SOLDIER_HP, 1.2, "operate" if soldier.operates() else "hold" if holds else "arms" if soldier.duty == Soldier.Duty.FETCH else "")
+			_add(soldier, str(soldier.get_meta("call", "Soldier")) + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "soldier", float(soldier.hp) / Rules.SOLDIER_HP, 1.2, "operate" if soldier.operates() else "hold" if holds else "arms" if soldier.duty == Soldier.Duty.FETCH else "")
 	for worker: Worker in Simulated.find_all(Worker):
 		if worker.visible:
 			var badge := "idle" if worker.idle() else "mine" if worker.task == "O" else "operate" if worker.task == "F" else "steam" if worker.task == "S" else "build" if worker.task != "" else ""
-			_add(worker, ("Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
+			_add(worker, (str(worker.get_meta("call")) if worker.has_meta("call") else "Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
 	for humvee: Humvee in Simulated.find_all(Humvee):
 		if not humvee is Mlrs and (me.possessed == null or me.possessed.ride != humvee):
-			_add(humvee, "Humvee %d/%d" % [humvee.people(), humvee.seats()] + (", metal %d" % humvee.hauled() if humvee.hauled() > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "build" if humvee.builds != "" else "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
+			_add(humvee, "%s %d/%d" % [humvee.get_meta("call", "Humvee"), humvee.people(), humvee.seats()] + (", metal %d" % humvee.hauled() if humvee.hauled() > 0 else "") + ", arms %d" % humvee.arms + (", to the MLRS" if humvee.serves != null else "") + _fuel(humvee), 4, Ui.team(humvee.slot), "humvee", float(humvee.hp) / Rules.HUMVEE_HP, 2.0, "build" if humvee.builds != "" else "haul" if humvee.haul != Vector3.ZERO else "arms" if humvee.serves != null else "")
 	for heart: Heart in Simulated.find_all(Heart):
 		_add(heart, "Heart %d" % heart.hp + (", glass %d" % heart.glass_hp if heart.glass_hp > 0 else ""), 1, Ui.team(heart.slot), "", float(heart.hp) / Rules.HEART_HP, Rules.HEART_HALF.y)
 	for machine: Machine in Simulated.find_all(Machine):
@@ -120,7 +120,7 @@ func _add_squad(all: Array) -> void:
 		health += float(soldier.hp) / Rules.SOLDIER_HP / all.size()
 		holds = holds and soldier.duty == Soldier.Duty.HOLD
 		dry = dry or soldier.rounds <= Rules.ROUNDS / 4
-	_add(all[0], "Squad of %d" % all.size() + (", holding" if holds else "") + (", low on rounds" if dry else ""), 5, Ui.team(all[0].team_slot), "squad", health, 1.2, "hold" if holds else "arms" if dry else "")
+	_add(all[0], "%s of %d" % [all[0].get_meta("call", "Squad"), all.size()] + (", holding" if holds else "") + (", low on rounds" if dry else ""), 5, Ui.team(all[0].team_slot), "squad", health, 1.2, "hold" if holds else "arms" if dry else "")
 	_items[-1].at = _orders.middle(all[0])
 	_items[-1].all = all
 

@@ -1,6 +1,6 @@
 # Voice plan: speak your orders
 
-Status: researched and measured on 2027-01-01. Nothing of it is in the game yet. Windows build only.
+Status on 2027-01-01: built, for the Windows build only, and off at first. The trained add-on comes close to the goal and misses it, see [What the training did](#what-the-training-did). Open: a place to download the add-on from, a run on real Windows, and real voices.
 
 ## What the player gets
 
@@ -17,14 +17,14 @@ Status: researched and measured on 2027-01-01. Nothing of it is in the game yet.
 |---|---|---|---|
 | Microphone | Godot's own capture | | |
 | Speech to text | [Moonshine v2 base](https://github.com/moonshine-ai/moonshine), English, on the processor | MIT | 106 MB |
-| Runs it | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4, its ready-made server program | Apache-2.0 | 26 MB |
-| Text to orders | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit, on the graphics card, later trained on this game | Apache-2.0 | 2.6 GB |
+| Runs it | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4, its ready-made program, started once for each order | Apache-2.0 | 32 MB |
+| Text to orders | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit, on the graphics card, with an add-on of 42 MB that is trained on this game | Apache-2.0 | 2.6 GB |
 | Runs it | [llama.cpp](https://github.com/ggml-org/llama.cpp) server, Vulkan build | MIT | 29 MB |
 | Checks and carries out | Our own GDScript | | |
 
-The two servers are separate programs that listen on this computer only. The game starts them, talks to them with `WebSocketPeer` and `HTTPRequest`, and stops them. So there is no native code to write, and a crash in one of them cannot take the game down.
+Both are separate programs, so there is no native code to write, and a crash in one of them cannot take the game down. The model stays loaded in a server that listens on this computer only, on a free port and with a new key each time, and the game stops it when it quits. It lets go of its memory after ten minutes without an order. The speech program gets one sound file, writes the text and ends, and the file is deleted. Its server form is not used, because it can only listen to the whole network, and Windows would ask about the firewall. That costs about half a second for each order.
 
-**The download is 2.7 GB and for desktops only.** It is never part of the game's own download. The option shows, and the download can start, only where all of this is true:
+**The download is 2.9 GB and for desktops only.** It is never part of the game's own download. The option shows, and the download can start, only where all of this is true:
 
 - It is the exported Windows program: `OS.has_feature("windows")`, and neither `web` nor `mobile`. The check sits in the one function that fetches, and not only in the menu, so no other path can start it.
 - The player turned voice on and agreed to the size, which the menu shows first. Nothing is fetched by itself.
@@ -95,12 +95,40 @@ Voice to orders with the 4B model: Moonshine got 55 of 96 named orders and 23 of
 
 **What that means**
 
-- It is fast enough: about 0.6 s from the last word to the first order, counted from when the key is let go.
+- It is fast enough: in the game about 1.2 s from when the key is let go to the first order, half of it for the speech program.
 - It is not good enough yet. A little over half is right. A player needs at least nine in ten.
 - A bigger model does not help. What helped was the format, the examples and the grammar. What is left are misunderstandings of this game's own words, such as "two workers and a humvee", and words heard wrong, such as "Brigade Trench" for "Dig a trench".
 - So the model has to be trained on this game. That is the heart of this plan.
 
-These numbers are kind to us. The prompt was improved while looking at the same 36 orders, and synthetic voices do not stumble or shout. Not measured: graphics memory in use, the cost to the frame time while the game runs, other graphics cards, and real players.
+These numbers are kind to us. The prompt was improved while looking at the same 36 orders, and synthetic voices do not stumble or shout. Not measured: other graphics cards and real players.
+
+**Beside the game**, web build before a match, 2560 by 1440, same card:
+
+| | Middle frame | Slowest 1% |
+|---|---|---|
+| Game alone | 10.4 ms | 12.0 ms |
+| Model loaded and quiet | 10.5 ms | 14.9 ms |
+| Model thinking without a break | 13.8 ms | 17.4 ms |
+
+The model takes 3.0 GB of graphics memory.
+
+## What the training did
+
+The add-on was trained three times on the card above, from examples whose answers our own code wrote and Qwen3.5-35B worded. The scores are for written orders on two sets that nobody had looked at when rounds 1 and 2 were made, 117 orders together (`test2.json` and `test3.json` in `tools/voice/`). Round 1 was asked only the first.
+
+| | Named orders | Ideas | No order meant |
+|---|---|---|---|
+| Goal | 90% | 80% | |
+| Not trained | 43 of 58 (74%) | 22 of 46 (48%) | 12 of 13 |
+| Round 1 | 23 of 31 (74%) | 10 of 21 (48%) | 5 of 5 |
+| **Round 2, kept** | 51 of 58 (88%) | 36 of 46 (78%) | 12 of 13 |
+| Round 3 | 51 of 58 (88%) | 39 of 46 (85%) | 9 of 13 |
+
+Round 3 got more ideas and everyday talk, and went on from round 2 for a shorter time. It understood ideas better, but it fired rockets at "Right, where were we", and on the older `test.json` it fell from 50 to 44 of 58 named orders. So round 2 is the one to use.
+
+- Examples that do not hold what they teach do the most harm. "We need a clear path over the crossing" as an order to clear the sky taught the model to clear the sky whenever a crossing came up.
+- Every kind of order has to come up equally often. The first set had a thousand orders to the forge and eleven to aim.
+- The chains are not played in the simulation before they are used, as step 1 above planned, and no mishearings were added. Both are open.
 
 ## Where the training data comes from
 
@@ -133,7 +161,7 @@ Each ends with something that can be tried, and the first two decide whether the
 1. **Test set.** Move the test scripts to `tools/voice/`. Have people write 300 orders in many wordings, a third of them ideas, with the chains that count as right. Put 100 aside that nobody looks at while tuning. Speak them with good synthetic voices, and have a few people read 50 aloud into ordinary headsets as the final check.
 2. **Training.** See "Where the training data comes from". Train a small add-on (LoRA) for the 4B model, and for a 2B one, which would halve the memory. Add the mishearings of Moonshine to the training text. **Go on only at 90% of named orders and 80% of ideas on the orders put aside.** Otherwise voice stays at named orders, or waits for better models.
 3. **Orders from text.** A line to type into, in the game: text, grammar, model, orders, chains across units, answer on the radio. Tests use a made-up model, so CI needs no download.
-4. **Voice.** Hold to talk. The talk key is the one left of 1 (`KEY_QUOTELEFT`), since every letter is taken, and a thumb button of the mouse does the same. Today an order lights the microphone for 0.9 seconds (`head.speak_left`). Holding the key keeps it lit, through one new command that says when a player starts and stops talking. `BodyView` has the finger, the key and the ring already, and `HeadView` the mouth. Words for "here" and "that" get the pointer of their moment. Radio answers come as text, with a short crackle.
+4. **Voice.** Hold to talk. The talk key is Tab, since every letter is taken, and a thumb button of the mouse does the same. Today an order lights the microphone for 0.9 seconds (`head.speak_left`). Holding the key keeps it lit, through one new command that says when a player starts and stops talking. `BodyView` has the finger, the key and the ring already, and `HeadView` the mouth. Words for "here" and "that" get the pointer of their moment. Radio answers come as text, with a short crackle.
 5. **Shipping.** Download and check the models from the menu, start and stop the servers, fall back to the processor, check every guard of the download, show when voice is not ready. Measure the frame time and memory beside a running match on at least two graphics cards. Notices for all licenses.
 6. **Later.** Let the same model choose the bot's plan, see [BOT_PLAN.md](BOT_PLAN.md), and give the units spoken voices.
 
