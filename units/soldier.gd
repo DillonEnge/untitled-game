@@ -9,7 +9,8 @@ enum Duty { HOLD, MOVE, ATTACK, FOLLOW, FETCH, STEERED }
 # What a shot met. The effects read it.
 # What a round struck, for the sound of it.
 enum On { DIRT, METAL, WOOD, STONE, GLASS, WET }
-enum Hit { NOTHING, COVER, HURT, HELMET }
+# DEEP is a crack driven deeper or a rocket set off, TYRE a tyre gone flat.
+enum Hit { NOTHING, COVER, HURT, HELMET, DEEP, TYRE }
 
 # How long after its next shot is ready a soldier still gives itself away: its muzzle flash, and its head if it is in a trench.
 const SHOWS := 1.0
@@ -96,6 +97,15 @@ func follow(who: Soldier, side: float) -> void:
 	file = side
 	mark_left = 0.0
 	change_duty(Duty.FOLLOW)
+
+
+# How many follow it.
+func squad_size() -> int:
+	var count := 0
+	for other: Soldier in Simulated.find_all(Soldier):
+		if other.duty == Duty.FOLLOW and other.leader == self and other.hp > 0:
+			count += 1
+	return count
 
 
 # The squad shoots this next. A unit is tracked as it moves, anything else is a spot.
@@ -214,6 +224,14 @@ func _step(delta: float, input: PlayInput) -> void:
 		shape.disabled = true
 		position = ride.position
 		velocity = Vector3.ZERO
+		if gunning():
+			if owner_id == 0:
+				# It looks ahead until it finds something to shoot.
+				quaternion = ride.quaternion
+				try_hold_shot(delta)
+			else:
+				quaternion = Quaternion(Vector3.UP, input.yaw)
+				pull_trigger(input)
 		return
 	if ride != null:
 		ride = null
@@ -246,10 +264,28 @@ func _step(delta: float, input: PlayInput) -> void:
 	velocity.z = glide.z
 	step_body(delta)
 	quaternion = facing
+	pull_trigger(input)
+
+
+# Whether it stands in the hatch of a humvee, where it can shoot.
+func gunning() -> bool:
+	return ride != null and is_instance_valid(ride) and ride.gunners().has(self)
+
+
+# Where it stands: on the ground, or in the hatch of its humvee.
+func feet() -> Vector3:
+	return ride.position + ride.frame() * ride.hatch(self) if gunning() else position
+
+
+func eyes() -> Vector3:
+	return feet() + Vector3(0.0, Rules.EYE_H, 0.0)
+
+
+func pull_trigger(input: PlayInput) -> void:
 	if input.fire and gun_wait <= 0.0:
 		gun_wait = Rules.GUN_RELOAD
 		if rounds > 0:
-			shoot(facing, input.pitch)
+			shoot(quaternion, input.pitch)
 		else:
 			var here := position
 			Simulated.view(func(): Fx.live.dry(here))
@@ -378,6 +414,9 @@ func fires() -> bool:
 
 # Where others look for it. Down in a trench it is out of sight along the ground, until it shoots and its head shows.
 func seen_at() -> Vector3:
+	if gunning():
+		# The chest, over the roof.
+		return feet() + Vector3(0.0, 0.22, 0.0)
 	for rules: Rules in Simulated.find_all(Rules):
 		if fires() and rules.dip(position) < -0.4:
 			return position + Vector3(0.0, 0.35, 0.0)
@@ -440,11 +479,13 @@ func try_shot(at: Vector3, reach: float, delta: float) -> void:
 	wind = 0.0
 	# Nobody is as quick as the next one, nor as quick as the last time, so a squad does not shoot as one.
 	gun_wait = Rules.AI_RELOAD * randf_range(0.6, 1.4)
-	var eye := position + Vector3(0.0, Rules.EYE_H, 0.0)
-	var to := at + Vector3(0.0, 0.6, 0.0) - eye
+	var to := at + Vector3(0.0, 0.6, 0.0) - eyes()
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
 	# It fires toward the enemy, with hands that are never quite still.
 	var off := scatter() * Rules.AI_STRAY
+	if ride != null:
+		# Twice as far from one that drives at full speed.
+		off *= 1.0 + ride.velocity.length() / Rules.HUMVEE_SPEED
 	shoot(Quaternion(Vector3.UP, off.x) * quaternion, pitch + off.y)
 
 
@@ -460,10 +501,9 @@ func snipe(at: Vector3) -> void:
 
 
 func sees(at: Vector3) -> bool:
-	var eye := position + Vector3(0.0, Rules.EYE_H, 0.0)
 	var target := at + Vector3(0.0, 0.6, 0.0)
 	for rules: Rules in Simulated.find_all(Rules):
-		return rules.clear_line(eye, target)
+		return rules.clear_line(eyes(), target)
 	return true
 
 
@@ -484,13 +524,13 @@ func shoot(facing: Quaternion, pitch: float) -> void:
 	bullet.slot = team_slot
 	bullet.gunner = self
 	bullet.shooter = owner_id
-	bullet.start = position + Vector3(0.0, Rules.EYE_H, 0.0)
+	bullet.start = eyes()
 	bullet.position = bullet.start
 	bullet.velocity = turned * Vector3(0.0, 0.0, -Rules.GUN_SPEED)
 	bullet.drift = turned * Vector3(side.x, side.y, 0.0) * Rules.GUN_DRIFT
 	bullet.barrel = facing * Vector3(0.26, 0.88 - Rules.EYE_H, -0.8)
 	add_sibling(bullet)
-	var muzzle := position + facing * Vector3(0.26, 0.88, -0.8)
+	var muzzle := feet() + facing * Vector3(0.26, 0.88, -0.8)
 	var shooter := owner_id
 	Simulated.view(func():
 		Fx.live._count("tracer")

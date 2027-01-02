@@ -1,7 +1,8 @@
 extends Control
 
 # Names, health and icons drawn over the board at one size, however far away the piece is.
-# Only for the player's own pieces and for what belongs to nobody. Nothing floats over what is the enemy's.
+# Only for the player's own pieces and for what belongs to nobody. Nothing floats over what is the enemy's, but what the player saw from
+# inside a soldier stays marked where it was for a while: the glasses remember it.
 # Names give way to each other: the important one is drawn, and one that would cover it is left out.
 
 const ICON := 9.0
@@ -62,18 +63,18 @@ func _gather(me: Commander) -> void:
 	var table := me.mode == Commander.Mode.TABLE
 	var squads := {}
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		if table and soldier.visible and soldier.team_slot == me.slot and soldier.hp > 0 and soldier.squad != 0:
+		if table and soldier.visible and soldier.ride == null and soldier.team_slot == me.slot and soldier.hp > 0 and soldier.squad != 0:
 			var all: Array = squads.get(soldier.squad, _orders.mates(soldier))
 			squads[soldier.squad] = all
 			if all.size() > 1:
 				if soldier == all[0]:
 					_add_squad(all)
 				continue
-		if soldier.visible and soldier != me.possessed:
+		if soldier.visible and soldier.ride == null and soldier != me.possessed:
 			var holds := soldier.duty == Soldier.Duty.HOLD and soldier.belt <= 0.0
 			_add(soldier, str(soldier.get_meta("call", "Soldier")) + ("" if soldier.helmet else ", no helmet") + (", at the forge" if soldier.operates() else ", holding" if holds else "") + _rounds(soldier), 5, Ui.team(soldier.team_slot), "soldier", float(soldier.hp) / Rules.SOLDIER_HP, 1.2, "operate" if soldier.operates() else "hold" if holds else "arms" if soldier.duty == Soldier.Duty.FETCH else "")
 	for worker: Worker in Simulated.find_all(Worker):
-		if worker.visible:
+		if worker.visible and worker.ride == null:
 			var badge := "idle" if worker.idle() else "mine" if worker.task == "O" else "operate" if worker.task == "F" else "steam" if worker.task == "S" else "build" if worker.task != "" else ""
 			_add(worker, (str(worker.get_meta("call")) if worker.has_meta("call") else "Operator" if worker.task == "F" else "Worker") + (", metal" if worker.carry_metal > 0 else "") + (", oil" if worker.carry_oil > 0 else "") + (", idle" if worker.idle() else ""), 7, Ui.team(worker.team_slot), "worker", worker.hp / 3.0, 1.2, badge)
 	for humvee: Humvee in Simulated.find_all(Humvee):
@@ -153,11 +154,33 @@ func _draw() -> void:
 	var on_foot := me.mode in [Commander.Mode.POSSESSED, Commander.Mode.SPECTATING]
 	if not on_foot:
 		_draw_orders(me)
+		_draw_scouted()
 	_draw_items(on_foot)
 	if on_foot and me.possessed != null and is_instance_valid(me.possessed):
 		_draw_way_back(me)
+		if _orders.refusal != "":
+			_say(get_viewport_rect().size * 0.5 + Vector2(18.0, 26.0), _orders.refusal, Ui.BAD, 14)
 	elif _orders.at_table():
 		_draw_pointer()
+
+
+# What the glasses saw through the eyes of a soldier, where it was last. It fades as it gets old, and is left out where it can be seen now.
+func _draw_scouted() -> void:
+	for fact in _orders.scouted.facts():
+		var unit := fact.unit as Node3D
+		var at := (fact.at as Vector3) + Vector3(0.0, 0.8, 0.0)
+		if _cam.is_position_behind(at) or unit.has_meta("seen") and unit.get_meta("seen"):
+			continue
+		var old: float = Match.time - float(fact.when)
+		var clear := clampf(1.0 - old / BotKnowledge.GLASSES, 0.0, 1.0)
+		var spot := _cam.unproject_position(at)
+		var art := "soldier" if unit is Soldier else "worker" if unit is Worker else "mlrs" if unit is Mlrs else "humvee"
+		var color := Ui.team(1 - Ui.me().slot)
+		draw_circle(spot, ICON + 1.5, Color(0, 0, 0, clear))
+		draw_circle(spot, ICON, Color(color.darkened(0.45), clear))
+		draw_texture_rect(_art(art), Rect2(spot - Vector2.ONE * ICON * 0.78, Vector2.ONE * ICON * 1.56), false, Color(1, 1, 1, clear))
+		draw_arc(spot, ICON + 4.0, 0.0, TAU * clear, 24, Color(color.lightened(0.35), clear), 2.0, true)
+		_say(spot + Vector2(ICON + 7.0, 4.0), "%d s ago" % ceili(old), Color(color.lightened(0.35), clear))
 
 
 # How much of a piece shows from the seat. Walls, trees and hills hide its foot, its top or both, and cloud and fog dim it before

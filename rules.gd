@@ -108,6 +108,9 @@ const LATE := 60.0
 const MATCH_SEC := 900.0
 # Glass around the heart takes hits first. The heart can be hurt only after this is gone.
 const GLASS_HP := 200
+# A round this near an earlier blow finds the glass cracked, and does more with each, up to this many times as much.
+const CRACK_REACH := 0.6
+const CRACK_MOST := 3
 # After the glass breaks, the heart loses 1 hp on this beat.
 const HEART_BLEED := 1.0
 # Covers the whole base, the top of the heart included.
@@ -142,6 +145,18 @@ const HUMVEE_BOARD := 3.0
 const RAM := 0.5
 # A soldier at the wheel and three more, soldiers or workers.
 const HUMVEE_SEATS := 4
+# This many of the soldiers aboard stand in the hatch of its roof and shoot. Where their feet are then, from the middle of the humvee,
+# and how far from each other.
+const HATCH := 2
+const HATCH_AT := Vector3(0.0, 0.62, 0.26)
+const HATCH_GAP := 0.4
+# What each flat tyre takes of a vehicle's speed, and what is always left of it.
+const FLAT := 0.2
+const FLAT_LEAST := 0.3
+# How far up a deployed launcher tips its pod, in radians. Then the middle of the pod and half its size, from where it turns.
+const POD_TILT := 0.75
+const POD_AT := Vector3(0.0, 0.6, -0.45)
+const POD_HALF := Vector3(0.85, 0.5, 1.15)
 # How much metal it hauls, how near a worker has to be to put some in, and how near metal lies to where it waits for that.
 const HUMVEE_CARGO := 12
 const LOAD_REACH := 3.0
@@ -1266,6 +1281,24 @@ func settle(at: Vector3) -> Vector3:
 # How far apart two spots are on the map, whatever their heights.
 static func apart(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# How far along this way it comes as near as reach to a spot, 0 to 1, or 2 when it never does.
+static func passes(from: Vector3, to: Vector3, spot: Vector3, reach: float) -> float:
+	var way := to - from
+	var part := clampf((spot - from).dot(way) / maxf(way.length_squared(), 0.0001), 0.0, 1.0)
+	return part if from.lerp(to, part).distance_to(spot) <= reach else 2.0
+
+
+# How the ground tips something half this wide and long that stands here and faces this way. WarView.tip() draws the same.
+func lean(at: Vector3, turn: Quaternion, half: Vector2) -> Quaternion:
+	var ahead := turn * Vector3(0.0, 0.0, half.y)
+	var aside := turn * Vector3(half.x, 0.0, 0.0)
+	var along := ahead * 2.0 + Vector3.UP * (ground(at + ahead) + climb(at + ahead) - ground(at - ahead) - climb(at - ahead))
+	var across := aside * 2.0 + Vector3.UP * (ground(at + aside) + climb(at + aside) - ground(at - aside) - climb(at - aside))
+	var up := along.cross(across).normalized()
+	var axis := Vector3.UP.cross(up)
+	return turn if axis.length() < 0.001 else Quaternion(axis.normalized(), Vector3.UP.angle_to(up)) * turn
 
 
 # The casing walls: nothing leaves the table.

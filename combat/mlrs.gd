@@ -76,6 +76,39 @@ func cab() -> float:
 	return 0.95
 
 
+func wheel() -> Vector2:
+	return Vector2(0.99, 0.4)
+
+
+func axles() -> Array[float]:
+	return [-1.25, 0.3, 1.25]
+
+
+# The tubes are open in front and thin behind, and hard from the side. A round that finds a loaded one sets its rocket off.
+func rack(from: Vector3, to: Vector3) -> float:
+	if left <= 0:
+		return 2.0
+	var away := aim - position
+	away = quaternion.inverse() * away
+	var turn := (Quaternion(Vector3.UP, atan2(-away.x, -away.z) * raised if aimed else 0.0) * Quaternion(Vector3.RIGHT, Rules.POD_TILT * raised)).inverse()
+	var a := turn * (from - Vector3(0.0, 1.2, 1.05)) - Rules.POD_AT
+	var b := turn * (to - Vector3(0.0, 1.2, 1.05)) - Rules.POD_AT
+	var end := Rules.POD_HALF.z * signf(a.z)
+	if absf(a.z) <= Rules.POD_HALF.z or absf(b.z - a.z) < 0.001:
+		return 2.0
+	var part := (end - a.z) / (b.z - a.z)
+	var meets := a.lerp(b, part)
+	return part if part >= 0.0 and part <= 1.0 and absf(meets.x) < Rules.POD_HALF.x and absf(meets.y) < Rules.POD_HALF.y else 2.0
+
+
+func set_off() -> void:
+	left -= 1
+	var there := position + Vector3(0.0, 1.8, 0.0)
+	for director: MatchDirector in Simulated.find_all(MatchDirector):
+		director.blast(position, Rules.ROCKET_HEAVY)
+	Simulated.view(func(): Fx.live.boom(there, false))
+
+
 func rooted() -> bool:
 	return state == State.DEPLOYING or state == State.DEPLOYED or state == State.PACKING
 

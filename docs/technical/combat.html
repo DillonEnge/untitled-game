@@ -55,6 +55,7 @@
         <h3>Hit</h3>
         <div>
         <p>The first collider stops the shot. An enemy soldier, worker, humvee, or machine takes damage. A heart hit spends glass hp first. The heart takes damage only after the glass is gone, and then loses 1 hp each second. A bridge, pipe, or MLRS does too.</p>
+        <p><span class="path">Humvee.take_shot()</span> works out what a round that meets a vehicle really hits: a tyre, a loaded tube through <span class="path">Mlrs.rack()</span>, a head behind the glass, somebody in the hatch, or else the hull. It carries the line 2.5 m on behind the box of the vehicle and takes the nearest. <span class="path">Humvee.above()</span> does the same for what sticks out of that box. A <span class="path">Charge</span> has no body either, so <span class="path">Bullet.strike()</span> tests its distance to the line.</p>
         </div>
       </section>
       <section>
@@ -128,6 +129,7 @@
         <h3>Heart</h3>
         <div>
         <p><span class="path">heart_body.gd</span> floats the heart and drops it when the glass breaks. The target in <span class="path">heart.tscn</span> does not move. The end of the cable follows it in <span class="path">skin.gdshader</span>.</p>
+        <p>A round within <span class="path">CRACK_REACH</span> of an earlier blow goes into that crack. <span class="path">Heart.depths</span> counts them, and each does one more, up to <span class="path">CRACK_MOST</span> times. Blasts and rams have no point, so they do their plain damage.</p>
         </div>
       </section>
       <section>
@@ -155,6 +157,7 @@
         <h3>Table</h3>
         <div>
         <p>Board view hides an enemy soldier when the camera line is blocked. Own soldiers stay marked.</p>
+        <p><span class="path">Orders.scouted</span> is a <span class="path">BotKnowledge</span> on the machine of the player. It looks only while they are inside a soldier, through that camera, and <span class="path">marks.gd</span> draws what it knows for <span class="path">GLASSES</span> seconds.</p>
         </div>
       </section>
     </div>

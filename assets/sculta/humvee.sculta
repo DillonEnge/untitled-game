@@ -1,5 +1,5 @@
 # Humvee, 1.2 wide and 2.4 long. The nose points along +Y. It fits the 4 m bridge deck. Z-up meters.
-# The wheels of each axle are parts of their own, tyre and hub, and turn about their axle: board_view.gd rolls them.
+# The hubs of each axle and every tyre are parts of their own, and turn about their axle: board_view.gd rolls them.
 smooth(42)
 def pair(part) = part | add(part | mirror(x))
 def soft(part, w=0.02) = part | bevel(sharp, w, segs=2)
@@ -9,13 +9,16 @@ _arches = union([cyl(0.345, 2, segs=32, axis=x, at=(0, y, 0.3)) for y in [0.72, 
 _hull = soft(extrude2d(_side, -0.53, 0.53, plane="yz"), 0.035) | cut(_arches)
 # The cabin leans in toward its roof.
 _cabin = loft([(0.82, [(-0.53, -0.84), (0.53, -0.84), (0.53, 0.44), (-0.53, 0.44)]), (1.3, [(-0.46, -0.76), (0.46, -0.76), (0.46, 0.2), (-0.46, 0.2)])]) | bevel(sharp, 0.03, segs=2)
+# It is hollow: whoever sits in it shows through the glass. A hole in the roof is the hatch.
+_room = loft([(0.72, [(-0.47, -0.78), (0.47, -0.78), (0.47, 0.38), (-0.47, 0.38)]), (1.27, [(-0.42, -0.71), (0.42, -0.71), (0.42, 0.15), (-0.42, 0.15)])])
+_holes = box(2, 0.37, 0.27, at=(0, 0.005, 1.075)) | add(box(2, 0.37, 0.27, at=(0, -0.405, 1.075))) | add(box(0.8, 0.5, 0.27, at=(0, 0.45, 1.075))) | add(box(0.62, 0.4, 0.22, at=(0, -0.85, 1.075))) | add(box(0.8, 0.7, 0.4, at=(0, -0.26, 1.35)))
 _flare = pipe(0.4, 0.34, 0.2, segs=32) | rot(0, 90, 0) | cut(box(1, 1, 1, at=(0, 0, -0.52))) | bevel(sharp, 0.012)
 _flares = union([_flare | move(0.51, y, 0.3) for y in [0.72, -0.76]])
 _rim = slab(0.94, 0.07, 0.06, at=(0, 0.14, 1.325)) | add(slab(0.94, 0.07, 0.06, at=(0, -0.66, 1.325))) | add(pair(slab(0.07, 0.86, 0.06, at=(0.44, -0.26, 1.325))))
 # The bonnet has a raised middle with slots, and the doors stand out a little.
 _bonnet = slab(0.62, 0.5, 0.05, at=(0, 0.74, 0.835)) | rot(0, 0, 0)
 _doors = pair(slab(0.03, 0.42, 0.36, at=(0.535, 0.03, 0.66)) | add(slab(0.03, 0.4, 0.36, at=(0.535, -0.42, 0.66))))
-humvee = _hull | add(_cabin) | add(pair(_flares)) | add(_rim) | add(_bonnet) | add(_doors)
+humvee = _hull | add(_cabin) | cut(_room) | cut(_holes) | add(pair(_flares)) | add(_rim) | add(_bonnet) | add(_doors)
 _bumper = slab(1.1, 0.09, 0.13, at=(0, 1.235, 0.44), w=0.025) | add(pair(slab(0.06, 0.06, 0.2, at=(0.3, 1.26, 0.48)))) | add(slab(1.06, 0.08, 0.12, at=(0, -1.215, 0.44), w=0.025))
 _grille = slab(0.56, 0.04, 0.22, at=(0, 1.19, 0.63)) | add([slab(0.03, 0.05, 0.19, at=(-0.21 + 0.07 * i, 1.205, 0.63), w=0.006) for i in range(7)])
 _slots = [slab(0.4, 0.025, 0.02, at=(0, 0.62 + 0.06 * i, 0.862), w=0.006) for i in range(5)]
@@ -31,12 +34,18 @@ dark = _bumper | add(_grille) | add(_slots) | add(_sills) | add(pair(_mirror)) |
 _glass = loft([(0.9, [(-0.535, -0.62), (0.535, -0.62), (0.535, 0.2), (-0.535, 0.2)]), (1.25, [(-0.482, -0.62), (0.482, -0.62), (0.482, 0.12), (-0.482, 0.12)])]) | cut(box(2, 0.05, 1, at=(0, -0.2, 1.1)))
 _wind = slab(0.86, 0.02, 0.36, at=(0, 0, 0), w=0.006) | cut(box(0.03, 1, 1)) | rot(26.6, 0, 0) | move(0, 0.332, 1.09)
 _sunroof = slab(0.84, 0.74, 0.035, at=(0, -0.26, 1.308), w=0.01)
+_seats = [slab(0.3, 0.1, 0.34, at=(x, y, 0.9), w=0.03) for x in [-0.25, 0.25] for y in [-0.24, -0.74]]
+foam = union(_seats) | add(slab(0.86, 0.1, 0.1, at=(0, 0.3, 0.84)))
 _rear = slab(0.7, 0.02, 0.26, at=(0, 0, 0), w=0.006) | rot(-9.5, 0, 0) | move(0, -0.812, 1.08)
-pane = _glass | add(_wind) | add(_sunroof) | add(_rear)
+# The glass is only a skin, or the room would be full of it.
+clear = (_glass | cut(_room)) | add(_wind) | add(_rear)
+clear_hatch = _sunroof
 light = pair(cyl(0.06, 0.05, segs=24, axis=y, at=(0.4, 1.19, 0.65)) | bevel(sharp, 0.012, segs=2)) | add(pair(slab(0.1, 0.03, 0.04, at=(0.43, 1.2, 0.54), w=0.008)))
-def _tyre(y) = pair(revolve([(0.17, -0.1), (0.25, -0.115), (0.285, -0.1), (0.3, -0.07), (0.3, 0.07), (0.285, 0.1), (0.25, 0.115), (0.17, 0.1), (0.17, -0.1)], segs=36) | add(union([box(0.03, 0.045, 0.1, at=(0.297, 0, -0.055 + 0.11 * (i % 2))) | rot(0, 0, 15 * i) for i in range(24)])) | rot(0, 90, 0) | move(0.49, y, 0.3)) | pivot((0, y, 0.3))
+def _right(y) = revolve([(0.17, -0.1), (0.25, -0.115), (0.285, -0.1), (0.3, -0.07), (0.3, 0.07), (0.285, 0.1), (0.25, 0.115), (0.17, 0.1), (0.17, -0.1)], segs=36) | add(union([box(0.03, 0.045, 0.1, at=(0.297, 0, -0.055 + 0.11 * (i % 2))) | rot(0, 0, 15 * i) for i in range(24)])) | rot(0, 90, 0) | move(0.49, y, 0.3)
 def _hub(y) = pair(revolve([(0, -0.05), (0.175, -0.05), (0.18, 0.07), (0.15, 0.085), (0.13, 0.04), (0.07, 0.04), (0.06, 0.09), (0, 0.095)], segs=32) | add(union([cyl(0.014, 0.03, segs=8, at=(0.1, 0, 0.045)) | rot(0, 0, 45 * i) for i in range(8)])) | rot(0, 90, 0) | move(0.5, y, 0.3)) | pivot((0, y, 0.3))
-tyre_front = _tyre(0.72)
-tyre_rear = _tyre(-0.76)
+tyre_front_r = _right(0.72) | pivot((0, 0.72, 0.3))
+tyre_front_l = _right(0.72) | move(-0.98, 0, 0) | pivot((0, 0.72, 0.3))
+tyre_rear_r = _right(-0.76) | pivot((0, -0.76, 0.3))
+tyre_rear_l = _right(-0.76) | move(-0.98, 0, 0) | pivot((0, -0.76, 0.3))
 hub_front = _hub(0.72)
 hub_rear = _hub(-0.76)

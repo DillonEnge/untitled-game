@@ -13,6 +13,8 @@ const FILES: Array[Dictionary] = [
 	{"url": SHERPA + "v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts.tar.bz2", "size": 32427158, "sha256": "156c0bc9d11c2e487988af145b1884e52b407930e4fbe5f0ff16fb65c7a639a8", "to": "ears", "strip": 2},
 	{"url": SHERPA + "asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2", "size": 111266225, "sha256": "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891", "to": "words", "strip": 1},
 	{"url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf", "size": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "to": "mind.gguf", "strip": -1},
+	# What was learned for this game, on top of that model. See tools/voice.
+	{"url": "https://github.com/DillonEnge/untitled-game/releases/download/voice-orders-1/oil-and-iron-orders-1.gguf", "size": 42485376, "sha256": "779fb43ba1af81caa9d7d2c56c4092170f41f1f1ff21456d165f5841f2d6afd0", "to": "game.gguf", "strip": -1},
 ]
 # A download goes on from the last whole piece.
 const PIECE := 32 * 1024 * 1024

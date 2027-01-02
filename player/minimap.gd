@@ -114,6 +114,8 @@ func _draw() -> void:
 			var slot: int = unit.slot if unit is Humvee else unit.team_slot
 			if slot == me.slot and unit.visible:
 				_dot(unit.position, Color.WHITE if _orders.selected.has(unit) else Ui.team(slot), 3.0 if unit is Worker else 4.0)
+	for fact in _orders.scouted.facts():
+		_dot(fact.at, Color(Ui.team(1 - me.slot), clampf(1.0 - (Match.time - float(fact.when)) / BotKnowledge.GLASSES, 0.0, 1.0)), 4.0)
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.ping_left > 0.0:
 			draw_arc(_map(head.ping_at), 4.0 + 4.0 * fmod(head.ping_left, 1.0), 0.0, TAU, 16, Color.WHITE, 1.5)

@@ -337,6 +337,18 @@ func landed(from: Vector3, to: Vector3, met: int, shooter: int, on: int) -> void
 			_burst(to, Color(0.9, 0.3, 0.15), 10, 3.0)
 			if mine:
 				_hit_mark("x", Color(1.0, 0.35, 0.25))
+		Soldier.Hit.DEEP:
+			# The glass gives, or what was hit goes off by itself.
+			strike(on, to)
+			_burst(to, hot(Color(1.0, 0.95, 0.6), 2.0), 12, 4.0)
+			if mine:
+				_hit_mark("X", Color(1.0, 0.85, 0.3))
+		Soldier.Hit.TYRE:
+			strike(Soldier.On.METAL, to)
+			play("splash", to, -12.0)
+			_burst(to, Color(0.5, 0.48, 0.44), 14, 3.0)
+			if mine:
+				_hit_mark("X", Color(1.0, 0.85, 0.3))
 		Soldier.Hit.HELMET:
 			strike(Soldier.On.METAL, to)
 			_burst(to, hot(Color(1.0, 0.95, 0.6), 2.0), 8, 4.0)
