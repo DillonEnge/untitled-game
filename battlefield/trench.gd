@@ -31,6 +31,14 @@ func add_metal(amount: int) -> void:
 	shape.disabled = not built()
 
 
+# Whether a vehicle stands where it is dug. It would be stuck in the hole.
+func under_wheels() -> bool:
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if Rules.parked_on(humvee.position, position, facing):
+			return true
+	return false
+
+
 # A spot on the table seen from this trench: x along it, z across it.
 func local(at: Vector3) -> Vector3:
 	return Rules.into(Vector3(at.x - position.x, 0.0, at.z - position.z), facing)

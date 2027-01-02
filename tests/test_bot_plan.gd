@@ -38,7 +38,8 @@ func _run() -> void:
 	_check(truck.can_fire() and truck.aim.distance_to(BotArmy.heart(me.slot).position) < 5.0, "it is crewed, deployed and aimed at the heart")
 	await _until_bot(func() -> bool: return not Simulated.find_all(Rocket).is_empty(), 30.0)
 	_check(not Simulated.find_all(Rocket).is_empty(), "it fires")
-	await _until_bot(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), 100.0)
+	# It makes up to two workers and a box of arms before the humvee.
+	await _until_bot(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), 200.0)
 	_check(Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.slot == bot.slot and not one is Mlrs and one.serves == truck), "a humvee brings it arms")
 
 	# Home again, with a guard on each place of the line.
