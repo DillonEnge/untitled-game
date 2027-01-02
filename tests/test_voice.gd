@@ -29,7 +29,7 @@ class Dummy extends VoiceEngine:
 	func hear(_samples: PackedFloat32Array, _rate: int) -> String:
 		return "alpha go there"
 
-	func think(_scene: String, allowed: String, _said: String) -> String:
+	func think(_scene: String, allowed: String, _said: String, _limit := 30.0) -> String:
 		grammar = allowed
 		return says
 

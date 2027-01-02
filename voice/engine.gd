@@ -101,8 +101,8 @@ func _process(delta: float) -> void:
 	_asked = true
 	var health := await _post("/health", "", HTTPClient.METHOD_GET)
 	if not health.is_empty():
-		# The first answer reads the long part that never changes. After it that part is kept.
-		await think("Seen: nobody.", 'root ::= "say: " [a-z]{1,4}', "hello")
+		# The first answer reads the long part that never changes. After it that part is kept. On a processor alone that takes a minute.
+		await think("Seen: nobody.", 'root ::= "say: " [a-z]{1,4}', "hello", 300.0)
 		ready_to_hear = _pid > 0
 	_asked = false
 
@@ -171,16 +171,16 @@ static func messages(scene: String, said: String, taught: bool) -> Array:
 
 
 # The order lines for what was said, or "".
-func think(scene: String, grammar: String, said: String) -> String:
+func think(scene: String, grammar: String, said: String, limit := 30.0) -> String:
 	var ask := {"messages": messages(scene, said, FileAccess.file_exists(folder.path_join("game.gguf"))), "temperature": 0, "max_tokens": 200, "cache_prompt": true, "chat_template_kwargs": {"enable_thinking": false}, "grammar": grammar}
-	var answer := await _post("/v1/chat/completions", JSON.stringify(ask))
+	var answer := await _post("/v1/chat/completions", JSON.stringify(ask), HTTPClient.METHOD_POST, limit)
 	var choices: Array = answer.get("choices", [])
 	return "" if choices.is_empty() else str(choices[0].message.content)
 
 
-func _post(where: String, body: String, method := HTTPClient.METHOD_POST) -> Dictionary:
+func _post(where: String, body: String, method := HTTPClient.METHOD_POST, limit := 30.0) -> Dictionary:
 	var http := HTTPRequest.new()
-	http.timeout = 30.0
+	http.timeout = limit
 	add_child(http)
 	var headers := ["Content-Type: application/json", "Authorization: Bearer " + _key]
 	if http.request("http://127.0.0.1:%d%s" % [_port, where], headers, method, body) != OK:

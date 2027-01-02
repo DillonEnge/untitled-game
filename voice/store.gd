@@ -10,7 +10,7 @@ const SHERPA := "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 # What is fetched, in this order. Archives are unpacked into the folder named in "to", and strip is how many folders they hold around that.
 const FILES: Array[Dictionary] = [
 	{"url": LLAMA + "llama-b13895-bin-win-vulkan-x64.zip", "size": 31271768, "sha256": "6ac73346eb5f5f1b561ea5e15e33f1db6199ea00d85c093d8ba399024a752c40", "to": "mind", "strip": 0},
-	{"url": SHERPA + "v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts.tar.bz2", "size": 32427158, "sha256": "156c0bc9d11c2e487988af145b1884e52b407930e4fbe5f0ff16fb65c7a639a8", "to": "ears", "strip": 1},
+	{"url": SHERPA + "v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts.tar.bz2", "size": 32427158, "sha256": "156c0bc9d11c2e487988af145b1884e52b407930e4fbe5f0ff16fb65c7a639a8", "to": "ears", "strip": 2},
 	{"url": SHERPA + "asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2", "size": 111266225, "sha256": "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891", "to": "words", "strip": 1},
 	{"url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf", "size": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "to": "mind.gguf", "strip": -1},
 ]

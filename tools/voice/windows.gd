@@ -19,7 +19,7 @@ func _run() -> void:
 	print("fetched %s %s, %s" % [ok, store.error, DirAccess.get_files_at(store.home)])
 	if ok:
 		engine.start(store.home)
-		var until := Time.get_ticks_msec() + 300000
+		var until := Time.get_ticks_msec() + 400000
 		while not engine.ready_to_hear and engine.error == "" and Time.get_ticks_msec() < until:
 			await process_frame
 		print("the model answers: %s %s" % [engine.ready_to_hear, engine.error])
@@ -37,7 +37,13 @@ func _run() -> void:
 		engine.stop()
 		var left := []
 		if OS.get_name() == "Windows":
-			OS.execute("tasklist", ["/FI", "IMAGENAME eq llama-server.exe"], left)
+			# It has 3 GB to give back first.
+			for i in 20:
+				left.clear()
+				OS.execute("tasklist", ["/FI", "IMAGENAME eq llama-server.exe"], left)
+				if not "llama-server" in str(left):
+					break
+				await create_timer(0.5).timeout
 			ok = ok and not "llama-server" in str(left)
 		print("nothing runs on after it: %s" % [left])
 	print("WINDOWS VOICE ", "PASS" if ok else "FAIL")
