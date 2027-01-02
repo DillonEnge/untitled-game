@@ -93,7 +93,8 @@ func _ready() -> void:
 	Simulated.command(debug_plant_mlrs).with_sender().dev()
 	Simulated.command(debug_fire_mlrs).with_sender().dev()
 	Simulated.command(debug_store).with_sender().dev()
-	Simulated.command(debug_empty).with_sender().dev()
+	Simulated.command(debug_empty).with_sender()
+	Simulated.command(debug_seat).with_sender().dev()
 	Simulated.command(debug_ride).with_sender().dev()
 	Simulated.command(debug_dry).with_sender().dev()
 	Simulated.command(debug_order).with_sender().dev()
@@ -1133,6 +1134,7 @@ func tick_supply() -> void:
 			humvee.loads += 1
 			var at := humvee.position
 			Simulated.view(func(): Fx.live.play("thud", at, -8.0))
+		humvee.flats = 0
 		load_up(humvee, humvee.hold())
 		refuel(humvee)
 	for soldier: Soldier in Simulated.find_all(Soldier):
@@ -1538,10 +1540,19 @@ func debug_ride(sender: int, humvee: Humvee, at: Vector3, tank: float) -> void:
 	Simulated.snap(humvee)
 
 
+func debug_seat(sender: int, humvee: Humvee, soldier: Soldier) -> void:
+	if sender == host_player and humvee != null and soldier != null:
+		humvee.take(soldier)
+
+
 func debug_empty(sender: int, soldier: Soldier) -> void:
 	if sender != host_player or soldier == null:
 		return
 	soldier.rounds = 0
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee == soldier.ride:
+			# Or it would load up from the crate at once.
+			humvee.arms = 0
 
 
 # A table without hills, for tests that measure in straight lines.

@@ -70,6 +70,8 @@ const PAGES := {"none": "", "worker": "Workers", "soldier": "Soldiers", "humvee"
 # More units than this are shown as a number.
 const PORTRAITS := 14
 const ALERT_SEC := 4.0
+# How long after a look at an alert E steps into the soldier nearest to it.
+const TROUBLE_MS := 6000
 # How often the panels look at the match, in seconds.
 const REFRESH := 0.05
 # The same alert stays quiet this long after it was shown.
@@ -104,7 +106,10 @@ var _grouped := ""
 var _died := false
 var _help: Label
 var _foot: PanelContainer
-var _body: Label
+# For each picture in the panel on foot, its texture and its number.
+var _vitals := {}
+# What waits at the table meanwhile, as the monitor there says it.
+var _needs: VBoxContainer
 var _prompts: Label
 var _cross: Control
 var _alerts: VBoxContainer
@@ -354,7 +359,15 @@ func _hint(key: String) -> String:
 func _build_foot() -> void:
 	_foot = Ui.panel()
 	_root.add_child(_foot)
-	_body = Ui.label(_foot)
+	var row := Ui.row(_foot)
+	row.add_theme_constant_override("separation", 14)
+	for art: String in ["health", "arms", "helmet", "charge", "squad", "metal", "oil", "humvee", "mlrs", "tyre", "fuel"]:
+		var pair := Ui.row(row)
+		pair.add_theme_constant_override("separation", 5)
+		_vitals[art] = [Ui.picture(pair, art, Ui.INK, 24.0), Ui.label(pair, "", Ui.INK, 18)]
+	_needs = VBoxContainer.new()
+	_needs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_needs)
 	_prompts = Ui.label(_root, "", Ui.INK, 16)
 	_prompts.add_theme_stylebox_override("normal", Ui.box(Color(Ui.PANEL, 0.75), 6, 10, 3, Color.TRANSPARENT))
 	_cross = Control.new()
@@ -395,6 +408,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key.pressed and not key.echo and key.physical_keycode == KEY_SPACE and _orders.at_table() and _map.alert != Vector3.ZERO:
 		_rig.look_at_table(_map.alert)
+		_orders.trouble = _map.alert
+		_orders.trouble_until = Time.get_ticks_msec() + TROUBLE_MS
 
 
 func _process(delta: float) -> void:
@@ -411,7 +426,8 @@ func _process(delta: float) -> void:
 	_bottom.visible = table
 	_strip.visible = table
 	_foot.visible = foot
-	_cross.visible = foot and me.possessed != null and is_instance_valid(me.possessed) and me.possessed.ride == null
+	_needs.visible = foot
+	_cross.visible = foot and me.possessed != null and is_instance_valid(me.possessed) and (me.possessed.ride == null or me.possessed.gunning())
 	# The panels follow the match this often, and the player's own hand at once.
 	_wait -= delta
 	var hand := [_orders.selected, _orders.building, _orders.placing, _orders.adding, me.mode]
@@ -431,6 +447,8 @@ func _refresh(me: Commander, director: MatchDirector, table: bool) -> void:
 		_refresh_info(me, director)
 		_refresh_cards(me, director)
 		_refresh_groups()
+	elif me.mode == Commander.Mode.POSSESSED:
+		_refresh_needs(me)
 
 
 # ---- Layout
@@ -466,6 +484,7 @@ func _place(foot: bool) -> void:
 	_strip.position = Vector2(edge, view.y - edge - 6.0 - (_map.size.y if _map.visible else tall) - _strip.size.y * small)
 	_foot.size = Vector2.ZERO
 	_foot.position = Vector2((view.x - _foot.size.x) * 0.5, view.y - edge - _foot.size.y)
+	_needs.position = _map.position + Vector2(0.0, _map.size.y + 6.0)
 	_cross.size = Vector2(40, 40)
 	_cross.position = (view - _cross.size) * 0.5
 	_cross.queue_redraw()
@@ -823,6 +842,8 @@ func _refresh_help(me: Commander) -> void:
 func _table_help() -> String:
 	var pick := "Tap" if _touching() else "Click"
 	var cancel := "" if _touching() else " Right-click cancels."
+	if _orders.placing in PLAN_COSTS and not _touching() and _orders.workers().is_empty():
+		cancel = " Hold Shift to send an idle worker." + cancel
 	match _orders.placing:
 		"B":
 			return "%s the river to place the bridge.%s" % [pick, cancel]
@@ -833,7 +854,7 @@ func _table_help() -> String:
 				return "%s your side to start a trench.%s" % [pick, cancel]
 			if _touching():
 				return "Tap where the trench goes next. Tap Trench to stop."
-			return "Click where the trench goes next: %d metal. Right-click stops." % (_orders.trench_count * Rules.TRENCH_COST)
+			return "Click where the trench goes next: %d metal. Hold Shift to send an idle worker. Right-click stops." % (_orders.trench_count * Rules.TRENCH_COST)
 		"M":
 			return "%s your side to place it.%s" % [pick, cancel]
 		"aim":
@@ -871,7 +892,12 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 			out.append("Water slows you")
 		elif air.rains(me.possessed.position):
 			out.append("Rain slows you")
+	var told := _orders.field_verb()
+	if told != "":
+		out.append(_prompt("X", "Order", ("squad: " if me.possessed.squad_size() > 0 else "%d selected: " % _orders.listeners().size()) + told))
 	if me.possessed.ride != null:
+		if me.swap_mate() != null:
+			out.append(_prompt("C", "Charge", "take the gun" if me.possessed.ride.driver == me.possessed else "take the wheel"))
 		if me.possessed.ride is Mlrs:
 			var mlrs := me.possessed.ride as Mlrs
 			if mlrs.can_fire() and mlrs.left > 0:
@@ -902,6 +928,8 @@ func _foot_prompts(me: Commander) -> PackedStringArray:
 		out.append(_prompt("Q", "Hop", "return to the table"))
 	elif me.hop_target(look) != null:
 		out.append(_prompt("Q", "Hop", "hop into this soldier"))
+	elif out.size() < 3:
+		out.append(_prompt("Hold Q", "Hold Hop", "return to the table"))
 	return out
 
 
@@ -909,31 +937,50 @@ func _prompt(key: String, button: String, what: String) -> String:
 	return "%s: %s" % [button if _touching() else "[%s]" % key, what]
 
 
+func _vital(art: String, text: String, color := Ui.INK) -> void:
+	var picture := _vitals[art][0] as TextureRect
+	(picture.get_parent() as Control).visible = true
+	picture.modulate = color
+	_write(_vitals[art][1], text, color)
+
+
+# A picture and a number for each thing. What is missing stays dim, and what runs out turns red.
 func _refresh_body(me: Commander) -> void:
 	var body := me.possessed
-	var words: PackedStringArray = ["Health %d/%d" % [body.hp, Rules.SOLDIER_HP], "Rounds %d/%d" % [body.rounds, Rules.ROUNDS], "Helmet on" if body.helmet else "No helmet", "Charge" if body.charge else "No charge"]
+	for art: String in _vitals:
+		(_vitals[art][0].get_parent() as Control).visible = false
+	_vital("health", "%d/%d" % [body.hp, Rules.SOLDIER_HP], Ui.BAD if body.hp <= 1 else Ui.INK)
+	_vital("arms", "%d" % body.rounds, Ui.BAD if body.rounds <= Rules.ROUNDS / 4 else Ui.INK)
+	_vital("helmet", "", Ui.INK if body.helmet else Color(Ui.MUTED, 0.35))
+	_vital("charge", "", Ui.INK if body.charge else Color(Ui.MUTED, 0.35))
+	if body.squad_size() > 0:
+		_vital("squad", "%d" % body.squad_size())
 	if me.carry_metal > 0:
-		words.append("Metal %d" % me.carry_metal)
+		_vital("metal", "%d" % me.carry_metal)
 	if me.carry_oil > 0:
-		words.append("Oil %d L" % me.carry_oil)
-	var squad := Simulated.find_all(Soldier).filter(func(s: Soldier) -> bool: return s.duty == Soldier.Duty.FOLLOW and s.leader == body).size()
-	if squad > 0:
-		words.append("Squad %d" % squad)
-	elif body.ride == null and not _touching():
-		words.append("[G] squad")
-	if not _touching():
-		words.append("[Shift] zoom")
-	if body.ride is Mlrs:
-		words.append("MLRS %d/%d" % [body.ride.hp, Rules.MLRS_HP])
-		words.append(Ui.mlrs_status(body.ride))
-		words.append("Arms %d/%d" % [body.ride.arms, Rules.MLRS_ARMS])
-	elif body.ride != null:
-		words.append("Humvee %d/%d" % [body.ride.hp, Rules.HUMVEE_HP])
-		words.append("Arms %d/%d" % [body.ride.arms, Rules.HUMVEE_ARMS])
-		words.append("Metal %d/%d" % [body.ride.hauled(), Rules.HUMVEE_CARGO])
-	if body.ride != null:
-		words.append("Fuel %d%%" % ceili(100.0 * body.ride.tank / Rules.TANK))
-	_write(_body, "    ".join(words), Ui.BAD if body.hp <= 1 or body.rounds <= Rules.ROUNDS / 4 else Ui.INK)
+		_vital("oil", "%d L" % me.carry_oil)
+	var ride := body.ride
+	if ride == null:
+		return
+	var most := Rules.MLRS_HP if ride is Mlrs else Rules.HUMVEE_HP
+	_vital("mlrs" if ride is Mlrs else "humvee", "%d/%d" % [ride.hp, most] + ("  %s, arms %d" % [Ui.mlrs_status(ride as Mlrs), ride.arms] if ride is Mlrs else ""), Ui.BAD if ride.hp * 3 <= most else Ui.INK)
+	if ride.flat_tyres() > 0:
+		_vital("tyre", "%d flat" % ride.flat_tyres(), Ui.BAD)
+	if ride.hauled() > 0:
+		_vital("metal", "%d/%d" % [ride.hauled(), Rules.HUMVEE_CARGO])
+	_vital("fuel", "%d%%" % ceili(100.0 * ride.tank / Rules.TANK), Ui.BAD if ride.tank <= Rules.TANK * 0.25 else Ui.INK)
+
+
+func _refresh_needs(me: Commander) -> void:
+	var told := MonitorView.needs(me).slice(0, 4)
+	while _needs.get_child_count() < told.size():
+		_outline(Ui.label(_needs, "", Ui.INK, 15))
+	for i in _needs.get_child_count():
+		var line := _needs.get_child(i) as Label
+		line.visible = i < told.size()
+		if line.visible:
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_write(line, str(told[i][0]).capitalize(), told[i][1])
 
 
 # ---- Alerts

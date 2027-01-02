@@ -63,7 +63,28 @@ func strike(from: Vector3, reach: Vector3) -> bool:
 		if part <= nearest:
 			nearest = part
 			pipe = one
-	if pipe != null:
+	# Nor has whoever stands in the hatch of a humvee, a raised pod, or a charge on the ground.
+	var ride: Humvee = null
+	for one: Humvee in Simulated.find_all(Humvee):
+		var part := one.above(from, to) if one.slot != slot and one.hp > 0 else 2.0
+		if part <= nearest:
+			nearest = part
+			ride = one
+	var bomb: Charge = null
+	for one: Charge in Simulated.find_all(Charge):
+		var part := Rules.passes(from, to, one.position + Vector3(0.0, 0.17, 0.0), 0.28)
+		if part <= nearest:
+			nearest = part
+			bomb = one
+	if bomb != null:
+		# That sets it off.
+		to = from.lerp(to, nearest)
+		bomb.left = 0.0
+		met = Soldier.Hit.DEEP
+	elif ride != null:
+		to = from.lerp(to, nearest)
+		met = ride.take_shot(from, to)
+	elif pipe != null:
 		to = from.lerp(to, nearest)
 		pipe.hurt(Rules.GUN_DAMAGE, to)
 		met = Soldier.Hit.COVER if pipe.slot == slot else Soldier.Hit.HURT
@@ -98,17 +119,15 @@ func strike(from: Vector3, reach: Vector3) -> bool:
 				met = Soldier.Hit.HURT
 		elif hit.collider is Heart:
 			if (hit.collider as Heart).slot != slot:
-				(hit.collider as Heart).hurt(Rules.GUN_DAMAGE, to)
-				met = Soldier.Hit.HURT
+				met = Soldier.Hit.DEEP if (hit.collider as Heart).hurt(Rules.GUN_DAMAGE, to, true) > 1 else Soldier.Hit.HURT
 		elif hit.collider is Humvee:
 			if (hit.collider as Humvee).slot != slot:
-				(hit.collider as Humvee).hurt(Rules.GUN_DAMAGE)
-				met = Soldier.Hit.HURT
+				met = (hit.collider as Humvee).take_shot(from, to)
 		elif hit.collider is Bridge:
 			(hit.collider as Bridge).hurt(Rules.GUN_DAMAGE)
 			if (hit.collider as Bridge).slot != slot:
 				met = Soldier.Hit.HURT
-		if gunner != null and is_instance_valid(gunner) and gunner.possessed_by != 0 and (met == Soldier.Hit.HURT or met == Soldier.Hit.HELMET):
+		if gunner != null and is_instance_valid(gunner) and gunner.possessed_by != 0 and met != Soldier.Hit.NOTHING and met != Soldier.Hit.COVER:
 			gunner.call_target(foe, hand, to)
 	var came := start
 	var who := shooter

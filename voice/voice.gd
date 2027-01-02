@@ -29,6 +29,8 @@ var _rate := 48000
 var _open := false
 # Where the player pointed while they talked: [seconds, spot].
 var _points: Array = []
+# The enemy at the crosshair when the player let go of the key inside a soldier, for "hit that".
+var _aimed: Node3D
 var _held := 0.0
 var _loud := 0
 var _told := 0.0
@@ -75,10 +77,10 @@ func _process(delta: float) -> void:
 	for line in plan.told:
 		_hud.call("_alert", line.text, Ui.INK if line.good else Ui.BAD)
 	plan.told.clear()
-	_microphone(engine.ready_to_hear and _orders.at_table())
+	_microphone(engine.ready_to_hear and _orders.on_radio())
 	_listen()
 	if holding:
-		if not _orders.at_table():
+		if not _orders.on_radio():
 			_release(me)
 			return
 		_held += delta
@@ -142,7 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func press() -> void:
 	var me := Ui.me()
-	if holding or me == null or not wanted() or not _orders.at_table() or get_viewport().gui_get_focus_owner() is LineEdit:
+	if holding or me == null or not wanted() or not _orders.on_radio() or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	if not engine.ready_to_hear:
 		_hud.call("_alert", engine.error if engine.error != "" else "The radio is still warming up", Ui.MUTED)
@@ -161,6 +163,7 @@ func let_go() -> void:
 	var sound := _sound.duplicate()
 	var points := _points
 	var long := _held
+	_aimed = null if _orders.at_table() or not _orders.on_radio() else _orders.aimed_at()
 	_release(Ui.me())
 	if long < LEAST or busy:
 		return
@@ -196,7 +199,9 @@ func obey(said: String, heres: Array) -> void:
 		_hud.call("_alert", "No answer on the radio", Ui.BAD)
 		return
 	var read := VoicePlan.read(answer)
-	plan.add(read, scene, heres)
+	var words := said.to_lower().replace(",", " ").replace(".", " ").replace("!", " ").split(" ", false)
+	plan.add(read, scene, heres, _aimed if is_instance_valid(_aimed) and ("this" in words or "that" in words) else null)
+	_aimed = null
 	if not read.orders.is_empty():
 		scene.last = read.orders[-1][1]
 

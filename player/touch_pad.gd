@@ -33,7 +33,7 @@ func _ready() -> void:
 	_knob = _disc(KNOB, Color(1, 1, 1, 0.35))
 	add_child(_base)
 	add_child(_knob)
-	for action in ["fire", "gather", "deliver", "hop", "ride", "squad", "zoom", "deploy", "charge", "back"]:
+	for action in ["fire", "gather", "deliver", "hop", "ride", "squad", "zoom", "order", "deploy", "charge", "back"]:
 		held[action] = false
 		var button := Button.new()
 		button.text = action.capitalize()
@@ -82,14 +82,14 @@ func _layout() -> void:
 	if _mode == Commander.Mode.POSSESSING:
 		order = ["back"]
 	elif _on_foot(_mode):
-		order = ["fire", "gather", "deliver", "hop", "ride", "squad", "zoom", "deploy", "charge"]
+		order = ["fire", "gather", "deliver", "hop", "ride", "squad", "zoom", "order", "deploy", "charge"]
 	for action in _buttons:
 		(_buttons[action] as Button).visible = action in order
 	for i in order.size():
 		var button := _buttons[order[i]] as Button
 		button.size = BUTTON
 		# Only one of the last two shows.
-		var place := mini(i, 7)
+		var place := mini(i, 8)
 		var row := place / 3
 		var column := place % 3
 		button.position = Vector2(view.x - edge - (column + 1) * (BUTTON.x + edge * 0.5), view.y - edge - (row + 1) * (BUTTON.y + edge * 0.5))
@@ -102,7 +102,7 @@ func _process(_delta: float) -> void:
 	for commander: Commander in Simulated.find_all(Commander):
 		if commander.is_owner:
 			mode = commander.mode
-			charges = not commander.planters().is_empty()
+			charges = not commander.planters().is_empty() or commander.swap_mate() != null
 			launcher = commander.possessed != null and is_instance_valid(commander.possessed) and commander.possessed.ride is Mlrs
 	if mode != _mode:
 		_change_mode(mode)

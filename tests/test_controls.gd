@@ -153,7 +153,7 @@ func _check_gun(me: Commander, director: MatchDirector) -> void:
 	var started := Match.tick
 	await _shoot(60)
 	var most := ceili((Match.tick - started) / float(Engine.physics_ticks_per_second) / Rules.GUN_RELOAD) + 1
-	_check(before - heart.glass_hp >= 2 and before - heart.glass_hp <= most, "holding fires again after each reload")
+	_check(before - heart.glass_hp >= 2 and before - heart.glass_hp <= most * Rules.CRACK_MOST, "holding fires again after each reload")
 	_check(heart.hp == heart_hp, "holding fire still leaves the heart whole")
 	Simulated.send_command(director.debug_spawn_soldier, [1])
 	await _ticks(6)

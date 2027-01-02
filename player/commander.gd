@@ -181,7 +181,10 @@ func _tick(delta: float, input: PlayInput) -> void:
 				do_ride()
 			use_held = input.use
 			if input.plant and not plant_held:
-				do_plant()
+				if possessed.ride != null:
+					do_swap()
+				else:
+					do_plant()
 			plant_held = input.plant
 			if input.squad and not squad_held:
 				do_squad()
@@ -249,6 +252,11 @@ func at_table(sender: int) -> bool:
 	return (sender == owner_id or bot_of != 0 and sender == bot_of) and mode == Mode.TABLE and not away
 
 
+# Orders reach the field from the table, and by radio from inside a soldier.
+func on_radio(sender: int) -> bool:
+	return at_table(sender) or (sender == owner_id or bot_of != 0 and sender == bot_of) and mode == Mode.POSSESSED and not away
+
+
 # Who a soldier it steps into belongs to. 0 would mean nobody.
 func player() -> int:
 	return MatchDirector.BOT if bot_of != 0 else owner_id
@@ -297,7 +305,7 @@ func show_up(sender: int, skip: bool) -> void:
 
 
 func hears(sender: int) -> bool:
-	if not at_table(sender):
+	if not on_radio(sender):
 		return false
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot == slot and head.speak_left <= 0.0:
@@ -309,7 +317,7 @@ func hears(sender: int) -> bool:
 func talk(sender: int, loud: int) -> void:
 	if sender != owner_id or bot_of != 0:
 		return
-	talks = loud >= 0 and at_table(sender)
+	talks = loud >= 0 and on_radio(sender)
 	for head: FocusHead in Simulated.find_all(FocusHead):
 		if head.slot == slot:
 			head.loud = clampi(loud, 0, FocusHead.LOUDEST)
@@ -882,6 +890,26 @@ func do_ride() -> void:
 		best.take(possessed)
 
 
+# Who aboard has what the player has not: the gun in the hatch for the driver, and the wheel for everybody else.
+func swap_mate() -> Soldier:
+	if not can_act() or possessed.ride == null:
+		return null
+	if possessed.ride.driver != possessed:
+		return possessed.ride.driver
+	for gunner in possessed.ride.gunners():
+		return gunner
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == possessed.ride and soldier != possessed and soldier.hp > 0:
+			return soldier
+	return null
+
+
+func do_swap() -> void:
+	var mate := swap_mate()
+	if mate != null:
+		take_soldier(mate)
+
+
 # Those who plant a charge when the player says so: the one the player is in, and the squad close to it.
 func planters() -> Array[Soldier]:
 	var out: Array[Soldier] = []
@@ -1050,7 +1078,7 @@ func sync_head(delta: float) -> void:
 			continue
 		head.ping_left = maxf(0.0, head.ping_left - delta)
 		head.emote_left = maxf(0.0, head.emote_left - delta)
-		talks = talks and mode == Mode.TABLE
+		talks = talks and (mode == Mode.TABLE or mode == Mode.POSSESSED)
 		head.speak_left = maxf(0.2 if talks else 0.0, head.speak_left - delta)
 		# The head stays at its seat and locks onto the soldier being possessed. At the table it looks at a ping.
 		head.aim = possessed.position if possessed != null else (head.ping_at if head.ping_left > 0.0 else focus)

@@ -78,7 +78,8 @@ static func read(answer: String) -> Dictionary:
 
 
 # Adds an answer to what goes on. An order that waits for nothing ends what its units had left to do.
-func add(answer: Dictionary, scene: VoiceScene, heres: Array = []) -> void:
+# aimed is the enemy that "this" or "that" means, or null.
+func add(answer: Dictionary, scene: VoiceScene, heres: Array = [], aimed: Node3D = null) -> void:
 	var fresh: Array[Step] = []
 	var here := 0
 	for order: Array in answer.orders:
@@ -108,6 +109,10 @@ func add(answer: Dictionary, scene: VoiceScene, heres: Array = []) -> void:
 		elif scene.who.has(order[3]):
 			step.target = scene.who[order[3]][0]
 			step.at = step.target.position
+		if aimed != null and step.what in ["attack", "blow up"]:
+			step.what = "attack" if aimed is Soldier or aimed is Worker else "blow up"
+			step.target = aimed
+			step.at = aimed.position
 		step.units = _pick(step, scene, fresh)
 		if step.who != "base" and step.units.is_empty():
 			_tell("Nobody is free for that", false)

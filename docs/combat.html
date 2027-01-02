@@ -41,19 +41,19 @@
       <section>
         <h3>Enter</h3>
         <div>
-        <p>From the table, point at your soldier and press E, or select it and press Possess. Your view closes in on it, a rush of light carries you over, and its sight starts up. That takes 1.1 s. Esc or Back cancels it.</p>
+        <p>From the table, point at your soldier and press E, or select it and press Possess. After Space has turned your view to an alert, E steps into the soldier nearest to it. Your view closes in on it, a rush of light carries you over, and its sight starts up. That takes 1.1 s. Esc or Back cancels it.</p>
         </div>
       </section>
       <section>
         <h3>In the body</h3>
         <div>
-        <p>The soldier obeys only once its eyes are open. You see its arms and its rifle. Hold Shift or the right mouse button to aim through the ring. In a humvee or an MLRS you sit in the driver's seat. A yellow glow marks the possessed soldier. Your head stays locked on it.</p>
+        <p>The soldier obeys only once its eyes are open. You see its arms and its rifle. Hold Shift or the right mouse button to aim through the ring. At the wheel of a humvee or an MLRS you look out of its cab, and in the hatch of a humvee you stand over the roof with your rifle. A yellow glow marks the possessed soldier. Your head stays locked on it.</p>
         </div>
       </section>
       <section>
         <h3>Keys</h3>
         <div>
-        <p>On foot, WASD moves, a click fires, Shift or the right mouse button aims, Q hops, F takes metal or oil, R stores it, E gets into a vehicle, G calls a squad and C plants a charge. The screen names only the keys that work where you stand. In an MLRS a click fires one rocket, R fires all and U deploys.</p>
+        <p>On foot, WASD moves, a click fires, Shift or the right mouse button aims, Q hops, F takes metal or oil, R stores it, E gets into a vehicle, G calls a squad, X gives it an order and C plants a charge. The screen names only the keys that work where you stand. In an MLRS a click fires one rocket, R fires all and U deploys.</p>
         </div>
       </section>
       <section>
@@ -65,7 +65,7 @@
       <section>
         <h3>Leave</h3>
         <div>
-        <p>Look up at your own head and hop. That works in any weather and costs nothing. Esc and a Leave button do not leave a soldier you already control.</p>
+        <p>Hold Q. Your soldier looks up at your own head and hops to it. Or look up there yourself and press Q. That works in any weather and costs nothing. Esc and a Leave button do not leave a soldier you already control.</p>
         </div>
       </section>
       <section>
@@ -88,9 +88,28 @@
         </div>
       </section>
       <section>
+        <h3>Orders by radio</h3>
+        <div>
+        <p>Your soldier carries a radio, so you can lead from the field. Look at something and press X. On bare ground your squad goes there and holds it. At an enemy on foot it attacks. At an enemy machine, vehicle or heart, those with a charge blow it up.</p>
+        <p>Without a squad behind you, the order goes to whoever you had selected at the table, and 1 to 9 picks a saved group. On Windows you can also hold Tab and say it: "Bravo, hit that" means the enemy in your sight.</p>
+        </div>
+      </section>
+      <section>
+        <h3>What you saw</h3>
+        <div>
+        <p>Your glasses remember what your soldier saw. Back at the table, each enemy it had in view stays marked where it was last, also behind hills and under clouds. A mark says how old it is and fades within 10 s.</p>
+        </div>
+      </section>
+      <section>
+        <h3>What you have</h3>
+        <div>
+        <p>The panel at the bottom shows your health, rounds, helmet and charge as pictures, then your squad, what you carry and your vehicle. What runs out turns red. Under the small map stands what waits for you at the table, such as a forge without an operator.</p>
+        </div>
+      </section>
+      <section>
         <h3>Humvee</h3>
         <div>
-        <p>E enters a humvee beside you that has a free seat. The first in it drives. W and S drive, A and D steer. E gets out. A driver can be possessed from the table.</p>
+        <p>E enters a humvee beside you that has a free seat. The first in it drives. W and S drive, A and D steer. Two more soldiers stand in the hatch and shoot at what they see, and from a fast humvee they aim worse. C changes places: from the wheel to the gun, and from the gun to the wheel. E gets out. A driver can be possessed from the table.</p>
         <p>A humvee or MLRS hurts the enemy's units and structures it runs into, 1 damage for every 2 m a second of the impact. At its full 14 m a second a humvee does 7, which breaks any soldier or worker without slowing it down. Machines, vehicles, pipes and the heart take the same blow and stop it. A slow push does nothing.</p>
         </div>
       </section>
@@ -114,7 +133,7 @@
           <path d="M210 118 H596" stroke="var(--d-tree)" stroke-width="3" fill="none" marker-end="url(#d10-d-tree)"/>
           <text x="403" y="108" text-anchor="middle" font-size="15">step in: 1.1 s</text>
           <path d="M600 172 H214" stroke="var(--blue)" stroke-width="3" fill="none" marker-end="url(#d10-blue)"/>
-          <text x="403" y="164" text-anchor="middle" font-size="15">look at your own head and hop: 1.1 s</text>
+          <text x="403" y="164" text-anchor="middle" font-size="15">hold Q: 1.1 s</text>
           <path d="M660 200 V252 H150 V204" stroke="var(--red)" stroke-width="3" fill="none" marker-end="url(#d10-red)"/>
           <text x="403" y="244" text-anchor="middle" font-size="15">6 s in thick cloud: cut off, and 2 s blind</text>
           <path d="M720 200 V300 H90 V204" stroke="var(--red)" stroke-width="3" fill="none" marker-end="url(#d10-red)"/>
@@ -206,6 +225,17 @@
     <div class="rows"><table><thead><tr><th scope="col"></th><th scope="col">Soldier or worker</th><th scope="col">Glass, heart, machine</th><th scope="col">Building or tree</th><th scope="col">Dome</th></tr></thead><tbody><tr><td>Round</td><td>1 of 3 hp</td><td>1</td><td>Stops it, takes no harm</td><td>Stops it</td></tr><tr><td>Rocket</td><td>2, within 5 m</td><td>8</td><td>Falls</td><td>Spends one shot of the dome</td></tr></tbody></table></div>
     <h2 class="part" id="damage">Damage</h2>
     <div class="rows">
+      <section>
+        <h3>Weak spots</h3>
+        <div>
+        <p>Where a round lands matters. Nothing on screen marks these spots.</p>
+        <p><b>A crack.</b> The glass of a heart is weaker where it is cracked. The first round into a spot does 1, the second 2, and each one after it 3.</p>
+        <p><b>A tyre.</b> A round lets the air out. Each flat tyre takes a fifth of a vehicle's speed, until it is back at its base.</p>
+        <p><b>The driver.</b> A round through the windshield hits whoever sits behind it. So does one over the roof for those who stand in the hatch.</p>
+        <p><b>A loaded tube.</b> From in front or behind, a round into the pod of an MLRS sets off a rocket in it. From the side the pod is steel.</p>
+        <p><b>A burning fuse.</b> A round into a planted charge sets it off at once.</p>
+        </div>
+      </section>
       <section>
         <h3>Units</h3>
         <div>

@@ -27,6 +27,13 @@ var hovered: Node3D
 # Until when a key pressed at the table is meant for the soldier the player is stepping into.
 var stepping := 0
 var building: Node3D
+# What the player saw through the eyes of a soldier, for the marks on the table.
+var scouted := BotKnowledge.new()
+var _scouted_in: MatchDirector
+# Where the view was last turned to for trouble, and until when stepping in means a soldier there.
+var trouble := Vector3.ZERO
+var trouble_until := 0
+var _pressed_order := false
 # What Shift does, for a finger: taps add units to the selection, and orders come after the last one.
 var adding := false
 # How far around the humvee a group was sent to it looks for others with free seats.
@@ -75,7 +82,18 @@ func at_table() -> bool:
 	return me != null and me.mode == Commander.Mode.TABLE and not me.away and not _menu.settings_open
 
 
+# Orders also go out by radio, from inside a soldier.
+func on_radio() -> bool:
+	var me := Ui.me()
+	return at_table() or me != null and me.mode == Commander.Mode.POSSESSED and is_instance_valid(me.possessed) and not me.away and not _menu.settings_open
+
+
 func _process(delta: float) -> void:
+	_scout()
+	var touched: bool = _rig._touching("order")
+	if touched and not _pressed_order:
+		field_order()
+	_pressed_order = touched
 	_refusal_left -= delta
 	if _refusal_left <= 0.0:
 		refusal = ""
@@ -95,6 +113,23 @@ func _process(delta: float) -> void:
 		var mouse := get_viewport().get_mouse_position()
 		hovered = null if Ui.covers(get_tree(), mouse) else pick(mouse)
 	_show_ghost()
+
+
+func _scout() -> void:
+	var directors := Simulated.find_all(MatchDirector)
+	var me := Ui.me()
+	if directors.is_empty() or me == null:
+		return
+	if directors[0] != _scouted_in:
+		_scouted_in = directors[0]
+		scouted = BotKnowledge.new()
+	# Each look costs time.
+	if Engine.get_process_frames() % 5 != 0:
+		return
+	if me.mode == Commander.Mode.POSSESSED and is_instance_valid(me.possessed):
+		scouted.look(me, get_viewport().get_camera_3d())
+	else:
+		scouted.forget()
 
 
 # Drops the dead. A soldier that got into a humvee hands its place to the humvee, and back when it gets out.
@@ -124,7 +159,7 @@ func _input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button != null and not button.pressed and button.button_index == MOUSE_BUTTON_LEFT and _press != Vector2.INF:
 		if trench_from != Vector3.INF and _press.distance_to(button.position) > DRAG:
-			place(button.position)
+			place(button.position, button.shift_pressed)
 		_press = Vector2.INF
 	if button != null and not button.pressed and button.button_index == MOUSE_BUTTON_LEFT and box_from != Vector2.INF:
 		var to := button.position
@@ -146,7 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if button.button_index == MOUSE_BUTTON_LEFT:
 		if placing != "":
 			var fresh := trench_from == Vector3.INF
-			place(button.position)
+			place(button.position, button.shift_pressed)
 			if fresh and trench_from != Vector3.INF:
 				_press = button.position
 		elif button.double_click:
@@ -169,6 +204,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		emote(EMOTES[code])
 	elif code == KEY_V:
 		ping(_rig.pointer())
+	elif on_radio() and not at_table():
+		if code == KEY_X:
+			field_order()
+		elif code >= KEY_1 and code <= KEY_9:
+			recall(code - KEY_0)
 	if not at_table():
 		return
 	# The buttons on screen come first. Their keys lie as they do, see Hud.CARDS.
@@ -212,7 +252,7 @@ func tap(at: Vector2) -> void:
 		return
 	var unit := pick(at, PICK_TOUCH)
 	if placing != "":
-		place(at)
+		place(at, adding)
 	# An own unit that the selected ones can do something with, like a humvee to get in, is an order.
 	elif _commands(unit) and verb(unit) == "":
 		_select(unit, adding)
@@ -338,6 +378,8 @@ func building_at(at: Vector2, slot: int = Ui.me().slot) -> Node3D:
 				continue
 			var half := Rules.HEART_HALF.y if one is Heart else 4.0
 			var middle := one.global_position + Vector3(0.0, half, 0.0)
+			if cam.is_position_behind(middle):
+				continue
 			var on_screen := cam.unproject_position(middle)
 			var wide := cam.unproject_position(middle + cam.global_basis.x * (Rules.HEART_HALF.x if one is Heart else 5.0)).distance_to(on_screen)
 			var d := on_screen.distance_to(at)
@@ -399,7 +441,8 @@ func recall(number: int) -> void:
 		return
 	selected = units.duplicate()
 	if _last_group == number and Time.get_ticks_msec() - _last_group_ms < 400:
-		_rig.look_at_table(units[0].position)
+		if at_table():
+			_rig.look_at_table(units[0].position)
 	_last_group = number
 	_last_group_ms = Time.get_ticks_msec()
 
@@ -418,7 +461,7 @@ func pick(at: Vector2, reach := PICK) -> Node3D:
 		for unit: Node3D in Simulated.find_all(kind):
 			if not unit.visible or (unit is Soldier and (unit as Soldier).ride != null) or (unit is Worker and (unit as Worker).ride != null) or unit.hp <= 0:
 				continue
-			if unit is Mlrs and not (unit as Mlrs).built():
+			if unit is Mlrs and not (unit as Mlrs).built() or unit == me.possessed or get_viewport().get_camera_3d().is_position_behind(unit.global_position):
 				continue
 			var d := minf(_on_screen(unit).distance_to(at), get_viewport().get_camera_3d().unproject_position(middle(unit)).distance_to(at) if _commands(unit) else INF)
 			# An enemy in cloud or fog is not shown at all.
@@ -459,6 +502,8 @@ func site(at: Vector2) -> Node3D:
 	var reach := PICK_TOUCH
 	for work: Array in works:
 		var spot: Vector3 = (work[0] as Pipe).near_point(ground) if work[0] is Pipe else work[0].position
+		if get_viewport().get_camera_3d().is_position_behind(WarView.on_ground(spot)):
+			continue
 		var d := get_viewport().get_camera_3d().unproject_position(WarView.on_ground(spot)).distance_to(at)
 		var off: Vector3 = (work[0] as Trench).local(ground) if work[0] is Trench else ground - spot
 		if absf(off.x) <= work[1] and absf(off.z) <= (5.0 if work[0] is Machine else 2.5):
@@ -745,8 +790,80 @@ func fire(all: bool) -> void:
 		Simulated.send_command(Ui.me().send_fire, [mlrs, all])
 
 
-# Steps into the unit under the pointer, or else the first selected one.
+# ---- Orders from inside a soldier
+
+# Who an order from here is for: those who follow the player, or else those who were selected at the table.
+func listeners() -> Array:
+	var me := Ui.me()
+	var squad: Array = Simulated.find_all(Soldier).filter(func(one: Soldier) -> bool: return one.hp > 0 and one.ride == null and one.duty == Soldier.Duty.FOLLOW and one.leader == me.possessed)
+	return squad if not squad.is_empty() else selected.filter(func(one: Node3D) -> bool: return one != me.possessed and one != me.possessed.ride)
+
+
+# The enemy at the crosshair: a unit in plain sight, or a building. Null for anything else.
+func aimed_at() -> Node3D:
+	var middle := get_viewport().get_visible_rect().size * 0.5
+	var unit := pick(middle)
+	var me := Ui.me()
+	if unit != null and (unit.slot if unit is Humvee else unit.team_slot) != me.slot and me.possessed.sees((unit as Soldier).seen_at() if unit is Soldier else unit.position):
+		return unit
+	return building_at(middle, 1 - me.slot)
+
+
+# What field_order() would do now, for the prompt. "" when nobody listens.
+func field_verb() -> String:
+	var who := listeners()
+	if who.is_empty():
+		return ""
+	var was := selected
+	selected = who
+	var what := verb(aimed_at())
+	selected = was
+	return what.to_lower() if what in ["Attack", "Blow up"] else "go there"
+
+
+# Whoever listens does what makes sense at the crosshair. On bare ground they go there and hold it.
+func field_order() -> void:
+	if not on_radio() or at_table():
+		return
+	var who := listeners()
+	if who.is_empty():
+		_refuse("Nobody listens: call a squad, or pick a group")
+		return
+	var was := selected
+	selected = who
+	by_hand.emit(who)
+	var foe := aimed_at()
+	var what := verb(foe)
+	if what == "Blow up":
+		_blow_up(foe)
+		_flash(foe.position, Ui.BAD)
+	elif what == "Attack":
+		for one: Node3D in who:
+			if one is Soldier:
+				Simulated.send_command(Ui.me().send_attack if foe is Soldier else Ui.me().send_attack_worker, [one, foe])
+		_flash(foe.position, Ui.BAD)
+	elif _rig.sight().y > 0.1:
+		_refuse("Look at the ground or an enemy")
+	else:
+		_move(who, _rig.pointer())
+	selected = was
+
+
+# The own soldier nearest to the last trouble the view was turned to.
+func _rescuer() -> Node3D:
+	if trouble == Vector3.ZERO or Time.get_ticks_msec() > trouble_until:
+		return null
+	var best: Node3D = null
+	for one: Soldier in Simulated.find_all(Soldier):
+		if one.hp > 0 and one.belt <= 0.0 and _commands(one) and _seen(one) and (best == null or one.flat(trouble) < (best as Soldier).flat(trouble)):
+			best = one
+	return best
+
+
+# Steps into the unit under the pointer, or after a look at trouble into the nearest one there, or else the first selected one.
 func possess(unit: Node3D = null) -> void:
+	if not _commands(unit) or unit is Worker:
+		unit = _rescuer()
 	if not _commands(unit) or unit is Worker:
 		var bodies := selected.filter(func(one: Node3D) -> bool: return not one is Worker)
 		unit = null if bodies.is_empty() else bodies[0]
@@ -778,10 +895,11 @@ func start(what: String) -> void:
 	box_from = Vector2.INF
 
 
-func place(at: Vector2) -> void:
+# send is true to have the nearest idle worker build it.
+func place(at: Vector2, send := false) -> void:
 	var spot: Vector3 = _rig.ground(at)
 	if placing == "T":
-		_place_trench(spot)
+		_place_trench(spot, send)
 		return
 	var why := place_error(spot)
 	if why != "":
@@ -799,14 +917,23 @@ func place(at: Vector2) -> void:
 			ping(spot)
 		_:
 			Simulated.send_command(me.order_plan, [placing, spot])
-			_build_it()
+			_build_it(spot, send)
 	if placing != "ping":
 		_flash(spot, Ui.GOOD)
 	placing = ""
 
 
-# The workers that are selected, on foot or in a humvee, go and build what is planned. Without any the plan waits, and nobody leaves what they do.
-func _build_it() -> void:
+# The workers that are selected, on foot or in a humvee, go and build what is planned. Without any the plan waits, and nobody leaves
+# what they do. With send the nearest idle one goes.
+func _build_it(at: Vector3, send: bool) -> void:
+	if send and workers().is_empty() and not selected.any(_crewed):
+		var idle := Simulated.find_all(Worker).filter(func(w: Worker) -> bool: return w.hp > 0 and _commands(w) and w.idle())
+		idle.sort_custom(func(a: Worker, b: Worker) -> bool: return a.flat(at) < b.flat(at))
+		if not idle.is_empty():
+			Simulated.send_command(Ui.me().send_build, [idle[0], placing])
+		elif not Simulated.find_all(Worker).any(func(w: Worker) -> bool: return _commands(w) and w.task == placing):
+			_refuse("Planned, but no worker is idle")
+		return
 	for hand: Worker in workers():
 		if hand.task != placing or placing != "T":
 			Simulated.send_command(Ui.me().send_build, [hand, placing])
@@ -816,7 +943,7 @@ func _build_it() -> void:
 
 
 # The first click starts a line. Each one after it plans trenches up to there, and goes on from the end of them.
-func _place_trench(at: Vector3) -> void:
+func _place_trench(at: Vector3, send: bool) -> void:
 	var me := Ui.me()
 	if trench_from == Vector3.INF:
 		if Rules.bank(at) * (1.0 if me.slot == 0 else -1.0) < Rules.RIVER_HX:
@@ -831,7 +958,7 @@ func _place_trench(at: Vector3) -> void:
 		_refuse(trench_why)
 		return
 	Simulated.send_command(me.order_trench, [trench_from, at])
-	_build_it()
+	_build_it(at, send)
 	trench_from = spots[-1] + Vector3(facing.x, 0.0, facing.y) * Rules.TRENCH_STEP * 0.5
 	_flash(trench_from, Ui.GOOD)
 

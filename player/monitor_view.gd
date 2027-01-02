@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = LOOK
-		told = _look(me) if own else []
+		told = needs(me) if own else []
 		for line: Array in told:
 			_since[line[0]] = _since.get(line[0], 0.0) + LOOK
 		for text: String in _since.keys():
@@ -77,7 +77,8 @@ func _face(up: Vector3) -> void:
 
 
 # Everything that needs the player now.
-func _look(me: Commander) -> Array:
+# The player reads the same on foot, where the monitor is out of sight, see hud.gd.
+static func needs(me: Commander) -> Array:
 	var bad: Array = []
 	var warn: Array = []
 	var director: MatchDirector = null

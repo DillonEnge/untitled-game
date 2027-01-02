@@ -31,6 +31,8 @@ var onward := Vector3.ZERO
 var arms := 0
 # Liters.
 var tank: float = Rules.TANK
+# The tyres that are shot flat, a bit for each: left and right of the first axle, then of the next. They are changed at its base.
+var flats := 0
 # The launcher it brings arms to, back and forth, until it is sent somewhere else.
 var serves: Humvee
 # Where it hauls metal from, zero for nowhere. Workers aboard get out there, dig one each and get back in, and it takes them home and
@@ -137,9 +139,155 @@ func hold() -> int:
 	return Rules.HUMVEE_ARMS
 
 
-# A dry engine still limps home.
+# A dry engine still limps home, and so does one on its rims.
 func pull(rate: float) -> float:
-	return rate if tank > 0.0 else rate * Rules.LIMP
+	return (rate if tank > 0.0 else rate * Rules.LIMP) * maxf(Rules.FLAT_LEAST, 1.0 - Rules.FLAT * float(flat_tyres()))
+
+
+func flat_tyres() -> int:
+	var count := 0
+	for i in range(axles().size() * 2):
+		count += flats >> i & 1
+	return count
+
+
+# How far out the tyres reach and how large they are, and where the axles lie.
+func wheel() -> Vector2:
+	return Vector2(0.59, 0.3)
+
+
+func axles() -> Array[float]:
+	return [-0.72, 0.76]
+
+
+# The soldiers who stand in its hatch and shoot. The driver has the wheel, and one without rounds sits down.
+func gunners() -> Array[Soldier]:
+	var up: Array[Soldier] = []
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == self and soldier != driver and soldier.possessed_by != 0:
+			up.append(soldier)
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == self and soldier != driver and soldier.possessed_by == 0 and soldier.rounds > 0 and up.size() < Rules.HATCH:
+			up.append(soldier)
+	return up
+
+
+# Where the feet of one in the hatch are, from the middle of the humvee.
+func hatch(soldier: Soldier) -> Vector3:
+	var up := gunners()
+	var side := 0.0 if up.size() < 2 else -0.5 if up[0] == soldier else 0.5
+	return Rules.HATCH_AT + Vector3(side, 0.0, side) * Rules.HATCH_GAP
+
+
+# How it stands on the ground.
+func frame() -> Quaternion:
+	for rules: Rules in Simulated.find_all(Rules):
+		return rules.lean(position, quaternion, Vector2(0.6, 1.2))
+	return quaternion
+
+
+# Where the head of somebody who sits in it is, from the middle of the humvee. seat 0 is the driver's.
+func head(seat: int) -> Vector3:
+	return eye() * Vector3(1.0 if seat % 2 == 0 else -1.0, 1.0, 1.0) + Vector3(0.0, 0.0, 0.47 if seat > 1 else 0.0)
+
+
+# The soldiers who sit, the driver first. The workers have the seats after them.
+func sitters() -> Array[Soldier]:
+	var up := gunners()
+	var sits: Array[Soldier] = []
+	if driver != null and is_instance_valid(driver):
+		sits.append(driver)
+	for soldier: Soldier in Simulated.find_all(Soldier):
+		if soldier.ride == self and soldier != driver and not up.has(soldier):
+			sits.append(soldier)
+	return sits
+
+
+func hands() -> Array[Worker]:
+	var sits: Array[Worker] = []
+	for worker: Worker in Simulated.find_all(Worker):
+		if worker.ride == self:
+			sits.append(worker)
+	return sits
+
+
+# How far along this way a loaded rocket is hit, 0 to 1, or 2. Both ends as seen from the vehicle. A launcher overrides it.
+func rack(_from: Vector3, _to: Vector3) -> float:
+	return 2.0
+
+
+func set_off() -> void:
+	pass
+
+
+# The same for somebody in the hatch: the head, or the chest above the roof.
+func above(from: Vector3, to: Vector3) -> float:
+	if Rules.passes(from, to, position + Vector3(0.0, 1.5, 0.0), 3.0) > 1.0:
+		return 2.0
+	var turn := frame().inverse()
+	var a := turn * (from - position)
+	var b := turn * (to - position)
+	var part := rack(a, b)
+	for soldier in gunners():
+		var feet := hatch(soldier)
+		part = minf(part, minf(Rules.passes(a, b, feet + Vector3(0.0, 1.1, 0.0), 0.17), Rules.passes(a, b, feet + Vector3(0.0, 0.82, 0.0), 0.24)))
+	return part
+
+
+# A round from there met it here. What lies behind counts too: a tyre, a loaded tube, or a head behind the glass. Anything else is the hull.
+func take_shot(from: Vector3, at: Vector3) -> Soldier.Hit:
+	var turn := frame().inverse()
+	var a := turn * (from - position)
+	var b := turn * (at + from.direction_to(at) * 2.5 - position)
+	var part := rack(a, b)
+	var tube := part <= 1.0
+	var tyre := -1
+	var edge := wheel()
+	if absf(a.x) > edge.x and absf(b.x - a.x) > 0.001:
+		var out := (signf(a.x) * edge.x - a.x) / (b.x - a.x)
+		var meets := a.lerp(b, out)
+		for i in range(axles().size()):
+			if out >= 0.0 and out < part and Vector2(meets.y - edge.y, meets.z - axles()[i]).length() <= edge.y:
+				part = out
+				tube = false
+				tyre = i * 2 + (1 if a.x > 0.0 else 0)
+	var who: Soldier = null
+	var hand: Worker = null
+	var high := 0.0
+	for soldier in gunners():
+		var feet := hatch(soldier)
+		for spot: float in [1.1, 0.82]:
+			var near := Rules.passes(a, b, feet + Vector3(0.0, spot, 0.0), 0.17 if spot > 1.0 else 0.24)
+			if near < part:
+				part = near
+				who = soldier
+				high = spot
+	var inside := sitters()
+	for i in range(inside.size()):
+		var near := Rules.passes(a, b, head(i), 0.17)
+		if near < part:
+			part = near
+			who = inside[i]
+			high = Rules.HEAD_Y
+	var crew := hands()
+	for i in range(crew.size()):
+		var near := Rules.passes(a, b, head(inside.size() + i), 0.17)
+		if near < part:
+			part = near
+			hand = crew[i]
+	if hand != null:
+		hand.apply_hurt(Rules.GUN_DAMAGE)
+		return Soldier.Hit.HURT
+	if who != null:
+		return who.take_shot(high)
+	if tube:
+		set_off()
+		return Soldier.Hit.DEEP
+	hurt(Rules.GUN_DAMAGE)
+	if tyre >= 0 and flats >> tyre & 1 == 0:
+		flats |= 1 << tyre
+		return Soldier.Hit.TYRE
+	return Soldier.Hit.HURT
 
 
 # The driver's eyes, on the left seat.

@@ -6,6 +6,8 @@ extends RefCounted
 
 # How long it goes on believing that a unit is where it last saw it, in seconds.
 const MEMORY := 25.0
+# How long the glasses of a player keep a mark where their soldier saw somebody.
+const GLASSES := 10.0
 # A launcher is big and slow.
 const MEMORY_LAUNCHER := 90.0
 
@@ -16,19 +18,26 @@ var delay := 0.0
 var _known := {}
 
 
-func look(me: Commander) -> void:
+# With a camera it sees only what is in the picture.
+func look(me: Commander, cam: Camera3D = null) -> void:
 	var rules: Rules = Simulated.find_all(Rules)[0]
 	var eye := FocusHead.seat(me.slot)
 	if me.mode == Commander.Mode.POSSESSED and is_instance_valid(me.possessed):
-		eye = me.possessed.position + Vector3(0.0, Rules.EYE_H, 0.0)
+		eye = me.possessed.eyes()
 	for foe: Node3D in Simulated.find_all(Soldier) + Simulated.find_all(Worker) + Simulated.find_all(Humvee):
 		# A launcher that is only a plan cannot be hurt, and is no danger.
 		if _side(foe) == me.slot or int(foe.get("hp")) <= 0 or foe is Mlrs and not (foe as Mlrs).built():
 			continue
 		var at: Vector3 = (foe as Soldier).seen_at() if foe is Soldier else foe.position
+		if cam != null and not cam.is_position_in_frustum(at + Vector3(0.0, 0.6, 0.0)):
+			continue
 		if rules.clear_line(eye, at + Vector3(0.0, 0.6, 0.0)):
 			var old: Dictionary = _known.get(foe.get_instance_id(), {})
 			_known[foe.get_instance_id()] = {"unit": foe, "at": foe.position, "when": Match.time, "from": old.from if not old.is_empty() else Match.time + delay * lerpf(1.0, HAZE, _haze(eye, at))}
+	forget()
+
+
+func forget() -> void:
 	for key: int in _known.keys():
 		var unit: Variant = _known[key].unit
 		# A kill is told to both sides by its blast.
@@ -41,6 +50,11 @@ static func _haze(eye: Vector3, at: Vector3) -> float:
 	for air: Air in Simulated.find_all(Air):
 		return clampf(air.depth(eye, at) / Air.HIDES, 0.0, 1.0)
 	return 0.0
+
+
+# What the glasses of a player still show: {unit, at, when}.
+func facts() -> Array:
+	return _known.values().filter(func(fact: Dictionary) -> bool: return is_instance_valid(fact.unit) and Match.time - float(fact.when) < GLASSES)
 
 
 # Enemies it believes to be this near a spot.

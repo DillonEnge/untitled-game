@@ -32,6 +32,7 @@ const PARTS := {
 	"dark": Color(0.12, 0.12, 0.14),
 	"helm": Color(0.09, 0.09, 0.1),
 	"pane": Color(0.16, 0.24, 0.3),
+	"clear": Color(0.1, 0.17, 0.2, 0.3),
 	"window": Color(1.0, 0.55, 0.18),
 	"light": Color(1.0, 0.95, 0.75),
 	"fire": Color(1.0, 0.75, 0.2),
@@ -69,12 +70,12 @@ const FINISH := {
 	"steel": [0.85, 0.34, "scratch"], "plate": [0.7, 0.36, "scratch"], "jet": [0.9, 0.42, "scratch"], "petal": [0.85, 0.5, "scratch"], "iron": [0.6, 0.5, "scratch"],
 	"brass": [0.95, 0.28, "scratch"], "gun": [0.6, 0.42, "scratch"], "Gun": [0.6, 0.42, "scratch"], "deck": [0.2, 0.7, "cast"], "tread": [0.1, 0.8, "cast"], "dark": [0.1, 0.62, "cast"],
 	"suit": [0.0, 0.85, "weave"], "shirt": [0.0, 0.8, "weave"], "tie": [0.0, 0.42, "weave"], "shoe": [0.0, 0.3, ""], "button": [0.0, 0.35, ""], "foam": [0.0, 1.0, "cast"], "concrete": [0.0, 0.95, "cast"], "earth": [0.0, 1.0, "cast"],
-	"bark": [0.0, 1.0, "cast"], "plank": [0.0, 0.85, "cast"], "pane": [0.5, 0.06, ""], "visor": [0.2, 0.1, ""],
+	"bark": [0.0, 1.0, "cast"], "plank": [0.0, 0.85, "cast"], "pane": [0.5, 0.06, ""], "clear": [0.5, 0.06, ""], "visor": [0.2, 0.1, ""],
 	"tyre": [0.0, 0.9, "cast"], "hub": [0.7, 0.45, "scratch"], "deposit": [0.8, 0.36, "scratch"], "pickup": [0.9, 0.32, "scratch"], "ingot": [0.95, 0.28, "scratch"], "roof": [0.0, 0.85, "cast"],
 	"building": [0.0, 0.95, "cast"], "rocket": [0.4, 0.35, "scratch"], "interceptor": [0.4, 0.35, "scratch"], "hammer": [0.8, 0.45, "scratch"], "fire": [0.0, 1.0, ""], "light": [0.0, 0.3, ""], "screen": [0.0, 0.1, ""],
 }
 # How far a deployed launcher tips its pod up.
-const POD_TILT := 0.75
+const POD_TILT := Rules.POD_TILT
 # A soldier hides its helmet while the camera is this close to its eyes, in meters.
 const HELMET_CLEAR := 1.0
 
@@ -88,12 +89,14 @@ func _process(delta: float) -> void:
 	_paint($BaseSlot0, team(0).darkened(0.6))
 	_paint($BaseSlot1, team(1).darkened(0.6))
 	for soldier: Soldier in Simulated.find_all(Soldier):
-		soldier.visible = soldier.ride == null and (on_foot or _seen(soldier, soldier.team_slot == mine))
+		soldier.visible = on_foot or _seen(soldier, soldier.team_slot == mine)
 		_paint(soldier, team(soldier.team_slot))
 		# From inside a soldier the camera sits in its helmet.
-		var inside := eye.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) <= HELMET_CLEAR
+		var inside := eye.distance_to(soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)) <= HELMET_CLEAR if soldier.ride == null else soldier.has_meta("inside")
 		(soldier.get_node("Helmet") as Node3D).visible = soldier.helmet and not inside
-		if soldier.visible:
+		if soldier.ride != null:
+			Damage.step(soldier, 1.0, false, inside)
+		elif soldier.visible:
 			Hover.step(soldier, inside, delta)
 			Damage.step(soldier, float(soldier.hp) / Rules.SOLDIER_HP, false, inside)
 	# Whoever joins can get a humvee before the rules.
@@ -109,12 +112,13 @@ func _process(delta: float) -> void:
 			(humvee.get_node("Model") as Node3D).basis = lean
 			humvee.set_meta("lean", lean)
 		_roll(humvee)
+		_seat(humvee)
 		if not humvee is Mlrs or (humvee as Mlrs).built():
 			Damage.step(humvee, float(humvee.hp) / (Rules.MLRS_HP if humvee is Mlrs else Rules.HUMVEE_HP), true, humvee.has_meta("inside"))
 	for worker: Worker in Simulated.find_all(Worker):
-		worker.visible = worker.ride == null and (on_foot or _seen(worker, worker.team_slot == mine))
+		worker.visible = on_foot or _seen(worker, worker.team_slot == mine)
 		_paint(worker, team(worker.team_slot).darkened(0.25))
-		if worker.visible:
+		if worker.visible and worker.ride == null:
 			Hover.step(worker, false, delta)
 			Damage.step(worker, float(worker.hp) / Rules.SOLDIER_HP, false, false)
 	for building: Building in Simulated.find_all(Building):
@@ -195,10 +199,41 @@ func _process(delta: float) -> void:
 		_show_ping(head)
 
 
+# Where the eyes of one in the hatch are in the world, and how the humvee leans there.
+static func in_hatch(soldier: Soldier) -> Transform3D:
+	var ride := soldier.ride
+	var tip := ride.global_basis.orthonormalized() * (ride.get_meta("lean", Basis()) as Basis)
+	return Transform3D(tip, ride.global_position + tip * ride.hatch(soldier) + Vector3(0.0, Rules.EYE_H, 0.0))
+
+
+# Puts everybody aboard where they are: those in the hatch, and the rest on the seats. The player at the wheel sees none of them.
+static func _seat(humvee: Humvee) -> void:
+	var up := humvee.gunners()
+	var aboard: Array[Node3D] = []
+	for one in humvee.sitters():
+		aboard.append(one)
+	for one in humvee.hands():
+		aboard.append(one)
+	for hatch: Node3D in humvee.find_children("clear_hatch", "Node3D", true, false):
+		hatch.visible = up.is_empty()
+	for unit: Node3D in aboard:
+		# The cab of a launcher is closed.
+		if humvee.has_meta("inside") or humvee is Mlrs:
+			unit.visible = false
+			continue
+		var tip := humvee.global_basis.orthonormalized() * (humvee.get_meta("lean", Basis()) as Basis)
+		var at := Transform3D(tip, humvee.global_position + tip * humvee.head(aboard.find(unit)))
+		Hover.ride(unit, unit.global_transform.affine_inverse() * at, false, false)
+	for soldier in up:
+		soldier.visible = soldier.visible and not humvee.has_meta("inside")
+		Hover.ride(soldier, Transform3D(Basis(), soldier.global_basis.inverse() * (in_hatch(soldier).origin - soldier.global_position)), true, soldier.has_meta("inside"))
+
+
 # Turns the wheels as far as the ground went by under them.
 static func _roll(humvee: Humvee) -> void:
 	var at := humvee.global_position
 	var gone: Vector3 = at - (humvee.get_meta("rolled_at", at) as Vector3)
+	_flatten(humvee)
 	humvee.set_meta("rolled_at", at)
 	if gone == Vector3.ZERO or gone.length() > 3.0:
 		return
@@ -207,6 +242,18 @@ static func _roll(humvee: Humvee) -> void:
 	var turn := gone.dot(humvee.global_basis.z) / (0.4 if humvee is Mlrs else 0.3)
 	for wheel: Node3D in humvee.get_meta("wheels"):
 		wheel.rotate_x(turn)
+
+
+# A flat tyre is gone down to the rim.
+static func _flatten(humvee: Humvee) -> void:
+	if int(humvee.get_meta("flats", 0)) == humvee.flats:
+		return
+	humvee.set_meta("flats", humvee.flats)
+	var names := ["front", "rear"] if humvee.axles().size() == 2 else ["front", "mid", "rear"]
+	for i in names.size() * 2:
+		var tyre := humvee.find_child("tyre_%s_%s" % [names[i / 2], "l" if i % 2 == 0 else "r"], true, false) as Node3D
+		var turn := tyre.basis.orthonormalized()
+		tyre.basis = turn.scaled_local(Vector3(1.15, 0.78, 0.78)) if humvee.flats >> i & 1 else turn
 
 
 # Runs a heart on, and says whether a beat starts now. Its pace follows what its player goes through: it jumps when the case or the

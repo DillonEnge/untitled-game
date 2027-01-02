@@ -18,6 +18,8 @@ const THRUST := 0.03
 const BOB := 0.025
 # A jump longer than this in one frame is no flight.
 const LEAP := 2.0
+# Two sit side by side, so they are drawn this much smaller.
+const RIDER := 0.75
 # Dust shows this near a camera, in meters.
 const DUST := 90.0
 
@@ -64,6 +66,32 @@ static func step(unit: Node3D, close: bool, delta: float) -> void:
 	if glow != null and glow.visible:
 		_swing(glow, jet, flame)
 	_blow(unit, at, push.length())
+	if unit is Soldier:
+		(unit.get_node("Gun") as Node3D).visible = true
+
+
+# Somebody in a humvee: at a seat, or in the hatch with the rifle. head is where its eyes are, in the unit's own space. The jet is off.
+static func ride(unit: Node3D, head: Transform3D, armed: bool, close: bool) -> void:
+	var body := head * Transform3D(Basis.from_scale(Vector3.ONE * RIDER), Vector3(0.0, -Rules.EYE_H * RIDER, 0.0))
+	for name: String in ["Model", "Helmet", "HardHat", "Claws", "Gun"]:
+		var piece := unit.get_node_or_null(name) as Node3D
+		if piece != null:
+			piece.transform = body
+	unit.set_meta("hover_at", unit.global_position)
+	unit.set_meta("hover_speed", Vector3.ZERO)
+	var gun := unit.get_node_or_null("Gun") as Node3D
+	if gun != null:
+		gun.visible = armed
+	var model := unit.get_node("Model")
+	for part: String in JET + HEAD:
+		var bit := model.find_child(part, true, false) as Node3D
+		if part in HEAD:
+			bit.visible = not close
+		else:
+			bit.scale = Vector3.ONE * 0.001
+	var dust := unit.get_node_or_null("Dust") as CPUParticles3D
+	if dust != null:
+		dust.emitting = false
 
 
 # Turned about the ball so that its top goes the way of the push and its foot the other way.

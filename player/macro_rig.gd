@@ -58,6 +58,9 @@ var _ride_yaw := 0.0
 # The arms, the rifle and the cab. fx.gd tells it of shots, and the crosshair reads it.
 var hands: Node3D = preload("res://player/hands_view.gd").new()
 var ceremony := Ceremony.new()
+# How long the key to hop has been down, or -1 once it has done its work.
+const HOP_HOLD := 0.3
+var _hop_held := 0.0
 # The eyes follow a step up or down a little late.
 var _eye_y := 0.0
 # Hides the views of _warm_up(). Gone once they are drawn.
@@ -342,8 +345,11 @@ func _show_paints() -> void:
 	var war := get_node("../WarView")
 	# Drawing many at once is a shader of its own, and each one takes a while to compile. So only what is drawn that way gets it.
 	var white := Fx._glow(Color.WHITE)
+	var glazed := BoardView.material("clear")
+	glazed.albedo_color = BoardView.PARTS["clear"]
+	glazed.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var burnt := war.call("_color", "char") as Material
-	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), BoardView.material("pane"), body, shining, eye, cloth, leather, hair, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
+	var single: Array[Material] = [WarView.wall_paint(), SpillView.paint(), Debris.paint(), BoardView.material("pane"), glazed, body, shining, eye, cloth, leather, hair, storm.get("_ink"), storm.get("_haze"), ring.material_override, Fx._glow(Color(1.0, 1.0, 1.0, 0.5)), plan, lit, placed.material_override, burnt, white]
 	var many: Array[Material] = [WarView.lying(Color.WHITE), Damage._bright(), PipeView.glass(), PipeView.flow(), WarView.smoke_paint(), war.call("_color", "tree"), plan, lit, placed.material_override, burnt, white]
 	for paint in single:
 		_kept.append(paint)
@@ -480,6 +486,17 @@ func _place_inside(commander: Commander, delta: float) -> void:
 	var jolt := Vector2.ZERO
 	if Fx.live != null and Fx.live.shake > 0.0:
 		jolt = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * Fx.live.shake * 0.035 * Prefs.shake
+	if body.gunning():
+		# In the hatch they stand as on the ground, and the rifle stays on its mark while the humvee turns under them.
+		_ride = null
+		if hands.get("_unit") != body:
+			hands.call("enter", body)
+		hands.call("glide", body, _yaw, _pitch, _zoom_held(), Prefs.shake, delta)
+		var stands := Basis.from_euler(Vector3(_pitch + jolt.x + hands.punch, _yaw + jolt.y, hands.roll))
+		_eye_y = body.global_position.y
+		_cam.global_transform = Transform3D(stands, BoardView.in_hatch(body).origin)
+		hands.call("show_rifle", _cam, commander.slot)
+		return
 	if ride != null and is_instance_valid(ride):
 		hands.call("enter", ride)
 		# A look to the side stays to the side while the humvee turns. Getting in faces the view forward.
@@ -546,6 +563,8 @@ func _close_in(goal: Vector3, part: float) -> void:
 
 
 func _eye(soldier: Soldier) -> Vector3:
+	if soldier.gunning():
+		return BoardView.in_hatch(soldier).origin
 	if soldier.ride != null and is_instance_valid(soldier.ride):
 		return soldier.ride.global_transform * (soldier.ride.eye() * (Vector3.ONE if soldier.ride.driver == soldier else Vector3(-1.0, 1.0, 1.0)))
 	return soldier.global_position + Vector3(0.0, Rules.EYE_H, 0.0)
@@ -569,7 +588,7 @@ func _fill_input() -> void:
 		_input.pitch = asin(clampf(ahead.y, -1.0, 1.0))
 	_input.move = _move() if inside else Vector2.ZERO
 	_input.focus = pointer()
-	_input.hop = inside and (Input.is_physical_key_pressed(KEY_Q) or _touching("hop"))
+	_input.hop = _hops(inside)
 	# Esc only cancels the flight in. Leaving a soldier is a hop aimed at your own head.
 	_input.leave = play and _mode == Commander.Mode.POSSESSING and (Input.is_physical_key_pressed(KEY_ESCAPE) or _touching("back"))
 	_input.gather = inside and (Input.is_physical_key_pressed(KEY_F) or _touching("gather"))
@@ -581,6 +600,26 @@ func _fill_input() -> void:
 	# Godot reports a finger as a left click too, so with touch controls up only a captured mouse may fire.
 	var mouse_fires := _touch == null or not _touch.visible or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_input.fire = inside and ((mouse_fires and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or _touching("fire"))
+
+
+# A tap hops to what they look at. While the key stays down the soldier looks up at their own head, and then hops to that.
+func _hops(inside: bool) -> bool:
+	if not (Input.is_physical_key_pressed(KEY_Q) or _touching("hop")):
+		_hop_held = 0.0
+		return false
+	# After a hop the key has to come up first, or it would go on from there.
+	if not inside or _hop_held < 0.0:
+		_hop_held = -1.0
+		return false
+	var delta := get_process_delta_time()
+	_hop_held += delta
+	if _hop_held < HOP_HOLD:
+		return true
+	var way := _cam.global_position.direction_to(FocusHead.seat(_local_commander().slot))
+	var turn := 1.0 - exp(-delta * 9.0)
+	_yaw = lerp_angle(_yaw, atan2(-way.x, -way.z), turn)
+	_pitch = lerpf(_pitch, asin(way.y), turn)
+	return sight().angle_to(way) < 0.03
 
 
 func _move() -> Vector2:
