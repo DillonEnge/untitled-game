@@ -35,6 +35,9 @@ func _run() -> void:
 
 	# On their own, on the move.
 	Simulated.send_command(director.debug_tough, [foe])
+	# It shoots back, and sometimes well.
+	for man: Soldier in men:
+		Simulated.send_command(director.debug_tough, [man])
 	await _teleport(foe, Vector3(35.0 * side, 0.05, 26.0))
 	var rounds: int = up[0].rounds + up[1].rounds + ride.arms
 	var life := foe.hp
@@ -65,7 +68,8 @@ func _run() -> void:
 	await _ticks(10)
 	_check(cam.global_position.distance_to(man.eyes()) < 0.3 and cam.global_position.y > ride.position.y + 1.45, "the view is over the roof: %.2f" % (cam.global_position.y - ride.position.y))
 	_check((ride.get_node("Model").find_child("humvee", true, false) as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "the humvee is seen from there")
-	var target := ride.position + Vector3(-25.0 * side, 0.0, 3.0)
+	# Near enough that no round drifts past.
+	var target := ride.position + Vector3(-10.0 * side, 0.0, 3.0)
 	await _teleport(foe, target + Vector3(0.0, 0.05, 0.0))
 	life = foe.hp
 	var left := man.rounds
