@@ -60,6 +60,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "test" }
+          Copy-Item -Path "licenses" -Destination "builds\windows\licenses" -Recurse -Force
+          Copy-Item -Path "addons\purr\LICENSE" -Destination "builds\windows\licenses\Purr.txt"
+          Copy-Item -Path "License.md" -Destination "builds\windows\licenses\Oil and Iron.txt"
           $zip = "OilAndIron-windows-x64-$version.zip"
           Compress-Archive -Path "builds\windows\*" -DestinationPath "builds\$zip" -Force
           Add-Content -Path $env:GITHUB_ENV -Value "WINDOWS_ZIP=builds/$zip"

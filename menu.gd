@@ -161,7 +161,7 @@ func _tell_voice() -> void:
 	elif not ready:
 		_voice_line.text = "Speak your orders. It runs on this computer and nothing you say leaves it. It needs a download first, and a graphics card with 6 GB or more."
 	else:
-		_voice_line.text = "The microphone is open while you sit at the table, and only what you say with the key held is read." if Prefs.voice else ""
+		_voice_line.text = "The microphone is open during a match, and only what you say with the key held is read." if Prefs.voice else ""
 
 
 func over() -> bool:
