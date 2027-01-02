@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
-          unzip -q godot.zip -d godot
+          7z x -ogodot godot.zip
 
       - name: Fetch, hear and understand
         shell: bash
