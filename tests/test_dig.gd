@@ -59,6 +59,22 @@ func _run() -> void:
 	await _until(func() -> bool: return line[3].metal > 0, 60.0)
 	_check(line[3].metal > 0, "a worker sent to one of them digs that one")
 
+	# Nobody digs under a vehicle, or it would be stuck in the hole. The worker waits until it is gone.
+	Simulated.send_command(director.debug_spawn_humvee, [me.slot])
+	await _until(func() -> bool: return Simulated.find_all(Humvee).any(func(one: Humvee) -> bool: return one.belt <= 0.0 and not one.rolls), 20.0)
+	var car: Humvee = Simulated.find_all(Humvee)[0]
+	Simulated.send_command(director.debug_ride, [car, line[1].position + Vector3(0.0, 0.0, 1.5), Rules.TANK])
+	await _ticks(6)
+	_check(director.trench_error(me.slot, car.position + Vector3(5.0, 0.0, 1.0), Vector2(1.0, 0.0)) == "A vehicle is in the way", "no trench is planned on a parked vehicle")
+	var digger := _own_worker()
+	Simulated.send_command(me.send_dig, [digger, line[1]])
+	await _until(func() -> bool: return digger.carry_metal > 0 and digger.flat(line[1].position) < 4.0, 60.0)
+	await _ticks(60)
+	_check(line[1].metal == 0 and digger.carry_metal > 0, "and none is dug under one")
+	Simulated.send_command(director.debug_ride, [car, Vector3(110.0 * side, 0.0, -50.0), Rules.TANK])
+	await _until(func() -> bool: return line[1].metal > 0, 5.0)
+	_check(line[1].metal > 0, "until it is gone")
+
 	# Dug side by side with the plans: one line with two turns, walked from end to end on its floor.
 	var from := Vector3(60.0, 0.0, 38.0) * side
 	var turn := from + Vector3(1.0, 0.0, 0.0) * side * Rules.TRENCH_STEP * 2.0

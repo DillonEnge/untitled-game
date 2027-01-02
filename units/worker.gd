@@ -340,6 +340,10 @@ func carry_to_plan(delta: float) -> void:
 		"M":
 			mlrs_job().add_metal(carry_metal)
 		"T":
+			if trench_job().under_wheels():
+				# Nobody digs under a vehicle. It waits until that drives off.
+				stand(delta)
+				return
 			trench_job().add_metal(carry_metal)
 	carry_metal = 0
 

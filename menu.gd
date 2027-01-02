@@ -35,6 +35,7 @@ const CONTROLS := [
 	["U", "deploy the MLRS or pack it up"],
 	["G", "call or free a squad"],
 	["Q", "hop to the soldier or head you look at"],
+	["Hold Tab", "talk to your units, on Windows, see Sound"],
 	["Both", ""],
 	["V", "ping"],
 	["N  K  L", "nod, shake, laugh"],
@@ -76,6 +77,12 @@ var _sure := false
 var _picks := {}
 var _sliders := {}
 var _checks := {}
+# The voice node, and its part of the sheet. Null where there is none.
+var _voice: Node
+var _voice_line: Label
+var _voice_get: Button
+var _voice_drop: Button
+var _voice_got := 0
 var _lobby_state := Lobby.SOLO
 var _note := ""
 var _me := 0
@@ -93,8 +100,63 @@ func _ready() -> void:
 	_build_lobby()
 	_build_end()
 	_build_sheet()
+	_build_voice()
+	_show_page("Game")
 	Session.disconnected.connect(_disconnected)
 	_refresh()
+
+
+# The web build has no voice folder, and nothing else in the game knows of it.
+func _build_voice() -> void:
+	if not ResourceLoader.exists("res://voice/voice.gd"):
+		return
+	var script: GDScript = load("res://voice/voice.gd")
+	if not script.offered():
+		return
+	_voice = script.new()
+	_voice.name = "Voice"
+	get_parent().add_child.call_deferred(_voice)
+	_voice.store.progress.connect(func(done: int, _total: int) -> void: _voice_got = done)
+	_list = _pages["Sound"]
+	_check("voice", "Spoken orders: hold Tab and talk")
+	_voice_line = Ui.label(_list, "", Ui.MUTED, 13)
+	_voice_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_voice_line.custom_minimum_size.x = 250
+	var row := Ui.row(_list)
+	_voice_get = Ui.button(row, "", _fetch_voice)
+	_voice_drop = Ui.button(row, "Delete from disk", _drop_voice)
+
+
+func _fetch_voice() -> void:
+	var store: Node = _voice.store
+	if store.busy:
+		store.stop()
+		return
+	if await store.fetch():
+		_set_pref("voice", true)
+
+
+func _drop_voice() -> void:
+	_set_pref("voice", false)
+	_voice.engine.stop()
+	_voice.store.remove()
+
+
+func _tell_voice() -> void:
+	var store: Node = _voice.store
+	var ready: bool = store.whole()
+	_checks["voice"].disabled = not ready
+	_voice_get.visible = not ready
+	_voice_drop.visible = ready
+	_voice_get.text = "Stop" if store.busy else "Download %.1f GB" % (store.total() / 1e9)
+	if store.busy:
+		_voice_line.text = "Downloading: %.2f of %.1f GB" % [_voice_got / 1e9, store.total() / 1e9]
+	elif store.error != "" or _voice.engine.error != "":
+		_voice_line.text = store.error if store.error != "" else _voice.engine.error
+	elif not ready:
+		_voice_line.text = "Speak your orders. It runs on this computer and nothing you say leaves it. It needs a download first, and a graphics card with 6 GB or more."
+	else:
+		_voice_line.text = "The microphone is open while you sit at the table, and only what you say with the key held is read." if Prefs.voice else ""
 
 
 func over() -> bool:
@@ -467,6 +529,8 @@ func _process(_delta: float) -> void:
 	var player := int(get_node("/root/Purr").status.get("player", 0))
 	if player != 0:
 		_me = player
+	if _voice != null and settings_open:
+		_tell_voice()
 	_place()
 
 

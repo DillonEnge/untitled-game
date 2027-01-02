@@ -844,6 +844,12 @@ func pipe_route(slot: int, z: float) -> Array[Vector3]:
 	return line
 
 
+# Whether a vehicle at this spot may stand partly where a trench is, whichever way it is turned. A launcher is the longest.
+static func parked_on(at: Vector3, trench: Vector3, facing: Vector2) -> bool:
+	var spot := into(Vector3(at.x - trench.x, 0.0, at.z - trench.z), facing)
+	return absf(spot.x) < TRENCH_HALF.x + 2.4 and absf(spot.z) < TRENCH_HALF.z + 2.4
+
+
 # The way of a vehicle around the trenches between it and a spot on its own bank, without the place it stands on.
 # Empty when no trench is in its way. Only the spot itself when they leave no way through.
 func drive_route(from: Vector3, to: Vector3) -> Array[Vector3]:
@@ -1170,6 +1176,14 @@ func machine_middle(machine: Machine) -> Vector3:
 
 func machine_half(machine: Machine) -> Vector3:
 	return Vector3(MACHINE_HALF, 0.0, MACHINE_HALF + ((BELT_END - MACHINE_Z - MACHINE_HALF) * 0.5 if machine.kind == 0 else 0.0))
+
+
+# Where a soldier standing here plants its charge at this, and the middle of it: [spot, middle].
+func plant_spot(target: Node3D, from: Vector3) -> Array[Vector3]:
+	var middle := machine_middle(target as Machine) if target is Machine else target.position
+	var half := PLINTH if target is Heart else machine_half(target as Machine) if target is Machine else Vector3(1.0, 0.0, 1.5)
+	half += Vector3(1.5, 0.0, 1.5)
+	return [Vector3(clampf(from.x, middle.x - half.x, middle.x + half.x), 0.0, clampf(from.z, middle.z - half.z, middle.z + half.z)), middle]
 
 
 # How far the base's plates and curbs lift what goes over them. There is no curb before the dome and at the ends.

@@ -18,6 +18,11 @@ AuthFlagBoot="*res://auth_flag.gd"
 Prefs="*res://player/prefs.gd"
 Purr="*res://addons/purr/runtime/purr_runner.gd"
 
+[audio]
+
+driver/enable_input.windows=true
+driver/enable_input.linuxbsd=true
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

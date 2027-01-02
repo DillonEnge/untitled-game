@@ -33,6 +33,8 @@ const FARTHEST := 900.0
 const SETTLE := 14.0
 
 var _roll := 0.0
+# How far the jaw is down, from 0 to 1, for a player who talks.
+var _says := 0.0
 var _look := Vector3.ZERO
 var _clock := randf() * 60.0
 var _blink := randf() * WAIT
@@ -76,8 +78,10 @@ func _process(delta: float) -> void:
 	_look = goal if VisorView.brisk or _look == Vector3.ZERO or body.stare > 0.0 and body.stare < 1.0 else _look.lerp(goal, 1.0 - exp(-delta * HEED))
 	var aim := _look
 	look_at_from_position(at, aim, Vector3.UP)
-	# The jaw drops on every syllable of an order.
-	_neck.set_bone_pose_rotation(2, Quaternion(Vector3.RIGHT, -SPEAKS * absf(sin(head.speak_left * 15.0)) if head.speak_left > 0.0 else 0.0))
+	# The jaw drops on every syllable of an order, and as far as a player who really talks is loud.
+	_says = move_toward(_says, float(head.loud) / FocusHead.LOUDEST if head.speak_left > 0.0 else 0.0, delta * 9.0)
+	var syllable := absf(sin(head.speak_left * 15.0)) if head.speak_left > 0.21 else 0.0
+	_neck.set_bone_pose_rotation(2, Quaternion(Vector3.RIGHT, -SPEAKS * maxf(syllable, _says)))
 	var hop := 0.0
 	if head.emote_left > 0.0:
 		var swing := sin(head.emote_left * 14.0)

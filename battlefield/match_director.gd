@@ -729,6 +729,9 @@ func trench_error(slot: int, at: Vector3, facing: Vector2) -> String:
 	for trench: Trench in Simulated.find_all(Trench):
 		if at.distance_to(trench.position) < 4.0:
 			return "A trench is already there"
+	for humvee: Humvee in Simulated.find_all(Humvee):
+		if humvee.slot == slot and humvee.velocity.length() < 0.1 and Rules.parked_on(humvee.position, at, facing):
+			return "A vehicle is in the way"
 	for bridge: Bridge in Simulated.find_all(Bridge):
 		if shuts_exit(at, facing, bridge.position.z):
 			return "It would block a bridge"

@@ -1,0 +1,498 @@
+{
+"situations": [
+{
+"text": "Stock: 1 metal, 42 oil, 28 arms.\nBravo: holding at our base.\nAlpha: 4 soldiers, holding at our base.\nworker one: at the forge at the open.\nworker two: mining at our near metal.\nworker three: mining at our base.\nworker four: mining at our base.\nworker five: mining at our near metal.\nhumvee one: empty at the open.\nhumvee two: empty at the open.\nlauncher: no crew, 6 rockets, no aim at middle crossing.\nBridges: near none, middle built, far none.\nSeen: enemy worker of 2 at their base, enemy squad of 5 at their base, enemy worker two of 3 at their base, enemy squad two of 2 at their base, enemy humvee at their base.\nSelected: Alpha.",
+"grammar": "root ::= ((\"- \" | \"then \") line \"\\n\"){0,8} \"say: \" [A-Za-z0-9 ,.'?!-]{1,60}\nline ::= soldier | worker | humvee | launcher | base\nsoldier ::= (\"Bravo\" | \"Alpha\" | \"all soldiers\" | \"any soldier\" | \"selected\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"cross at \" (\"near crossing\" | \"middle crossing\" | \"far crossing\") | \"hold\" | \"get out\" | \"run forge\" | \"cancel\" | \"attack \" (\"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\") | \"blow up \" (\"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\") | \"get in \" (\"humvee one\" | \"humvee two\" | \"launcher\" | \"any humvee\") | \"form squad\")\nworker ::= (\"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"all workers\" | \"any worker\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"boil \" (\"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\") | \"build \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"run forge\" | \"hold\" | \"get out\" | \"cancel\" | \"get in \" (\"humvee one\" | \"humvee two\" | \"any humvee\") | \"mine \" (\"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\"))\nhumvee ::= (\"humvee one\" | \"humvee two\" | \"any humvee\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"cross at \" (\"near crossing\" | \"middle crossing\" | \"far crossing\") | \"build \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"hold\" | \"get out\" | \"cancel\" | \"haul from \" (\"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"supply launcher\")\nlauncher ::= (\"launcher\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"aim at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\") | \"clear sky over \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"fire one\" | \"fire all\" | \"deploy\" | \"get out\" | \"cancel\")\nbase ::= \"base: \" (\"train \" [1-9] \" \" (\"soldier\" | \"worker\" | \"humvee\" | \"arms\") | \"plan \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"rally at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"cancel\")"
+},
+{
+"text": "Stock: 1 metal, 22 oil, 60 arms.\nBravo: 3 soldiers, attacking at middle crossing.\nAlpha: 2 soldiers, in humvee one at the open.\nsoldier six: holding at the open.\nworker one: at the forge at the open.\nworker two: walking at the open.\nworker three: in humvee one at the open.\nworker four: mining at our base.\nworker five: in humvee one at the open.\nhumvee one: 3 aboard at the open.\nhumvee two: empty at the open.\nlauncher: no crew, 6 rockets, aimed at middle crossing.\nBridges: near none, middle built, far none.\nSeen: enemy worker of 4 at their base, enemy squad of 4 at their base, enemy worker two at their near pond, enemy squad two of 3 at their base, enemy humvee at their base.\nLast ordered: worker two.",
+"grammar": "root ::= ((\"- \" | \"then \") line \"\\n\"){0,8} \"say: \" [A-Za-z0-9 ,.'?!-]{1,60}\nline ::= soldier | worker | humvee | launcher | base\nsoldier ::= (\"Bravo\" | \"Alpha\" | \"soldier six\" | \"all soldiers\" | \"any soldier\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"soldier six\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"cross at \" (\"near crossing\" | \"middle crossing\" | \"far crossing\") | \"hold\" | \"get out\" | \"run forge\" | \"cancel\" | \"attack \" (\"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\") | \"blow up \" (\"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\") | \"get in \" (\"humvee one\" | \"humvee two\" | \"launcher\" | \"any humvee\") | \"form squad\")\nworker ::= (\"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"all workers\" | \"any worker\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"soldier six\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"boil \" (\"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\") | \"build \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"run forge\" | \"hold\" | \"get out\" | \"cancel\" | \"get in \" (\"humvee one\" | \"humvee two\" | \"any humvee\") | \"mine \" (\"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\"))\nhumvee ::= (\"humvee one\" | \"humvee two\" | \"any humvee\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"soldier six\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"cross at \" (\"near crossing\" | \"middle crossing\" | \"far crossing\") | \"build \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"hold\" | \"get out\" | \"cancel\" | \"haul from \" (\"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"supply launcher\")\nlauncher ::= (\"launcher\") \": \" (\"move to \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\" | \"Bravo\" | \"Alpha\" | \"soldier six\" | \"worker one\" | \"worker two\" | \"worker three\" | \"worker four\" | \"worker five\" | \"humvee one\" | \"humvee two\" | \"launcher\") | \"aim at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\" | \"enemy worker\" | \"enemy squad\" | \"enemy worker two\" | \"enemy squad two\" | \"enemy humvee\" | \"enemy heart\" | \"enemy forge\" | \"enemy still\") | \"clear sky over \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"fire one\" | \"fire all\" | \"deploy\" | \"get out\" | \"cancel\")\nbase ::= \"base: \" (\"train \" [1-9] \" \" (\"soldier\" | \"worker\" | \"humvee\" | \"arms\") | \"plan \" (\"bridge\" | \"pipe\" | \"launcher\" | \"trench\") \" at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"rally at \" (\"here\" | \"near crossing\" | \"middle crossing\" | \"far crossing\" | \"our base\" | \"their base\" | \"our near pond\" | \"our far pond\" | \"our back pond\" | \"their near pond\" | \"their far pond\" | \"their back pond\" | \"our near metal\" | \"our far river metal\" | \"their far river metal\" | \"our near river metal\" | \"their near river metal\") | \"cancel\")"
+}
+],
+"orders": [
+[
+0,
+"s",
+"Bravo, head over to our near pond.",
+[
+"Bravo: move to our near pond"
+]
+],
+[
+0,
+"s",
+"humvee two, pick up metal from our near metal",
+[
+"humvee two: haul from our near metal"
+]
+],
+[
+0,
+"s",
+"Worker three, boil our back pond.",
+[
+"worker three: boil our back pond"
+]
+],
+[
+0,
+"s",
+"put a trench right here",
+[
+"(any worker|worker \\w+|all workers): build trench at here"
+]
+],
+[
+0,
+"s",
+"Launcher, aim at their forge but don't shoot yet.",
+[
+"launcher: aim at enemy forge"
+]
+],
+[
+0,
+"s",
+"Two rocket... no, one rocket on their heart.",
+[
+"launcher: aim at enemy heart",
+"then launcher: fire one"
+]
+],
+[
+0,
+"s",
+"Make me three more workers.",
+[
+"base: train 3 worker"
+]
+],
+[
+0,
+"s",
+"Alpha gets into humvee one, drives to their near pond and gets out.",
+[
+"Alpha: get in (humvee one|any humvee)",
+"then Alpha: move to their near pond",
+"then Alpha: get out"
+]
+],
+[
+0,
+"s",
+"Bravo, cross the river in the middle.",
+[
+"Bravo: cross at middle crossing"
+]
+],
+[
+0,
+"s",
+"New troops should gather at the middle crossing.",
+[
+"base: rally at middle crossing"
+]
+],
+[
+0,
+"s",
+"Humvee one, take arms to the launcher.",
+[
+"humvee one: supply launcher"
+]
+],
+[
+0,
+"s",
+"Worker five builds a bridge at the near crossing.",
+[
+"worker five: build bridge at near crossing"
+]
+],
+[
+0,
+"s",
+"Bravo to the near crossing, and once he's there Alpha goes to the far one.",
+[
+"Bravo: move to near crossing",
+"then Alpha: move to far crossing"
+]
+],
+[
+0,
+"s",
+"Alpha, forget what I just said.",
+[
+"Alpha: (cancel|hold)"
+]
+],
+[
+0,
+"n",
+"Man, this is going badly.",
+[]
+],
+[
+0,
+"n",
+"Could you pass me my drink?",
+[]
+],
+[
+0,
+"n",
+"nice work everybody",
+[]
+],
+[
+0,
+"n",
+"Okay, hmm, let me think about this.",
+[]
+],
+[
+0,
+"i",
+"Nobody gets over the middle crossing, Alpha.",
+[
+"Alpha: move to middle crossing",
+"then Alpha: hold"
+]
+],
+[
+0,
+"i",
+"I can't see a thing at the far crossing.",
+[
+"launcher: clear sky over far crossing"
+]
+],
+[
+0,
+"i",
+"Give us some cloud cover.",
+[
+"(any worker|worker \\w+|all workers): boil our .*pond"
+]
+],
+[
+0,
+"i",
+"Their refinery bothers me. Level it from a distance.",
+[
+"launcher: aim at enemy still",
+"then launcher: fire all"
+]
+],
+[
+0,
+"i",
+"we've got one lousy piece of metal left",
+[
+"~((any worker|worker \\w+|all workers)|(any humvee|humvee \\w+)): (mine|haul from) our .*metal"
+]
+],
+[
+0,
+"i",
+"The launcher is going to run dry soon.",
+[
+"(any humvee|humvee \\w+): supply launcher"
+]
+],
+[
+0,
+"i",
+"Bravo, you're too far out, come home.",
+[
+"Bravo: move to our base"
+]
+],
+[
+0,
+"i",
+"We need a way over the river at the far end.",
+[
+"(any worker|worker \\w+|all workers): build bridge at far crossing"
+]
+],
+[
+0,
+"i",
+"Alpha, dig yourselves in at the near crossing.",
+[
+"~(any worker|worker \\w+|all workers): build trench at near crossing",
+"~Alpha: move to near crossing"
+]
+],
+[
+0,
+"i",
+"Get Alpha across the river by the middle, quick.",
+[
+"Alpha: cross at middle crossing"
+]
+],
+[
+0,
+"i",
+"The forge is sitting idle, sort it out.",
+[
+"(any worker|worker \\w+|all workers): run forge"
+]
+],
+[
+0,
+"i",
+"Alpha and Bravo, hit that squad of five from both sides.",
+[
+"~Alpha: attack enemy squad",
+"~Bravo: attack enemy squad"
+]
+],
+[
+0,
+"i",
+"Shell their forge, then Bravo finishes it off with a charge.",
+[
+"launcher: aim at enemy forge",
+"then launcher: fire (all|one)",
+"then Bravo: blow up enemy forge"
+]
+],
+[
+1,
+"s",
+"Soldier six, hold your position.",
+[
+"soldier six: hold"
+]
+],
+[
+1,
+"s",
+"everyone out of humvee one",
+[
+"humvee one: get out"
+]
+],
+[
+1,
+"s",
+"Bravo, attack the worker at their near pond.",
+[
+"Bravo: attack enemy worker two"
+]
+],
+[
+1,
+"s",
+"Launcher, drive to our far pond.",
+[
+"launcher: move to our far pond"
+]
+],
+[
+1,
+"s",
+"Fire everything!",
+[
+"launcher: fire all"
+]
+],
+[
+1,
+"s",
+"Soldier six, get in humvee two.",
+[
+"soldier six: get in humvee two"
+]
+],
+[
+1,
+"s",
+"All workers to our far river metal, start digging.",
+[
+"all workers: mine our far river metal"
+]
+],
+[
+1,
+"s",
+"two soldiers and then a humvee please",
+[
+"base: train 2 soldier",
+"(base): train 1 humvee"
+]
+],
+[
+1,
+"s",
+"Bravo, go blow up their humvee.",
+[
+"Bravo: blow up enemy humvee"
+]
+],
+[
+1,
+"s",
+"Worker two, build a pipe at the middle crossing.",
+[
+"worker two: build pipe at middle crossing"
+]
+],
+[
+1,
+"s",
+"Clear the clouds over their base, then fire one.",
+[
+"launcher: clear sky over their base",
+"then launcher: fire one"
+]
+],
+[
+1,
+"s",
+"Soldier six goes to our base and Bravo goes to the far crossing.",
+[
+"~soldier six: move to our base",
+"~Bravo: move to far crossing"
+]
+],
+[
+1,
+"s",
+"Humvee two, over there.",
+[
+"humvee two: move to here"
+]
+],
+[
+1,
+"n",
+"No, I'm playing, I'll call you back later.",
+[]
+],
+[
+1,
+"n",
+"Is it getting dark in here?",
+[]
+],
+[
+1,
+"n",
+"they really know what they're doing over there",
+[]
+],
+[
+1,
+"n",
+"Did you feed the dog?",
+[]
+],
+[
+1,
+"i",
+"Bravo, fall back!",
+[
+"Bravo: move to our base"
+]
+],
+[
+1,
+"i",
+"Soldier six, nobody comes past you at the near crossing.",
+[
+"soldier six: move to near crossing",
+"then soldier six: hold"
+]
+],
+[
+1,
+"i",
+"That fog over the middle has to go.",
+[
+"launcher: clear sky over middle crossing"
+]
+],
+[
+1,
+"i",
+"Cover Bravo with some clouds, then send them at the squad of three.",
+[
+"(any worker|worker \\w+|all workers): boil our .*pond",
+"then Bravo: attack enemy squad two"
+]
+],
+[
+1,
+"i",
+"I want their heart in pieces. Rockets.",
+[
+"launcher: aim at enemy heart",
+"then launcher: fire all"
+]
+],
+[
+1,
+"i",
+"Somebody has to bring in more metal.",
+[
+"~((any worker|worker \\w+|all workers)|(any humvee|humvee \\w+)): (mine|haul from) our .*metal"
+]
+],
+[
+1,
+"i",
+"Keep those rockets coming, make sure the launcher never runs out.",
+[
+"(any humvee|humvee \\w+): supply launcher"
+]
+],
+[
+1,
+"i",
+"I'd like some cover for the boys at our near pond.",
+[
+"(any worker|worker \\w+|all workers): build trench at our near pond"
+]
+],
+[
+1,
+"i",
+"Wipe out that squad of four with the artillery.",
+[
+"launcher: aim at enemy squad",
+"then launcher: fire all"
+]
+],
+[
+1,
+"i",
+"Soldier six, take a ride to their near pond and deal with that worker.",
+[
+"soldier six: get in (any humvee|humvee \\w+)",
+"then soldier six: move to their near pond",
+"then soldier six: get out",
+"then soldier six: attack enemy worker two"
+]
+],
+[
+1,
+"i",
+"A second launcher at our base would be great.",
+[
+"(any worker|worker \\w+|all workers): build launcher at our base"
+]
+],
+[
+1,
+"i",
+"Get Bravo to the other side, near end.",
+[
+"Bravo: cross at near crossing"
+]
+]
+]
+}

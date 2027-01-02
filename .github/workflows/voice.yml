@@ -1,0 +1,34 @@
+# The two programs behind spoken orders, on a real Windows: fetched by the game's own code, checked, unpacked and run. It has no
+# graphics card, so it says nothing about speed. Started by hand: it fetches 2.9 GB.
+name: Voice on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - voice-orders
+    paths:
+      - "voice/**"
+      - "tools/voice/windows.gd"
+      - ".github/workflows/voice.yml"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.8
+        shell: bash
+        run: |
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
+          7z x -ogodot godot.zip
+
+      - name: Fetch, hear and understand
+        shell: bash
+        run: |
+          G=godot/Godot_v4.8-stable_win64_console.exe
+          $G --headless --path . --import
+          $G --headless --path . --script res://tests/build_game.gd
+          $G --headless --path . --script res://tools/voice/windows.gd

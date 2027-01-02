@@ -34,6 +34,8 @@ var hear_sec: float = Rules.HEAR_SEC
 # Orders the units have heard and do one after the other. While chains is true, a new one goes to the end of these.
 var waiting: Array[Spoken] = []
 var chains := false
+# Whether the player holds the key of the microphone down.
+var talks := false
 # The player whose machine plays this side as a bot, or 0. See bot/bot.gd.
 var bot_of := 0
 # How far the shots of a bot stray at most, in radians.
@@ -102,6 +104,7 @@ func _ready() -> void:
 	Simulated.command(send_boil).with_sender()
 	Simulated.command(order_burst).with_sender()
 	Simulated.command(send_chain).with_sender()
+	Simulated.command(talk).with_sender()
 	Simulated.command(send_squad).with_sender()
 	Simulated.command(send_board_worker).with_sender()
 	Simulated.command(send_rest).with_sender()
@@ -300,6 +303,16 @@ func hears(sender: int) -> bool:
 		if head.slot == slot and head.speak_left <= 0.0:
 			head.speak_left = Rules.SPEAK_SEC
 	return true
+
+
+# The player holds the key of the microphone and talks this loud, or with -1 lets go of it.
+func talk(sender: int, loud: int) -> void:
+	if sender != owner_id or bot_of != 0:
+		return
+	talks = loud >= 0 and at_table(sender)
+	for head: FocusHead in Simulated.find_all(FocusHead):
+		if head.slot == slot:
+			head.loud = clampi(loud, 0, FocusHead.LOUDEST)
 
 
 func can_order(sender: int, soldier: Soldier) -> bool:
@@ -1037,7 +1050,8 @@ func sync_head(delta: float) -> void:
 			continue
 		head.ping_left = maxf(0.0, head.ping_left - delta)
 		head.emote_left = maxf(0.0, head.emote_left - delta)
-		head.speak_left = maxf(0.0, head.speak_left - delta)
+		talks = talks and mode == Mode.TABLE
+		head.speak_left = maxf(0.2 if talks else 0.0, head.speak_left - delta)
 		# The head stays at its seat and locks onto the soldier being possessed. At the table it looks at a ping.
 		head.aim = possessed.position if possessed != null else (head.ping_at if head.ping_left > 0.0 else focus)
 
