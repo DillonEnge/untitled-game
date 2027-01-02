@@ -8,6 +8,9 @@ extends Node3D
 const TAKEN := 0.6
 const UP := 1.5
 const WORN := 2.4
+# So near before the eyes nobody sees them any more, as nobody sees their own nose: they fade from here to there.
+const BLURS := 2.0
+const GONE := 2.2
 const DONE := 3.1
 # Where they lie, seen from the middle of the table with the player at +Z.
 const LIES := Vector3(-34.0, 10.0, 160.0)
@@ -15,13 +18,19 @@ const LIES := Vector3(-34.0, 10.0, 160.0)
 const EYES := Vector3(0.0, 5.0, -11.0)
 const HELD := Vector3(0.0, -3.0, -50.0)
 const SITS := Vector3(0.0, 0.0, -15.0)
-# The inside of the frame, as visor.sculta has it.
-const LENS := Vector2(23.5, 9.0)
+const CLEAR := 0.13
+# The glass inside the frame, from one end to the other, in so many strips.
+const WIDE := 22.0
+const STRIPS := 44
 
 # A machine without a picture has them on at once. Tests that look at this turn it off.
 static var brisk := DisplayServer.get_name() == "headless"
+var _shows := 1.0
 var _items: Array[CanvasItem] = []
-var _through := Rect2()
+# One for each layer: what it covers is what shows of the items under it.
+var _masks: Array[RID] = []
+# The glass on the screen, its upper edge and then its lower one, both from the left to the right.
+var _through := PackedVector2Array()
 
 
 func _ready() -> void:
@@ -29,7 +38,7 @@ func _ready() -> void:
 	process_priority = 50
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.35, 0.8, 1.0, 0.13)
+	glass.albedo_color = Color(0.35, 0.8, 1.0, CLEAR)
 	glass.metallic = 0.4
 	glass.roughness = 0.08
 	($Model.find_child("lens", true, false) as MeshInstance3D).material_override = glass
@@ -60,6 +69,11 @@ static func raised() -> float:
 	return smoothstep(TAKEN, UP, since())
 
 
+# How far they have faded from the view of who puts them on.
+static func faded() -> float:
+	return smoothstep(BLURS, GONE, since())
+
+
 func _process(_delta: float) -> void:
 	var head := get_parent() as FocusHead
 	var view := head.get_node("View") as Node3D
@@ -79,35 +93,75 @@ func _process(_delta: float) -> void:
 	visible = t < WORN or view.visible
 	if held() > 0.0:
 		body.pose()
+	_fade(1.0 - faded() if own and not me.away and t < WORN else 1.0)
 	if own:
 		_reveal(cam, t)
 
 
-# Shows the names and panels only where the lens is, until it is before the eyes.
+func _fade(shows: float) -> void:
+	if shows == _shows:
+		return
+	_shows = shows
+	for mesh: MeshInstance3D in $Model.find_children("*", "MeshInstance3D", true, false):
+		var mat := mesh.material_override as StandardMaterial3D
+		if mat == null:
+			continue
+		if mesh.name == "lens":
+			mat.albedo_color.a = CLEAR * shows
+			continue
+		mat.albedo_color.a = shows
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if shows < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+
+
+# A point on the edge of the glass, seen from behind: the same curves as in visor.sculta, less what the frame and the pads on the nose cover.
+static func rim(x: float, upper: bool) -> Vector3:
+	var out := pow(absf(x) / 24.5, 5.0)
+	var high := 8.2 - 5.0 * out * absf(x) / 24.5 - 1.7
+	var low := -8.4 + 7.6 * pow(maxf(0.0, 1.0 - x * x / 56.25), 1.5) + 11.5 * out + 0.7
+	if absf(x) < 7.5:
+		low = maxf(low, -1.5)
+	return Vector3(x, high if upper else minf(low, high), 6.5 * x * x / 552.25)
+
+
+# Shows the names and panels only through the glass, until it is before the eyes.
 func _reveal(cam: Camera3D, t: float) -> void:
 	if t < 0.0 or t >= WORN:
 		for item in _items:
-			item.draw.disconnect(_clip)
-			item.queue_redraw()
+			if is_instance_valid(item):
+				RenderingServer.canvas_item_set_parent(item.get_canvas_item(), item.get_canvas())
+		for mask in _masks:
+			RenderingServer.free_rid(mask)
 		_items.clear()
+		_masks.clear()
 		return
-	if _items.is_empty():
+	if _masks.is_empty():
 		for layer: String in ["MarkLayer", "Hud"]:
-			for item: CanvasItem in get_tree().current_scene.get_node(layer).get_children():
+			var on := get_tree().current_scene.get_node(layer) as CanvasLayer
+			var mask := RenderingServer.canvas_item_create()
+			RenderingServer.canvas_item_set_parent(mask, on.get_canvas())
+			RenderingServer.canvas_item_set_canvas_group_mode(mask, RenderingServer.CANVAS_GROUP_MODE_CLIP_ONLY)
+			_masks.append(mask)
+			for item: CanvasItem in on.get_children():
 				_items.append(item)
-				item.draw.connect(_clip.bind(item))
-	# The largest upright box inside the four corners, as they are on the screen.
-	var at: Array[Vector2] = []
-	for corner: Vector2 in [Vector2(-1.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
-		var spot := global_transform * Vector3(corner.x * LENS.x, corner.y * LENS.y, 0.0)
-		at.append(Vector2.ZERO if cam.is_position_behind(spot) else cam.unproject_position(spot))
-	var from := Vector2(maxf(at[0].x, at[3].x), maxf(at[0].y, at[1].y))
-	_through = Rect2(from, (Vector2(minf(at[1].x, at[2].x), minf(at[2].y, at[3].y)) - from).max(Vector2.ZERO))
-	for item in _items:
-		item.queue_redraw()
+				RenderingServer.canvas_item_set_parent(item.get_canvas_item(), mask)
+	_through.clear()
+	# With the frame and the nose out of sight, nothing is left that the glass would end at.
+	var open := smoothstep(0.5, 1.0, faded()) * 40.0
+	for upper: bool in [true, false]:
+		for i in STRIPS + 1:
+			var at := rim((float(i) / STRIPS * 2.0 - 1.0) * WIDE, upper)
+			at.y += open if upper else -open
+			var spot := global_transform * at
+			_through.append(Vector2.ZERO if cam.is_position_behind(spot) else cam.unproject_position(spot))
+	var corners := PackedInt32Array()
+	for i in STRIPS:
+		corners.append_array([i, i + 1, i + STRIPS + 1, i + 1, i + STRIPS + 2, i + STRIPS + 1])
+	for mask in _masks:
+		RenderingServer.canvas_item_clear(mask)
+		RenderingServer.canvas_item_add_triangle_array(mask, corners, _through, PackedColorArray([Color.WHITE]))
 
 
-# A control sets its own bounds each time it is drawn, and this comes right after that.
-func _clip(item: CanvasItem) -> void:
-	RenderingServer.canvas_item_set_custom_rect(item.get_canvas_item(), true, item.get_global_transform().affine_inverse() * _through)
-	RenderingServer.canvas_item_set_clip(item.get_canvas_item(), true)
+func _exit_tree() -> void:
+	for mask in _masks:
+		RenderingServer.free_rid(mask)
+	_masks.clear()
